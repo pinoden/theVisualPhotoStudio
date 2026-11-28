@@ -190,6 +190,23 @@ test("the menu opens and leads somewhere on a phone", async ({ page }) => {
   await expectFits(page, "/contact with the menu used");
 });
 
+test("the home page shows the three studios in one row on an iPad, upright or on its side, and one under another on a phone", async ({ page }) => {
+  // The owner, 2026-11-28: an upright iPad showed two studios in a row and the third under them.
+  const rows = async () => {
+    const studios = page.locator(".studio-arches, .studios-grid").first().locator(":scope > *");
+    await expect(studios).toHaveCount(3);
+    return new Set(await studios.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)))).size;
+  };
+  await page.goto("/");
+  for (const [width, height] of [[744, 1133], [820, 1180], [1024, 1366], [1180, 820]]) {
+    await page.setViewportSize({ width, height });
+    expect(await rows(), `${width} pixels wide`).toBe(1);
+    await expectFits(page, `/ at ${width} pixels`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await rows(), "a phone").toBe(3);
+});
+
 // A whole booking on four iPhones, from the smallest to the largest. Each on a day of its own.
 const BOOKING_SIZES = [SIZES[0], SIZES[3], SIZES[4], SIZES[6]];
 for (const [index, size] of BOOKING_SIZES.entries()) {

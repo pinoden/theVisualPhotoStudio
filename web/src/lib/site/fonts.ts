@@ -42,6 +42,8 @@ export const FONT_LIBRARY: readonly LibraryFont[] = [
   { id: "bodoni-moda", name: "Bodoni Moda", group: "serif", weights: weights(400, 900) },
   { id: "italiana", name: "Italiana", group: "serif", weights: [400] },
   { id: "marcellus", name: "Marcellus", group: "serif", weights: [400] },
+  // The owner, 2026-11-28.
+  { id: "instrument-serif", name: "Instrument Serif", group: "serif", weights: [400] },
   { id: "cinzel", name: "Cinzel", group: "serif", weights: weights(400, 900), capsOnly: true },
 
   { id: "lato", name: "Lato", group: "sans", weights: [300, 400, 700] },
