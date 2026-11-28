@@ -12,16 +12,18 @@ import {
   BUFFER_SHOWN_MINUTES,
   CALENDAR_VIEWS,
   isCalendarView,
+  isWeekPart,
   monthLabel,
   monthWeeks,
   rangeOf,
   shiftDate,
   shortDayLabel,
-  weekDays,
   weekLabel,
+  weekPartDays,
   type CalendarView,
+  type WeekPart,
 } from "@/lib/domain/calendar";
-import { appointmentLook, calendarColumns, hoursText, lanesOf, type AppointmentLook } from "@/lib/domain/appointment-look";
+import { appointmentLook, calendarColumns, hoursText, lanesOf, overlapColumns, type AppointmentLook } from "@/lib/domain/appointment-look";
 import { LABEL_TEXT } from "@/lib/domain/labels";
 import { addDays, isIsoDate, isoWeekday, longDateLabel, minutesToLabel, type IsoDate } from "@/lib/domain/time";
 import { can } from "@/lib/abilities";
@@ -47,7 +49,10 @@ export default function CalendarPage(props: PageProps<"/admin/calendar">) {
 }
 
 const VIEW_NAME: Record<CalendarView, string> = { month: "Month", week: "Week", day: "Day", agenda: "Agenda" };
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** The admin's weeks start on Monday (the owner, 2026-11-28); the clients' calendar keeps Sunday. */
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** The parts of a week the Week view can show (the owner, 2026-11-28). */
+const WEEK_PART_NAME: Record<WeekPart, string> = { all: "Whole week", "mon-thu": "Mon–Thu", "fri-sun": "Fri–Sun" };
 /** How many appointments a day of the month view lists before "+2 more". */
 const MONTH_CELL_LIMIT = 4;
 
@@ -98,15 +103,17 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
   // Paris in the middle, so that every bundle is side by side and drawn as one appointment.
   const studios = chosen ? [chosen] : calendarColumns(catalog.studios);
   const zoom: Zoom = isZoom(query.zoom) ? query.zoom : "1";
+  const part: WeekPart = isWeekPart(query.part) ? query.part : "all";
 
   const span = rangeOf(view, date);
   const data = await loadCalendar(db, viewer, catalog, span);
   const visible = new Set(data.days);
 
-  const href = (to: { view?: CalendarView; date?: IsoDate; studio?: string | null; zoom?: Zoom; open?: string }) => {
+  const href = (to: { view?: CalendarView; date?: IsoDate; studio?: string | null; zoom?: Zoom; part?: WeekPart; open?: string }) => {
     const studio = to.studio === undefined ? (chosen?.slug ?? null) : to.studio;
     const scale = to.zoom ?? zoom;
-    return `/admin/calendar?view=${to.view ?? view}&date=${to.date ?? date}${studio ? `&studio=${studio}` : ""}${scale === "1" ? "" : `&zoom=${scale}`}${to.open ? `&open=${encodeURIComponent(to.open)}` : ""}`;
+    const days = to.part ?? part;
+    return `/admin/calendar?view=${to.view ?? view}&date=${to.date ?? date}${studio ? `&studio=${studio}` : ""}${scale === "1" ? "" : `&zoom=${scale}`}${days === "all" ? "" : `&part=${days}`}${to.open ? `&open=${encodeURIComponent(to.open)}` : ""}`;
   };
   // One entry for each appointment that holds a studio being shown. It keeps its bundle's name and colour when one studio is shown.
   const entries: Entry[] = data.appointments.flatMap((appointment) => {
@@ -142,7 +149,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
         times: moveTimes,
         dateForm: {
           action: "/admin/calendar",
-          keep: { view, date, ...(chosen ? { studio: chosen.slug } : {}), ...(zoom === "1" ? {} : { zoom }), open: opened.ref },
+          keep: { view, date, ...(chosen ? { studio: chosen.slug } : {}), ...(zoom === "1" ? {} : { zoom }), ...(part === "all" ? {} : { part }), open: opened.ref },
         },
         back: openedHref,
         closeHref: openedHref,
@@ -156,11 +163,14 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
       : null;
 
   // How many appointments the day, the week or the month holds (the owners' note of 2026-11-22), in the studios shown.
-  const inSpan = entries.filter((entry) => (view === "month" ? entry.date.slice(0, 7) === date.slice(0, 7) : view === "day" ? entry.date === date : true));
-  const spanCount = `${count(inSpan.length, "appointment")} ${view === "day" ? "this day" : view === "week" ? "this week" : view === "agenda" ? `in these ${AGENDA_DAYS} days` : "this month"}`;
+  const shownDays = new Set(weekPartDays(date, part));
+  const inSpan = entries.filter((entry) =>
+    view === "month" ? entry.date.slice(0, 7) === date.slice(0, 7) : view === "day" ? entry.date === date : view === "week" ? shownDays.has(entry.date) : true,
+  );
+  const spanCount = `${count(inSpan.length, "appointment")} ${view === "day" ? "this day" : view === "week" ? (part === "all" ? "this week" : "these days") : view === "agenda" ? `in these ${AGENDA_DAYS} days` : "this month"}`;
   // The bundles of the studios shown, for the key under the grid.
   const bundles = studios.length < 2 ? [] : bundlesOf(studios);
-  const title = view === "month" ? monthLabel(date) : view === "week" ? weekLabel(date) : view === "agenda" ? agendaLabel(date) : longDateLabel(date);
+  const title = view === "month" ? monthLabel(date) : view === "week" ? weekLabel(date, part) : view === "agenda" ? agendaLabel(date) : longDateLabel(date);
 
   return (
     <AdminFrame active="/admin/calendar" title="Calendar" query={query} viewer={viewer} settings={catalog.settings}>
@@ -182,6 +192,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
           <input type="hidden" name="view" value={view} />
           {chosen && <input type="hidden" name="studio" value={chosen.slug} />}
           {zoom !== "1" && <input type="hidden" name="zoom" value={zoom} />}
+          {part !== "all" && <input type="hidden" name="part" value={part} />}
           <label className="visually-hidden" htmlFor="cal-date">
             Go to date
           </label>
@@ -200,11 +211,20 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
             </Link>
           ))}
         </nav>
+        {view === "week" && (
+          <nav className="cal-tabs" aria-label="Days of the week">
+            {(Object.keys(WEEK_PART_NAME) as WeekPart[]).map((name) => (
+              <Link key={name} href={href({ part: name })} aria-current={name === part ? "page" : undefined}>
+                {WEEK_PART_NAME[name]}
+              </Link>
+            ))}
+          </nav>
+        )}
         {view !== "month" && view !== "agenda" && (
           <ZoomSelect
             sizes={ZOOM_SIZES}
             current={zoom}
-            keep={{ view, date, ...(chosen ? { studio: chosen.slug } : {}), ...(typeof query.open === "string" ? { open: query.open } : {}) }}
+            keep={{ view, date, ...(chosen ? { studio: chosen.slug } : {}), ...(part === "all" ? {} : { part }), ...(typeof query.open === "string" ? { open: query.open } : {}) }}
           />
         )}
         <nav className="cal-filter" aria-label="Studio">
@@ -237,7 +257,17 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
 
       {view === "month" && <Month date={date} today={today} entries={entries} visible={visible} dayHref={(day) => href({ view: "day", date: day })} />}
       {view === "week" && (
-        <Week date={date} today={today} entries={entries} blocks={blocks} studios={studios} visible={visible} ppm={ppmOf(zoom)} dayHref={(day) => href({ view: "day", date: day })} />
+        <Week
+          days={weekPartDays(date, part)}
+          part={part}
+          today={today}
+          entries={entries}
+          blocks={blocks}
+          studios={studios}
+          visible={visible}
+          ppm={ppmOf(zoom)}
+          dayHref={(day) => href({ view: "day", date: day })}
+        />
       )}
       {view === "day" && <Day date={date} entries={entries} blocks={blocks} studios={studios} visible={visible.has(date)} ppm={ppmOf(zoom)} />}
       {view === "agenda" && (
@@ -456,14 +486,15 @@ function GridAppointment({ entry, gridStart, lane, span, lanes, full }: { entry:
 /** An appointment's places among the lanes: one for each run of studios side by side that it holds. */
 const runsOf = (entry: Entry, studios: CatalogStudio[]) => lanesOf(entry.held.map((studio) => studio.id), studios);
 
-function GridBlock({ block, gridStart, lane, lanes }: { block: CalendarBlock; gridStart: number; lane: number; lanes: number }) {
+function GridBlock({ block, gridStart, lane, lanes, studio }: { block: CalendarBlock; gridStart: number; lane: number; lanes: number; studio?: string }) {
+  const words = `${studio ? `${studio}: ` : ""}${block.note || "Blocked"}`;
   return (
     <div
       className="cal-blocked"
       style={{ ...place(block.startMinute - gridStart, block.endMinute - block.startMinute), "--lane": lane, "--lanes": lanes } as CSSProperties}
-      title={`Blocked${block.note ? `: ${block.note}` : ""}`}
+      title={`Blocked${studio ? ` (${studio})` : ""}${block.note ? `: ${block.note}` : ""}`}
     >
-      {block.note || "Blocked"}
+      {words}
     </div>
   );
 }
@@ -471,7 +502,8 @@ function GridBlock({ block, gridStart, lane, lanes }: { block: CalendarBlock; gr
 // ── Week ─────────────────────────────────────────────────────────────────────
 
 function Week({
-  date,
+  days,
+  part,
   today,
   entries,
   blocks,
@@ -480,7 +512,8 @@ function Week({
   ppm,
   dayHref,
 }: {
-  date: IsoDate;
+  days: IsoDate[];
+  part: WeekPart;
   today: IsoDate;
   entries: Entry[];
   blocks: CalendarBlock[];
@@ -489,13 +522,15 @@ function Week({
   ppm: number;
   dayHref: (day: IsoDate) => string;
 }) {
-  const days = weekDays(date);
   const ofDay = (day: IsoDate) => entries.filter((entry) => entry.date === day);
   const { start, end } = gridHours(days, studios, entries, blocks);
   return (
     <>
-      {/* The grid, for screens wide enough for seven days side by side. Each studio has its own lane in a day. */}
-      <div className={`cal-grid cal-week${small(ppm) ? " cal-small" : ""}`} style={{ "--days": 7, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}>
+      {/* The grid, for screens wide enough for the days side by side: seven on a computer, four or three on an upright iPad. */}
+      <div
+        className={`cal-grid cal-week${part === "all" ? "" : " cal-week-part"}${small(ppm) ? " cal-small" : ""}`}
+        style={{ "--days": days.length, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}
+      >
         <div className="cal-head">
           <span />
           {days.map((day) => (
@@ -507,28 +542,35 @@ function Week({
         </div>
         <div className="cal-body">
           <HourAxis start={start} end={end} />
-          {days.map((day) => (
-            <div key={day} className={`cal-col${visible.has(day) ? "" : " unseen"}`} style={place(0, end - start)}>
-              {blocks
-                .filter((block) => block.date === day)
-                .map((block, index) => (
-                  <GridBlock key={index} block={block} gridStart={start} lane={studios.findIndex((s) => s.id === block.studioId)} lanes={studios.length} />
-                ))}
-              {ofDay(day).flatMap((entry) =>
-                runsOf(entry, studios).map((run) => (
-                  <GridAppointment
-                    key={`${entry.ref}-${run.lane}`}
-                    entry={entry}
+          {days.map((day) => {
+            // Each appointment and each blocked time as wide as the day, unless it overlaps another in time (the owner,
+            // 2026-11-28: a booking of one studio was too narrow to read the client's name). The studio is in its colour
+            // and its words.
+            const dayBlocks = blocks.filter((block) => block.date === day);
+            const dayEntries = ofDay(day);
+            const places = overlapColumns([...dayBlocks, ...dayEntries], BUFFER_SHOWN_MINUTES);
+            return (
+              <div key={day} className={`cal-col${visible.has(day) ? "" : " unseen"}`} style={place(0, end - start)}>
+                {dayBlocks.map((block, index) => (
+                  <GridBlock
+                    key={index}
+                    block={block}
                     gridStart={start}
-                    lane={run.lane}
-                    span={run.span}
-                    lanes={studios.length}
-                    full={studios.length === 1}
+                    lane={places[index].column}
+                    lanes={places[index].columns}
+                    // The week no longer gives each studio a lane: a blocked time says whose it is.
+                    studio={studios.length > 1 ? studios.find((s) => s.id === block.studioId)?.name : undefined}
                   />
-                )),
-              )}
-            </div>
-          ))}
+                ))}
+                {dayEntries.map((entry, index) => {
+                  const where = places[dayBlocks.length + index];
+                  return (
+                    <GridAppointment key={entry.ref} entry={entry} gridStart={start} lane={where.column} span={1} lanes={where.columns} full={where.columns === 1} />
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       </div>
 

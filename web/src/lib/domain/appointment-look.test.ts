@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appointmentLook, calendarColumns, deeper, hoursText, lanesOf, shortStudioName } from "./appointment-look";
+import { appointmentLook, calendarColumns, deeper, hoursText, lanesOf, overlapColumns, shortStudioName } from "./appointment-look";
 
 const blanche = { id: "b", slug: "blanche", name: "Studio Blanche", color: "#3b8f55" };
 const dayglow = { id: "d", slug: "dayglow", name: "Studio Dayglow", color: "#2f6fc2" };
@@ -49,5 +49,35 @@ describe("how an appointment looks in the admin (the owner's admin brief of 2026
     expect(hoursText(120)).toBe("2 hours");
     expect(hoursText(75)).toBe("1.25 hours");
     expect(hoursText(45)).toBe("45 minutes");
+  });
+});
+
+describe("the places side by side on a day of the Week view (the owner, 2026-11-28)", () => {
+  const at = (start: number, end: number) => ({ startMinute: start * 60, endMinute: end * 60 });
+
+  it("give a booking alone the whole day, however many studios there are", () => {
+    expect(overlapColumns([at(10, 12)])).toEqual([{ column: 0, columns: 1 }]);
+    expect(overlapColumns([at(10, 12), at(13, 14)], 7)).toEqual([{ column: 0, columns: 1 }, { column: 0, columns: 1 }]);
+  });
+
+  it("share the day between bookings at the same time, and only between them", () => {
+    expect(overlapColumns([at(10, 12), at(11, 13), at(15, 16)])).toEqual([
+      { column: 0, columns: 2 },
+      { column: 1, columns: 2 },
+      { column: 0, columns: 1 },
+    ]);
+    // Three at once (of two starting together, the longer on the left), then one that follows the shorter: it takes
+    // the shorter's column again.
+    expect(overlapColumns([at(9, 11), at(9, 12), at(10, 13), at(11, 12)])).toEqual([
+      { column: 1, columns: 3 },
+      { column: 0, columns: 3 },
+      { column: 2, columns: 3 },
+      { column: 1, columns: 3 },
+    ]);
+  });
+
+  it("count back-to-back bookings as overlapping when their buffers would touch", () => {
+    expect(overlapColumns([at(10, 12), at(12, 13)])).toEqual([{ column: 0, columns: 1 }, { column: 0, columns: 1 }]);
+    expect(overlapColumns([at(10, 12), at(12, 13)], 7)).toEqual([{ column: 0, columns: 2 }, { column: 1, columns: 2 }]);
   });
 });

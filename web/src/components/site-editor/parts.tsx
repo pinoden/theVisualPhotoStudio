@@ -142,8 +142,9 @@ export function EditorBar<T>({
 const DEVICES = [
   { key: "computer", label: "Computer", width: 1280 },
   { key: "tablet", label: "Tablet", width: 768 },
-  { key: "phone-large", label: "Large phone", width: 430 },
-  { key: "phone", label: "Phone", width: 390 },
+  // The owners' own phone (2026-11-28): the 16 and 17 Pro Max are 440 pixels wide.
+  { key: "phone-large", label: "iPhone Pro Max", width: 440 },
+  { key: "phone", label: "iPhone", width: 390 },
   { key: "phone-small", label: "Small phone", width: 320 },
 ] as const;
 type DeviceKey = (typeof DEVICES)[number]["key"];

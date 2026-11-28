@@ -96,6 +96,42 @@ export function lanesOf(heldIds: readonly string[], columns: readonly { id: stri
   return runs;
 }
 
+/**
+ * Places side by side for things on one day of the Week view (the owner, 2026-11-28: a booking of one studio was "one
+ * narrow block on calendar where we can't read even guest's name"): each is as wide as the day unless it overlaps
+ * another in time, and then the ones that overlap share the day's width, each in a column of its own. `gap` minutes
+ * are added before and after each, so that two drawn with their buffers never touch. Returned in the given order.
+ */
+export function overlapColumns(items: readonly { startMinute: number; endMinute: number }[], gap = 0): { column: number; columns: number }[] {
+  const placed = items.map(() => ({ column: 0, columns: 1 }));
+  const order = items.map((_, index) => index).sort((a, b) => items[a].startMinute - items[b].startMinute || items[b].endMinute - items[a].endMinute);
+  let group: number[] = [];
+  let groupEnd = -Infinity;
+  let columnEnds: number[] = [];
+  const close = () => {
+    const columns = columnEnds.length;
+    for (const index of group) placed[index].columns = columns;
+    group = [];
+    columnEnds = [];
+  };
+  for (const index of order) {
+    const start = items[index].startMinute - gap;
+    const end = items[index].endMinute + gap;
+    if (start >= groupEnd) {
+      close();
+      groupEnd = -Infinity;
+    }
+    let column = columnEnds.findIndex((columnEnd) => columnEnd <= start);
+    if (column === -1) column = columnEnds.push(end) - 1;
+    else columnEnds[column] = end;
+    placed[index].column = column;
+    group.push(index);
+    groupEnd = Math.max(groupEnd, end);
+  }
+  close();
+  return placed;
+}
+
 /** "1 hour", "1.5 hours", "45 minutes": a length as the owner wrote it ("Dayglow · 1.5 hours"). */
 export function hoursText(minutes: number): string {
   if (minutes < 60) return `${minutes} minutes`;
