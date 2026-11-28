@@ -74,6 +74,8 @@ const FORMS_OWNER = "owner16@studio.test";
 const FULL_DAY_OWNER = "owner17@studio.test";
 /** Puts a studio on sale. */
 const SALE_OWNER = "owner19@studio.test";
+/** The owner who adds a seasonal decor setup (question 101). */
+const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
 const MANAGER = "mia.e2e@studio.test";
 
@@ -1672,6 +1674,54 @@ test("one pair of angel wings is booked once for any overlapping time, and the o
   await page.goto("/admin/studios");
   await page.getByRole("button", { name: "Stop offering Angel wings" }).click();
   await expect(page.getByRole("button", { name: "Offer Angel wings again" })).toBeVisible();
+});
+
+test("the owners add a seasonal decor setup, the Styled Setups page shows it, and a client booking its studio that day is told", async ({ page, browser }) => {
+  // The owner, 2026-11-28: "On the old website, we have "decor setup", we don't have that on the new one, please add."
+  const day = dateAhead(135);
+  await signIn(page, SETUPS_OWNER, "/admin/setups");
+  await expect(page.getByRole("heading", { name: "Seasonal setups", level: 1 })).toBeVisible();
+  const form = page.locator("#new-setup");
+  await byLabel(form, "Name").fill("Christmas 2026");
+  await byLabel(form, "Studio").selectOption({ label: "Studio Paris" });
+  await byLabel(form, "First day").fill(addDays(day, -2));
+  await byLabel(form, "Last day").fill(addDays(day, 10));
+  await byLabel(form, "Description").fill("A warm, romantic Christmas space inspired by timeless holiday elegance.");
+  await form.getByLabel(/^Highlights/).fill("A classic Christmas fireplace moment.\nA rich red holiday corner.");
+  await page.getByRole("button", { name: "Add the setup" }).click();
+  await expect(byText(page, "Setup added. Add its pictures below.")).toBeVisible();
+  const card = page.locator("#setup-christmas-2026-paris");
+  await expect(card).toContainText("Coming:");
+  await expect(card.getByRole("button", { name: "Add pictures of Christmas 2026" })).toBeVisible();
+  expect(await accessibilityProblems(page), "Admin → Seasonal setups").toEqual([]);
+
+  // The page at the old website's address, with the setup to come and a button that books Paris on its first day.
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto("/styled-setups");
+  await expect(guest.getByRole("heading", { name: "Styled Setups", level: 1 })).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Upcoming setups" })).toBeVisible();
+  const setup = guest.locator("#christmas-2026-paris");
+  await expect(setup.getByRole("heading", { name: "Christmas 2026" })).toBeVisible();
+  await expect(setup).toContainText("Studio Paris · Coming");
+  await expect(setup).toContainText("A rich red holiday corner.");
+  await expect(setup).toContainText("this setup is fixed in the room and cannot be moved");
+  await expect(setup.getByRole("link", { name: "Book Studio Paris" })).toHaveAttribute("href", `/book?studio=paris&date=${addDays(day, -2)}`);
+  expect(await accessibilityProblems(guest), "the Styled Setups page").toEqual([]);
+
+  // Booking Paris on a day of it: the client is told before choosing a time. Blanche that day: nothing.
+  await guest.goto(`/book?studio=paris&date=${day}&duration=60`);
+  await next(guest);
+  await expect(guest.locator(".setup-notice")).toContainText("Christmas 2026 is in Studio Paris that day");
+  await expect(guest.locator(".setup-notice")).toContainText("it stays in place and cannot be moved during your booking.");
+  await guest.goto(`/book?studio=blanche&date=${day}&duration=60`);
+  await next(guest);
+  await expect(guest.getByRole("button", { name: "10:00 AM", exact: true })).toBeVisible();
+  await expect(guest.locator(".setup-notice")).toHaveCount(0);
+  await guest.context().close();
+
+  // Deleted, it is gone from both.
+  await card.getByRole("button", { name: "Delete Christmas 2026 (Studio Paris)" }).click();
+  await expect(byText(page, "Setup deleted. Its pictures are still in the media library.")).toBeVisible();
 });
 
 test("a client joins the waitlist for a time that is taken, and the owners see and remove the place", async ({ page, browser }) => {

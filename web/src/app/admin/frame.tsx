@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/admin/prices", label: "Prices" },
   { href: "/admin/studios", label: "Studios & add-ons" },
   { href: "/admin/props", label: "Props & Resources" },
+  { href: "/admin/setups", label: "Seasonal setups" },
   { href: "/admin/hours", label: "Hours" },
   { href: "/admin/photography", label: "Photography" },
   { href: "/admin/content", label: "Content Creation" },

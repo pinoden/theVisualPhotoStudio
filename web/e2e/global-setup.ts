@@ -27,6 +27,7 @@ const PATHS = [
   "/admin/waitlist",
   "/admin/forms",
   "/admin/props",
+  "/admin/setups",
   "/admin/codes",
   "/admin/memberships",
   "/admin/settings",

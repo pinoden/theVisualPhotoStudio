@@ -46,6 +46,7 @@ import { count, hoursInWords } from "@/lib/words";
 import type { DayAvailability } from "@/server/availability";
 import { agreementKey, initialsKey, initialsOf, policiesKey, type QuestionKind } from "@/lib/booking-form-keys";
 import { bookingSale, listsOnSale, saleCodesWords, salesInForce, saleWords } from "@/lib/domain/sale";
+import { setupNote, setupsOn } from "@/lib/domain/setups";
 import type { Catalog } from "@/server/catalog";
 import type { OwnDetails } from "@/server/own-details";
 import { SalePrice } from "./SalePrice";
@@ -1322,11 +1323,20 @@ function BookingWizard({
    * The start times of the day chosen, on the date step (the owner's brief of 2026-11-24, item 3): beside the calendar on
    * a computer, below it on a phone; choosing another day shows its times here at once.
    */
+  // A seasonal decor setup in a studio chosen, on the day chosen (question 101): the client knows before choosing a time.
+  const setupNotes = date
+    ? setupsOn(catalog.setups ?? [], studioIds, date).map((setup) => setupNote(setup, catalog.studios.find((studio) => studio.id === setup.studioId)?.name ?? "the studio"))
+    : [];
   const timesPanel = (
     <section className="form-group when-times" aria-labelledby="when-times-title" aria-busy={loadingSlots || undefined}>
       <span className="form-label" id="when-times-title">
         {date ? `Start times, ${longDateLabel(date)}` : "Start times"}
       </span>
+      {setupNotes.map((note) => (
+        <p key={note} className="notice setup-notice">
+          {note}
+        </p>
+      ))}
       {!date ? (
         <p className="month-cal-wait">{mode === "studio" ? "Choose a day to see its start times." : "Choose a date to see its start times."}</p>
       ) : today && date < today ? (

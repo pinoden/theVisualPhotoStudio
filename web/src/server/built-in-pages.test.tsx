@@ -86,14 +86,14 @@ const idOf = async (slug: string) => (await world.db.select({ id: siteDocuments.
 describe("the pages the website was built with", () => {
   it("are put into a database once, published, each with its first version", async () => {
     const pages = await listPages(world.db, owner);
-    expect(pages!.map((page) => page.path).sort()).toEqual(["/", "/contact", "/faq", "/memberships", "/policies", "/rates", "/services", "/studios"]);
+    expect(pages!.map((page) => page.path).sort()).toEqual(["/", "/contact", "/faq", "/memberships", "/policies", "/rates", "/services", "/studios", "/styled-setups"]);
     expect(pages!.every((page) => page.state === "live" && page.builtIn)).toBe(true);
     expect(pages!.find((page) => page.home)!.title).toBe("Home");
     const versions = await listPageVersions(world.db, owner, await idOf("faq"));
     expect(versions).toMatchObject([{ number: 1, publishedBy: AS_BUILT, current: true }]);
     // A second time, nothing is added.
     expect(await ensureBuiltInPages(world.db, NOW)).toBe(0);
-    expect(await world.db.select().from(siteDocuments)).toHaveLength(8);
+    expect(await world.db.select().from(siteDocuments)).toHaveLength(9);
   });
 
   it("are stored exactly as written: every block and value is one the site knows", async () => {

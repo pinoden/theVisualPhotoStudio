@@ -341,6 +341,47 @@ export const sales = pgTable(
   (t) => [check("sales_percent", sql`${t.percent} between 1 and 90`), check("sales_days", sql`${t.bookUntil} >= ${t.bookFrom}`)],
 );
 
+/**
+ * The studio's seasonal decor setups (question 101; the old website's "Styled Setups": "limited-time seasonal
+ * installations throughout the year ... included with your studio rental"): a name, the studio it is in, the days it
+ * is there, what it is, and its pictures (`seasonalSetupPhotos`). It is current, upcoming or past by its days alone
+ * (src/lib/domain/setups.ts). `fixed`: it stays in place and cannot be moved during a booking.
+ */
+export const seasonalSetups = pgTable(
+  "seasonal_setups",
+  {
+    id: id(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    studioId: uuid("studio_id")
+      .notNull()
+      .references(() => studios.id, { onDelete: "cascade" }),
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    endsOn: date("ends_on", { mode: "string" }).notNull(),
+    description: text("description").notNull().default(""),
+    /** Its parts, one line each: "A classic Christmas fireplace moment ...". */
+    highlights: jsonb("highlights").$type<string[]>().notNull().default([]),
+    fixed: boolean("fixed").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [check("seasonal_setups_days", sql`${t.endsOn} >= ${t.startsOn}`)],
+);
+
+/** A setup's pictures, from the media library, in the owners' order. A picture shown here cannot be deleted. */
+export const seasonalSetupPhotos = pgTable(
+  "seasonal_setup_photos",
+  {
+    setupId: uuid("setup_id")
+      .notNull()
+      .references(() => seasonalSetups.id, { onDelete: "cascade" }),
+    mediaId: uuid("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "restrict" }),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.setupId, t.mediaId] })],
+);
+
 /** Dates priced as a different day type than the calendar says (holidays). */
 export const specialDates = pgTable("special_dates", {
   day: date("day", { mode: "string" }).primaryKey(),

@@ -6,6 +6,7 @@ import { bundleName, bundleTables, catalogOnSale, hasWeekendPricing, hourlyFromC
 import { formatCents } from "@/lib/domain/pricing";
 import { saleCodesWords, saleWords, type Sale } from "@/lib/domain/sale";
 import { sessionsOf } from "@/lib/domain/services";
+import { setupDaysText, setupsByState, type Setup } from "@/lib/domain/setups";
 import { durationLabel } from "@/lib/domain/time";
 import { FACT_LABELS, sectionParts } from "@/lib/studio-facts";
 import { telHref } from "../frame";
@@ -774,4 +775,110 @@ export const ContactForm = defineBlock({
         <ContactFormView />
       </div>
     ),
+});
+
+/**
+ * The studio's seasonal decor setups (question 101: the old website's "Styled Setups"), from Admin → Seasonal setups:
+ * the current and upcoming ones in full, each with its pictures, its days and a button that books its studio, and
+ * the past ones smaller. Which is which follows from their days, so the page never needs changing for it.
+ */
+export const SeasonalSetups = defineBlock({
+  label: "Seasonal setups",
+  group: "site",
+  fields: {
+    currentHeading: { kind: "text", label: "Heading above the setups there now", max: 60, start: "Current setups" },
+    upcomingHeading: { kind: "text", label: "Heading above the setups to come", max: 60, start: "Upcoming setups" },
+    pastHeading: { kind: "text", label: "Heading above the past setups (empty: not shown)", max: 60, start: "Past setups" },
+    noneText: { kind: "text", label: "Words while no setup is there or to come", max: 200, start: "New seasonal setups are announced here. Follow us on Instagram to hear first." },
+    fixedNote: {
+      kind: "text",
+      label: "Words under a setup that cannot be moved",
+      max: 200,
+      start: "Please note: this setup is fixed in the room and cannot be moved during your appointment.",
+    },
+    bookLabel: { kind: "text", label: "Words on the booking button, before the studio's name", max: 30, start: "Book" },
+  },
+  render: ({ currentHeading, upcomingHeading, pastHeading, noneText, fixedNote, bookLabel, site, editing }) => {
+    const catalog = site.catalog;
+    if (!catalog || !site.setups) return <EditorNote editing={editing}>{MISSING}</EditorNote>;
+    const today = site.today ?? new Date().toISOString().slice(0, 10);
+    const by = setupsByState(site.setups, today);
+    const studioOf = (setup: Setup) => catalog.studios.find((studio) => studio.id === setup.studioId);
+    const full = (setup: Setup, state: "current" | "upcoming") => {
+      const studio = studioOf(setup);
+      const pictures = setup.photos.flatMap((id) => (site.pictures[id] ? [site.pictures[id]] : []));
+      return (
+        <article key={setup.id} id={setup.slug} className="setup">
+          {pictures.length > 0 && (
+            <PictureRow label={`Pictures of ${setup.name}`} columns={Math.min(pictures.length, 3)} columnsPhone={1.15} ratio="4 / 5" count={pictures.length}>
+              {pictures.map((picture) => (
+                <li key={picture.id}>
+                  <Image src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="(max-width: 640px) 90vw, 33vw" />
+                </li>
+              ))}
+            </PictureRow>
+          )}
+          <div className="setup-words">
+            <h3>{setup.name}</h3>
+            <p className="setup-where">
+              {studio?.name ?? "A studio"} · {state === "current" ? "Available" : "Coming"} {setupDaysText(setup)}
+            </p>
+            {setup.description
+              .split(/\n{2,}/)
+              .filter(Boolean)
+              .map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            {setup.highlights.length > 0 && (
+              <ul className="setup-highlights">
+                {setup.highlights.map((line, index) => (
+                  <li key={index}>{line}</li>
+                ))}
+              </ul>
+            )}
+            {setup.fixed && fixedNote && <p className="setup-fixed">{fixedNote}</p>}
+            {studio && (
+              <SiteAnchor href={`/book?studio=${studio.slug}${state === "upcoming" ? `&date=${setup.startsOn}` : ""}`} className="btn btn-dark" editing={editing}>
+                {bookLabel} {studio.name}
+              </SiteAnchor>
+            )}
+          </div>
+        </article>
+      );
+    };
+    return (
+      <div className="blk setups">
+        {by.current.length > 0 && (
+          <section>
+            <h2>{currentHeading}</h2>
+            {by.current.map((setup) => full(setup, "current"))}
+          </section>
+        )}
+        {by.upcoming.length > 0 && (
+          <section>
+            <h2>{upcomingHeading}</h2>
+            {by.upcoming.map((setup) => full(setup, "upcoming"))}
+          </section>
+        )}
+        {by.current.length === 0 && by.upcoming.length === 0 && noneText && <p className="setups-none">{noneText}</p>}
+        {pastHeading && by.past.length > 0 && (
+          <section>
+            <h2>{pastHeading}</h2>
+            <ul className="setups-past">
+              {by.past.map((setup) => {
+                const picture = setup.photos.map((id) => site.pictures[id]).find(Boolean);
+                return (
+                  <li key={setup.id} id={setup.slug}>
+                    {picture && <Image src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="(max-width: 640px) 45vw, 240px" />}
+                    <h3>{setup.name}</h3>
+                    <p>{studioOf(setup)?.name ?? "A studio"}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
+    );
+  },
 });
