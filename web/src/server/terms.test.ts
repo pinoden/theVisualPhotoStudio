@@ -34,7 +34,7 @@ describe("a booking keeps the terms it was made under", () => {
     expect((await row(booked.ref)).terms).toEqual({
       refundWindowHours: 168,
       refundFeePercent: 5,
-      rescheduleCutoffHours: 24,
+      rescheduleCutoffHours: 48,
       cancelCodeEnabled: true,
       cancelCodeUntilHours: 48,
       maxReschedules: 1,
@@ -125,7 +125,7 @@ describe("reading terms back", () => {
     expect(storedTerms(booking, DEFAULT_SETTINGS)).toEqual({
       refundWindowHours: 168,
       refundFeePercent: 5,
-      rescheduleCutoffHours: 24,
+      rescheduleCutoffHours: 48,
       cancelCodeEnabled: true,
       cancelCodeUntilHours: 48,
       maxReschedules: 2,

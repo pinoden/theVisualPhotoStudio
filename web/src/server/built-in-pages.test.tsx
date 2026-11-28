@@ -120,7 +120,7 @@ describe("the pages the website was built with", () => {
     expect(faq).toContain("We are at 7457 Aloma Ave, Suite 301, Winter Park, FL 32792. The studios are on the 3rd floor.");
     expect(faq).toContain("Bookings open 180 days ahead and close 24 hours before the start time.");
     expect(faq).toContain("Cancel 7 days (168 hours) or more before your start time and your payment is refunded to your card automatically, less the 5% payment processing fee.");
-    expect(faq).toContain("Yes, until 24 hours before it starts.");
+    expect(faq).toContain("Yes, until 2 days before it starts.");
     // The first reschedule is free and made online; each further one is the studio's to make, for the fee (the owners'
     // decision of 2026-11-20, built 2026-11-27).
     expect(faq).toContain("You can move a booking once free of charge. To move it again, contact the studio: each further move costs $20.");
@@ -143,7 +143,7 @@ describe("the pages the website was built with", () => {
 
     const policies = await words("policies");
     expect(policies).toContain("Cancellations made 7 days (168 hours) or more before the appointment are eligible for a full refund, excluding the non-refundable payment processing fee (5%).");
-    expect(policies).toContain("may be rescheduled at no additional charge until 24 hours before the appointment.");
+    expect(policies).toContain("may be rescheduled at no additional charge until 2 days before the appointment.");
     expect(policies).toContain("An appointment may be rescheduled once at no additional charge. Each additional reschedule is arranged with the studio and costs $20.");
     expect(policies).toContain(
       "A discount code or free hour applied to an appointment is returned only when the appointment is cancelled in time for a refund. If it is cancelled later, or after it has been rescheduled, the code is used up. Studio credit applied to it is not returned automatically in that case: contact the studio, which decides each case.",
@@ -424,11 +424,11 @@ describe("the pages the website was built with", () => {
   it("say that a booking can be moved once, and name no fee, while the owners set none", async () => {
     await setting("rescheduleFeeCents", 0);
     const faq = await words("faq");
-    expect(faq).toContain("Yes, until 24 hours before it starts.");
+    expect(faq).toContain("Yes, until 2 days before it starts.");
     expect(faq).toContain("A booking can be moved once.");
     expect(faq).not.toContain("Moving it again costs");
     const policies = await words("policies");
-    expect(policies).toContain("may be rescheduled at no additional charge until 24 hours before the appointment.");
+    expect(policies).toContain("may be rescheduled at no additional charge until 2 days before the appointment.");
     expect(policies).not.toContain("Each additional reschedule costs");
   });
 

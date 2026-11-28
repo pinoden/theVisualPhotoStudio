@@ -783,11 +783,11 @@ describe("the reschedule code", () => {
     expect(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), late)).toMatchObject({
       ok: false,
       code: "too_late",
-      message: "Bookings can be moved online until 24 hours before they start. Please call the studio.",
+      message: "Bookings can be moved online until 2 days before they start. Please call the studio.",
     });
     expect((await bookingRow(booked.ref)).status).toBe("confirmed");
 
-    // A shorter cut-off applies to bookings made from then on; this one keeps its 24 hours (question 10).
+    // A shorter cut-off applies to bookings made from then on; this one keeps its 48 hours (question 10).
     await world.db.insert(settings).values({ key: "rescheduleCutoffHours", value: 2 });
     expect((await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), late)).ok).toBe(false);
     const later = expectOk(await world.book({ date: NEAR, startMinute: h(14) }));
