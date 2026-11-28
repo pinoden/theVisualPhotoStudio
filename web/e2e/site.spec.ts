@@ -180,7 +180,7 @@ test("guest information answers with the current rules and prices", async ({ pag
 
   const moving = page.locator("details.faq-item", { hasText: "Can I move my booking to another time?" });
   await moving.locator("summary").click();
-  await expect(moving.locator(".faq-answer")).toContainText("Yes, until 24 hours before it starts.");
+  await expect(moving.locator(".faq-answer")).toContainText("Yes, until 2 days before it starts.");
   await expect(moving.locator(".faq-answer")).toContainText("You can move a booking once free of charge. To move it again, contact the studio: each further move costs $20.");
 
   const loyalty = page.locator("details.faq-item", { hasText: "Do returning guests get anything?" });
@@ -1438,12 +1438,12 @@ test("the owners write a seasonal question and an agreement, a client answers an
   await expect(page.getByRole("heading", { name: "Booking Forms & Agreements", level: 1 })).toBeVisible();
   await expect(onScreen(page.locator(".admin-card", { hasText: "At checkout every client reads" }))).toContainText("version 1");
   // The statements a client initials are rows here too (the owner, 2026-11-27): six to start with, published, the
-  // owners' to change. Their figures are written as live values.
+  // owners' to change, and five of photography's and content creation's own (2026-11-28). Their figures are written as live values.
   const statementRows = page.locator("#questions").getByRole("row", { name: /Initials on a statement/ });
-  await expect(statementRows).toHaveCount(6);
+  await expect(statementRows).toHaveCount(11);
   await expect(statementRows.filter({ hasText: "I understand that if I cancel less than {refund window} before my start time, my payment is not refunded. *" })).toContainText("Every studio · Rentals");
   await expect(statementRows.filter({ hasText: "{photography refund window}" })).toContainText("Photography and content creation sessions");
-  await expect(statementRows.filter({ hasText: "Published" })).toHaveCount(6);
+  await expect(statementRows.filter({ hasText: "Published" })).toHaveCount(11);
   await byLabel(page, "Question, or statement to initial").fill("I understand the Christmas decor stays in place.");
   await byLabel(page, "Kind").selectOption({ label: "Tick box" });
   await page.locator("#question-form").getByRole("checkbox", { name: "Required" }).check();
@@ -1473,13 +1473,15 @@ test("the owners write a seasonal question and an agreement, a client answers an
   await expect(preview).toContainText("I understand that if I cancel less than 7 days before my start time, my payment is not refunded. *");
   await expect(preview).toContainText("I may reschedule once at no charge, that each further reschedule costs $20, and that a rescheduled booking is not refunded. *");
   // A photography session and a content creation session are previewed each by itself (the owner, 2026-11-28: they
-  // have sets of their own); the three statements the site starts with for sessions are for both.
+  // have sets of their own): three of its own, and the three for every session.
   for (const kind of ["Photography session", "Content creation session"]) {
     await byLabel(page, "Booking").selectOption({ label: kind });
     await page.locator("#preview").getByRole("button", { name: "Show" }).click();
     await expect(page).toHaveURL(new RegExp(`previewType=${kind.startsWith("Photography") ? "photography" : "content"}`));
-    await expect(preview.locator(".initials-item"), kind).toHaveCount(3);
+    await expect(preview.locator(".initials-item"), kind).toHaveCount(6);
     await expect(preview, kind).not.toContainText("renting studio space only");
+    await expect(preview, kind).toContainText(kind.startsWith("Photography") ? "my edited pictures are delivered within 7 to 14 days" : "films reels and stories for me with an iPhone");
+    await expect(preview, kind).toContainText("if I arrive late, the time is not added at the end. *");
     await expect(preview, kind).toContainText("before my session, my payment is not refunded. *");
   }
   await page.locator("#questions").getByRole("row", { name: /Christmas decor/ }).getByRole("button", { name: "Publish" }).click();
@@ -2650,7 +2652,7 @@ test("a client without a photographer books a session, and the photographer cann
   // A session has the studio's photographer: it is not told that it has none, and it initials its own refund window.
   await expect(page.getByRole("checkbox", { name: /renting studio space only/ })).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: /^I understand that if I cancel less than .+ before my session, my payment is not refunded\.$/ })).toBeChecked();
-  await expect(page.locator(".initials-item input")).toHaveCount(3);
+  await expect(page.locator(".initials-item input")).toHaveCount(6);
   await next(page);
   await expect(byText(page, /Photography session, Studio Blanche, 1 hour/)).toBeVisible();
   await expect(totalRow(page)).toContainText("$300");

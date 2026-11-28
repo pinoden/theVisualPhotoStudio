@@ -1,4 +1,6 @@
-import { eq } from "drizzle-orm";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bookingAcceptances, bookingAnswers, bookings, settings } from "@/db/schema";
 import {
@@ -289,6 +291,52 @@ describe("Booking Forms & Agreements (the owner's brief of 2026-11-22, items 6 a
     expect(await world.book({ accepted: [...accepted, keys[0], keys[1]], startMinute: h(17) })).toMatchObject({ ok: false, code: "policies_changed" });
     // What the first booking's client initialed stays as they read it.
     expect((await toBookingViews(world.db, [row], NOW))[0].initialed[1].words).toContain("less than 7 days");
+  });
+
+  it("gets the statements of a photography and a content creation session from migration 0088, and the 48-hour cut-off (the owner, 2026-11-28)", async () => {
+    // A database as migrations 0079 and 0081 left it, with a question of the owners' after the statements.
+    const run = async (name: string, skip = 0) => {
+      const statements = readFileSync(path.join(process.cwd(), "drizzle", name), "utf8").split("--> statement-breakpoint").slice(skip);
+      for (const statement of statements) await world.db.execute(sql.raw(statement));
+    };
+    await run("0079_initials.sql", 1); // its column is there already
+    await world.db.execute(sql.raw(`UPDATE "intake_questions" SET "for_content" = "for_photography"`));
+    const theirs = expectOk(await saveQuestion(world.db, null, question({ label: "How did you hear about us?", kind: "text", options: [], required: false })));
+    await setQuestionActive(world.db, theirs.id, true);
+    await world.db.insert(settings).values({ key: "rescheduleCutoffHours", value: 24 });
+
+    await run("0088_session_statements.sql");
+    const rental = { studioIds: [world.ids.blanche], service: null, date: FAR };
+    const labels = async (service: "photography" | "content" | null) => (await checkoutForms(world.db, { ...rental, service })).questions.map((q) => q.label);
+    const late = "I understand that my session starts and ends at the booked times: if I arrive late, the time is not added at the end.";
+    const after = [
+      "I understand that if I cancel less than 14 days before my session, my payment is not refunded.",
+      "I understand that I may reschedule once at no charge, that each further reschedule costs $20, and that a rescheduled booking is not refunded.",
+      "I agree to pay for any damage or excessive cleaning caused by me, my guests, children or pets, as the policies set out.",
+      "How did you hear about us?",
+    ];
+    expect(await labels("photography")).toEqual([
+      "I understand that I am booking a session with the studio's photographer: the studio for the session's time and the edited pictures of the session I chose are included in the price.",
+      "I understand that my edited pictures are delivered within 7 to 14 days after the session.",
+      late,
+      ...after,
+    ]);
+    expect(await labels("content")).toEqual([
+      "I understand that I am booking a content creation session: the studio's content creator films reels and stories for me with an iPhone, in the studio I chose, which is included in the price. No photographer and no edited photographs are included.",
+      "I understand that I receive what the session I booked lists as included.",
+      late,
+      ...after,
+    ]);
+    // A rental initials what it did before.
+    expect(await labels(null)).toHaveLength(6);
+    expect((await world.db.select().from(settings).where(eq(settings.key, "rescheduleCutoffHours")))[0].value).toBe(48);
+
+    // Run again, nothing changes; a cut-off the owners chose is kept.
+    const before = await listQuestions(world.db);
+    await world.db.update(settings).set({ value: 12 }).where(eq(settings.key, "rescheduleCutoffHours"));
+    await run("0088_session_statements.sql");
+    expect(await listQuestions(world.db)).toEqual(before);
+    expect((await world.db.select().from(settings).where(eq(settings.key, "rescheduleCutoffHours")))[0].value).toBe(12);
   });
 
   it("asks nothing of a booking the studio makes for a client", async () => {

@@ -217,7 +217,7 @@ export const DEFAULT_SETTINGS: Settings = {
   refundWindowHours: 168, // 7 days: the owner's answer of 2026-11-17, which changed the 14 days of 2026-11-15
   photoRefundWindowHours: 336, // 14 days, as on the live site and confirmed on 2026-11-17
   refundFeePercent: 5,
-  rescheduleCutoffHours: 24,
+  rescheduleCutoffHours: 48,
   cancelCodeEnabled: true,
   cancelCodeUntilHours: 48,
   maxReschedules: 1,
