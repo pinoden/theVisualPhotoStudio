@@ -49,6 +49,9 @@ const PUBLIC_PAGES = ["/", "/studios", "/rates", "/services", "/faq", "/policies
 const OWNER = "owner4@studio.test";
 /** The owner who measures the admin on a tablet: their sign-in codes are their own. */
 const IPAD_OWNER = "owner12@studio.test";
+/** The owners of the iPad requests of 2026-11-28 (the admin's menu, the calendar): sign-in codes of their own. */
+const MENU_OWNER = "owner20@studio.test";
+const CALENDAR_OWNER = "owner21@studio.test";
 /** An add-on's name of one word as long as the field allows a word to be: longer than a line on the smallest phone. */
 const LONG_ADDON = "Seamlesspaperbackdroprollwithstands";
 /** A font's name of one long word, as long as its field takes on a phone. */
@@ -210,7 +213,7 @@ test("the home page shows the three studios in one row on an iPad, upright or on
 test("the admin's menu is hidden and shown again on an iPad, and stays as it was left from page to page", async ({ page }) => {
   // The owner, 2026-11-28, from an iPad: "Left menu bar should be able to hide/open".
   await page.setViewportSize({ width: 1180, height: 820 });
-  await signIn(page, OWNER, "/admin/calendar");
+  await signIn(page, MENU_OWNER, "/admin/calendar");
   const menu = page.locator("#admin-sidebar");
   await expect(menu).toBeVisible();
   await page.getByRole("button", { name: "Hide menu" }).click();
@@ -225,6 +228,57 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await page.reload();
   await expect(menu).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide menu" })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("the admin calendar on an iPad: weeks from Monday, a booking of one studio as wide as its day, parts of the week, and the names kept in view", async ({ page }) => {
+  // The owner, 2026-11-28: "the week should start from Monday for admin", "one narrow block on calendar where we can't
+  // read even guest's name", "the whole week mode as well as mon-thu / fri-sun", "freeze the studio's name".
+  const day = dateAhead(160);
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay(); // 1 to 5: dateAhead gives a weekday
+  const part = weekday <= 4 ? "Mon–Thu" : "Fri–Sun";
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await signIn(page, CALENDAR_OWNER, `/admin/calendar/new?date=${day}`);
+  await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
+  await byLabel(page, "Length").selectOption({ label: "1 hour" });
+  await page.getByRole("button", { name: "Show free times" }).click();
+  await page.getByLabel("Free start times").selectOption({ label: "10:00 AM – 11:00 AM" });
+  await page.getByLabel("Client’s name").fill("Wanda Wide");
+  await page.getByLabel("Client’s email").fill("wanda.wide@example.com");
+  await page.getByLabel("Client’s phone").fill("407-555-0161");
+  await page.getByRole("button", { name: "Book for the client" }).click();
+  await expect(page.getByRole("heading", { name: "Wanda Wide" })).toBeVisible();
+
+  await page.goto(`/admin/calendar?view=week&date=${day}`);
+  const week = page.locator(".cal-week");
+  await expect(week.locator(".cal-head a").first()).toHaveText(/^Mon /);
+  await expect(week.locator(".cal-head a")).toHaveCount(7);
+  const wanda = week.getByRole("link", { name: /Wanda Wide/ });
+  const widthOf = async () => wanda.evaluate((link) => link.getBoundingClientRect().width / link.parentElement!.getBoundingClientRect().width);
+  expect(await widthOf(), "share of its day the booking takes").toBeGreaterThan(0.9);
+
+  // Part of the week, which an upright iPad shows as a grid too.
+  await page.getByRole("navigation", { name: "Days of the week" }).getByRole("link", { name: part }).click();
+  await expect(page).toHaveURL(new RegExp(`part=${weekday <= 4 ? "mon-thu" : "fri-sun"}`));
+  await expect(week.locator(".cal-head a")).toHaveCount(weekday <= 4 ? 4 : 3);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(week).toBeVisible();
+  await expect(wanda).toBeVisible();
+  expect(await widthOf()).toBeGreaterThan(0.9);
+  await expectFits(page, "the calendar's part of a week on an upright iPad");
+  // The arrows keep the part.
+  await page.getByRole("link", { name: "Next week" }).click();
+  await expect(page).not.toHaveURL(new RegExp(`date=${day}`));
+  await expect(page).toHaveURL(/part=/);
+  await expect(week.locator(".cal-head a")).toHaveCount(weekday <= 4 ? 4 : 3);
+
+  // The Day view's studios stay at the top, under the site's header, while it scrolls.
+  await page.goto(`/admin/calendar?view=day&date=${day}`);
+  const head = page.locator(".cal-day .cal-head");
+  await expect(head).toBeVisible();
+  await expect(head).toContainText("Studio Blanche");
+  await page.mouse.move(400, 600);
+  await page.mouse.wheel(0, 900);
+  await expect.poll(async () => Math.round((await head.boundingBox())?.y ?? -1)).toBe(72);
 });
 
 // A whole booking on four iPhones, from the smallest to the largest. Each on a day of its own.

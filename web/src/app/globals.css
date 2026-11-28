@@ -1781,7 +1781,8 @@ button { font-family: inherit; }
   overflow: hidden;
 }
 .cal-month td.outside { background: #faf7f3; }
-.cal-month td.outside .cal-daynum { opacity: .5; }
+/* A day of the month before or after: muted, but readable (half opacity fell below WCAG's contrast once the weeks began on Monday). */
+.cal-month td.outside .cal-daynum { color: var(--color-muted); }
 .cal-month td.unseen { background: repeating-linear-gradient(135deg, #f4f1ec 0 6px, #fbf9f6 6px 12px); }
 .cal-daynum {
   display: inline-flex;
@@ -2050,6 +2051,17 @@ button { font-family: inherit; }
   .cal-week { display: none; }
   .cal-agenda { display: block; }
 }
+/* Four or three days fit an upright iPad as a grid (the owner, 2026-11-28); the whole week stays a list there. */
+@media (min-width: 700px) and (max-width: 900px) {
+  .cal-week.cal-week-part { display: block; }
+  .cal-week-part + .cal-agenda { display: none; }
+}
+/* The days' and the studios' names stay in view under the site's header while the grid scrolls (the owner,
+   2026-11-28: "freeze the studio's name once scrolling down"). The admin's main column must not be a scroll box for it. */
+.admin-main:has(.cal-grid) { overflow: visible; }
+.cal-grid .cal-head { position: sticky; top: 72px; z-index: 20; background: #fff; }
+/* In a narrow column of the Week view the client's name takes two lines rather than being cut short. */
+.cal-week:not(.cal-small) .cal-appt-in > .cal-appt-name { flex: none; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 /* The Agenda view: the same list on every screen, at a readable width on a wide one. */
 .cal-agenda.cal-agenda-view { display: block; max-width: 46rem; }
 @media (max-width: 760px) {

@@ -2,7 +2,8 @@
  * Dates for the admin calendar's views: a month, a week, a day, and the agenda (two weeks as a list, from the day
  * chosen; the owner's "From the phone ... I want to have both: agenda view and daily view", 2026-11-23). Pure functions over ISO dates,
  * so they need no time zone: a calendar day is a studio-local day.
- * Weeks run from Sunday to Saturday, as calendars in the United States do.
+ * The admin's weeks run from Monday to Sunday (the owner, 2026-11-28: "the week should start from Monday for admin but from
+ * Sunday for guests"); the clients' month calendar (`src/components/MonthCalendar.tsx`) keeps Sunday first.
  */
 import { addDays, isoWeekday, parseIsoDate, type IsoDate } from "./time";
 
@@ -23,9 +24,26 @@ export const BUFFER_SHOWN_MINUTES = 7;
 /** How many days the agenda lists, from the day chosen; its arrows move by as many. */
 export const AGENDA_DAYS = 14;
 
-/** The Sunday on or before `date`. */
+/** The Monday on or before `date`. */
 export function weekStart(date: IsoDate): IsoDate {
-  return addDays(date, -(isoWeekday(date) % 7));
+  return addDays(date, -(isoWeekday(date) - 1));
+}
+
+/**
+ * The part of a week the Week view shows (the owner, 2026-11-28: "an option to see the whole week mode as well as
+ * mon-thu / fri-sun block"): every day, Monday to Thursday, or Friday to Sunday.
+ */
+export const WEEK_PARTS = ["all", "mon-thu", "fri-sun"] as const;
+export type WeekPart = (typeof WEEK_PARTS)[number];
+
+export function isWeekPart(value: unknown): value is WeekPart {
+  return typeof value === "string" && (WEEK_PARTS as readonly string[]).includes(value);
+}
+
+/** The days of the week of `date` that `part` shows. */
+export function weekPartDays(date: IsoDate, part: WeekPart): IsoDate[] {
+  const days = weekDays(date);
+  return part === "mon-thu" ? days.slice(0, 4) : part === "fri-sun" ? days.slice(4) : days;
 }
 
 export function weekDays(date: IsoDate): IsoDate[] {
@@ -44,7 +62,7 @@ function addMonths(date: IsoDate, months: number): IsoDate {
   return moved.toISOString().slice(0, 10);
 }
 
-/** The whole weeks that cover the month of `date`, each from Sunday to Saturday. */
+/** The whole weeks that cover the month of `date`, each from Monday to Sunday. */
 export function monthWeeks(date: IsoDate): IsoDate[][] {
   const first = firstOfMonth(date);
   const nextMonth = addMonths(first, 1);
@@ -88,9 +106,10 @@ export function shortDayLabel(date: IsoDate): string {
   return p ? `${SHORT_DAYS[isoWeekday(date) % 7]} ${p.day}` : date;
 }
 
-/** "Nov 15 – 21, 2026", or "Nov 29 – Dec 5, 2026" across two months. */
-export function weekLabel(date: IsoDate): string {
-  return spanLabel(weekStart(date), addDays(weekStart(date), 6));
+/** "Nov 16 – 22, 2026", or "Nov 30 – Dec 6, 2026" across two months; of the days `part` shows. */
+export function weekLabel(date: IsoDate, part: WeekPart = "all"): string {
+  const days = weekPartDays(date, part);
+  return spanLabel(days[0], days.at(-1)!);
 }
 
 /** The agenda's two weeks from `date`: "Nov 23 – Dec 6, 2026". */
