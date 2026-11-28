@@ -42,11 +42,16 @@ export interface PageEditorProps extends EditorLists {
   fontClasses: string;
 }
 
-/** The screens a page can be drawn at. The widths are the ones the phone tests measure. */
+/**
+ * The screens a page can be drawn at. The widths are the ones the phone tests measure, and the owners' own phone: an
+ * iPhone Pro Max is 440 pixels wide (the 16 and 17 Pro Max; the owner, 2026-11-28: the 390 of "Phone" looked narrower
+ * than the page on their iPhone Pro Max).
+ */
 const VIEWPORTS = [
   { width: 1280, label: "Computer", icon: "Monitor" as const },
   { width: 768, label: "Tablet", icon: "Tablet" as const },
-  { width: 390, label: "Phone", icon: "Smartphone" as const },
+  { width: 440, label: "iPhone Pro Max", icon: "Smartphone" as const },
+  { width: 390, label: "iPhone", icon: "Smartphone" as const },
   { width: 320, label: "Small phone", icon: "Smartphone" as const },
 ];
 
