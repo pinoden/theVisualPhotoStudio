@@ -1,6 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { can, type AbilitySettings } from "@/lib/abilities";
+import { cookies } from "next/headers";
+import { MENU_COOKIE } from "./menu-cookie";
+import { MenuToggle } from "./MenuToggle";
 
 const LINKS = [
   { href: "/admin", label: "Overview" },
@@ -55,7 +58,7 @@ function linksFor(viewer: { role: string }, settings: AbilitySettings): { href: 
  * reaches someone who may not see it. On a shared page pass `viewer` and the
  * settings: a manager or an attendant then gets their own, shorter menu.
  */
-export function AdminFrame({
+export async function AdminFrame({
   active,
   title,
   query,
@@ -79,9 +82,11 @@ export function AdminFrame({
   const links = viewer && viewer.role !== "owner" && settings ? linksFor(viewer, settings) : viewer && viewer.role !== "owner" ? [] : LINKS;
   const notice = typeof query.notice === "string" ? query.notice : "";
   const error = typeof query.error === "string" ? query.error : "";
+  // The menu hidden on this device (`MenuToggle`). The page editor's wide layout folds it away by itself.
+  const menuHidden = !wide && (await cookies()).get(MENU_COOKIE)?.value === "hidden";
   return (
-    <div className={`admin-layout${wide ? " admin-layout-wide" : ""}`}>
-      <aside className="admin-sidebar">
+    <div id="admin-layout" className={`admin-layout${wide ? " admin-layout-wide" : ""}${menuHidden ? " admin-menu-hidden" : ""}`}>
+      <aside className="admin-sidebar" id="admin-sidebar">
         <div className="admin-sidebar-logo">Studio Admin</div>
         <nav className="admin-nav">
           {links.map((link) => (
@@ -93,7 +98,10 @@ export function AdminFrame({
       </aside>
       <div className="admin-main">
         <div className="admin-header">
-          <h1>{title}</h1>
+          <div className="admin-title">
+            {!wide && links.length > 0 && <MenuToggle initiallyHidden={menuHidden} />}
+            <h1>{title}</h1>
+          </div>
           {wide && links.length > 0 && (
             <Link href={links[0].href} className="admin-wide-menu">
               Admin menu

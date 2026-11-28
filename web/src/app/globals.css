@@ -1202,6 +1202,11 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   background: rgba(255,255,255,.06);
   border-left-color: var(--color-rose);
 }
+/* The menu hidden on this device (MenuToggle): the page takes the whole width. */
+.admin-menu-hidden .admin-sidebar { display: none; }
+.admin-title { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.admin-title h1 { margin: 0; }
+.admin-menu-toggle { min-height: 2.5rem; }
 .admin-main {
   flex: 1;
   padding: 2rem;

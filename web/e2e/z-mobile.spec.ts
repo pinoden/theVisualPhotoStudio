@@ -207,6 +207,26 @@ test("the home page shows the three studios in one row on an iPad, upright or on
   expect(await rows(), "a phone").toBe(3);
 });
 
+test("the admin's menu is hidden and shown again on an iPad, and stays as it was left from page to page", async ({ page }) => {
+  // The owner, 2026-11-28, from an iPad: "Left menu bar should be able to hide/open".
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await signIn(page, OWNER, "/admin/calendar");
+  const menu = page.locator("#admin-sidebar");
+  await expect(menu).toBeVisible();
+  await page.getByRole("button", { name: "Hide menu" }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show menu" })).toHaveAttribute("aria-expanded", "false");
+  // Another admin page, opened afresh: still hidden.
+  await page.goto("/admin/bookings");
+  await expect(page.getByRole("button", { name: "Show menu" })).toBeVisible();
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Show menu" }).click();
+  await expect(menu.getByRole("link", { name: "Calendar" })).toBeVisible();
+  await page.reload();
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide menu" })).toHaveAttribute("aria-expanded", "true");
+});
+
 // A whole booking on four iPhones, from the smallest to the largest. Each on a day of its own.
 const BOOKING_SIZES = [SIZES[0], SIZES[3], SIZES[4], SIZES[6]];
 for (const [index, size] of BOOKING_SIZES.entries()) {
