@@ -7,6 +7,7 @@ import {
   DM_Sans,
   EB_Garamond,
   Great_Vibes,
+  Instrument_Serif,
   Inter,
   Italiana,
   Jost,
@@ -48,6 +49,7 @@ const ebGaramond = EB_Garamond({ variable: "--font-eb-garamond", subsets: ["lati
 const bodoniModa = Bodoni_Moda({ variable: "--font-bodoni-moda", subsets: ["latin"], preload: false });
 const italiana = Italiana({ variable: "--font-italiana", subsets: ["latin"], weight: "400", preload: false });
 const marcellus = Marcellus({ variable: "--font-marcellus", subsets: ["latin"], weight: "400", preload: false });
+const instrumentSerif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"], preload: false });
 const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], preload: false });
 
 const lato = Lato({ variable: "--font-lato", subsets: ["latin"], weight: ["300", "400", "700"], preload: false });
@@ -79,6 +81,7 @@ export const FONT_CLASSES = [
   bodoniModa,
   italiana,
   marcellus,
+  instrumentSerif,
   cinzel,
   lato,
   montserrat,
