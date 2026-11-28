@@ -1603,12 +1603,25 @@ test("the owners write a seasonal question and an agreement, a client answers an
 test("one pair of angel wings is booked once for any overlapping time, and the owners see who has it", async ({ page, browser }) => {
   // The owner's admin brief of 2026-11-22, item 10: a prop in a limited number.
   const day = dateAhead(125);
-  await signIn(page, FORMS_OWNER, "/admin/studios");
-  await onScreen(page.locator("#addon-new-name")).fill("Angel wings");
-  await onScreen(page.locator("#addon-new-price")).fill("40");
-  await onScreen(page.locator("#addon-new-stock")).fill("1");
-  await page.getByRole("button", { name: "Add add-on" }).click();
-  await expect(byText(page, "Add-on added.")).toBeVisible();
+  // Added on Props & Resources itself, with its description (the owner, 2026-11-28: "admin should be able to add items
+  // with description and images there"), and changed there.
+  await signIn(page, FORMS_OWNER, "/admin/props");
+  await onScreen(page.locator("#addon-new-prop-name")).fill("Angel wings");
+  await onScreen(page.locator("#addon-new-prop-price")).fill("40");
+  await expect(page.locator("#addon-new-prop-stock")).toHaveValue("1");
+  await onScreen(page.locator("#addon-new-prop-description")).fill("White feathered wings, one size.");
+  await page.getByRole("button", { name: "Add the prop" }).click();
+  await expect(byText(page, "Prop added. Choose its picture below.")).toBeVisible();
+  await expect(page).toHaveURL(/#prop-angel-wings$/);
+  const wings = page.locator("#prop-angel-wings");
+  await expect(wings).toContainText("White feathered wings, one size.");
+  await expect(wings.getByRole("button", { name: "Choose a picture of Angel wings" })).toBeVisible();
+  await wings.getByText("Edit details of Angel wings").click();
+  await wings.locator("#addon-angel-wings-description").fill("White feathered wings, for children and adults.");
+  await wings.getByRole("button", { name: "Save Angel wings" }).click();
+  await expect(byText(page, "Prop saved.")).toBeVisible();
+  await expect(page.locator("#prop-angel-wings")).toContainText("White feathered wings, for children and adults.");
+  await expect(page.locator("#prop-angel-wings")).toContainText("Price$40");
 
   // Wynn books them, with Blanche, at ten.
   const wynn = await (await browser.newContext()).newPage();

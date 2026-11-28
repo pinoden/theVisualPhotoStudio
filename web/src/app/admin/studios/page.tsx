@@ -4,9 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ChoosePictures } from "@/components/media/PictureChooser";
 import { getDb } from "@/db/client";
-import { ADDON_KINDS } from "@/lib/addon-kinds";
-import { centsToInput, PRICE_FIELD } from "@/lib/parse";
-import { listAddons, listInactiveStudios, STUDIO_NAME_MAX, type AdminAddon } from "@/server/admin";
+import { listAddons, listInactiveStudios, STUDIO_NAME_MAX } from "@/server/admin";
 import { loadCatalog, type CatalogStudio } from "@/server/catalog";
 import { requireOwner } from "@/server/session";
 import { STUDIO_PHOTO_LIMIT } from "@/server/studio-photos";
@@ -24,6 +22,7 @@ import {
   setStudioFloorPlanAction,
   stopOfferingAddonAction,
 } from "../actions";
+import { AddonFields } from "../AddonFields";
 import { AdminFrame, AdminLoading } from "../frame";
 
 export const metadata: Metadata = { title: "Studios & Add-ons", robots: { index: false } };
@@ -37,86 +36,6 @@ export default function StudiosAdminPage(props: PageProps<"/admin/studios">) {
 }
 
 const HELP = { fontSize: ".78rem", marginTop: ".25rem" } as const;
-
-/** The fields of one add-on. `id` keeps the field ids on the page apart: the add-on's slug, or "new". */
-function AddonFields({ id, addon, studios }: { id: string; addon?: AdminAddon; studios: CatalogStudio[] }) {
-  return (
-    <>
-      <div className="admin-form-row">
-        <div className="form-group" style={{ flex: "2 1 14rem" }}>
-          <label className="form-label" htmlFor={`addon-${id}-name`}>
-            Name
-          </label>
-          <input
-            id={`addon-${id}-name`}
-            name="name"
-            className="form-control"
-            maxLength={80}
-            defaultValue={addon?.name ?? ""}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor={`addon-${id}-price`}>
-            Price ($)
-          </label>
-          <input
-            id={`addon-${id}-price`}
-            name="price"
-            className="form-control price-input"
-            {...PRICE_FIELD}
-            defaultValue={addon ? centsToInput(addon.priceCents) : ""}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor={`addon-${id}-kind`}>
-            What it is for
-          </label>
-          <select id={`addon-${id}-kind`} name="kind" className="form-control" defaultValue={addon?.kind ?? "other"}>
-            {Object.entries(ADDON_KINDS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor={`addon-${id}-studio`}>
-            Offered with
-          </label>
-          <select id={`addon-${id}-studio`} name="studioId" className="form-control" defaultValue={addon?.studioId ?? ""}>
-            <option value="">Any booking</option>
-            {studios.map((studio) => (
-              <option key={studio.id} value={studio.id}>
-                {studio.name} only
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <div className="form-group" style={{ maxWidth: "22rem" }}>
-        <label className="form-label" htmlFor={`addon-${id}-stock`}>
-          How many there are
-        </label>
-        <input id={`addon-${id}-stock`} name="stock" type="number" min={1} max={100} step={1} className="form-control" defaultValue={addon?.stock ?? ""} />
-        <p className="avail-hint">For a prop in a limited number, such as one pair of angel wings: bookings at the same time share them. Empty: no limit.</p>
-      </div>
-      <div className="form-group">
-        <label className="form-label" htmlFor={`addon-${id}-description`}>
-          Description
-        </label>
-        <input
-          id={`addon-${id}-description`}
-          name="description"
-          className="form-control"
-          maxLength={300}
-          defaultValue={addon?.description ?? ""}
-        />
-      </div>
-    </>
-  );
-}
 
 /** A studio's floor plan: a picture of the media library, shown on the studios page with its photos. */
 function StudioFloorPlan({ studio }: { studio: CatalogStudio }) {

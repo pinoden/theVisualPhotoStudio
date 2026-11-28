@@ -13,6 +13,8 @@ import { loadPictures } from "@/server/media";
 import { awayText, upcomingReservations } from "@/server/props";
 import { requireOwner } from "@/server/session";
 import { formatRange } from "@/server/tz";
+import { saveAddonAction } from "../actions";
+import { AddonFields } from "../AddonFields";
 import { AdminFrame, AdminLoading } from "../frame";
 import { clearPropAwayAction, removePropPictureAction, setPropAwayAction, setPropPictureAction } from "./actions";
 
@@ -28,8 +30,9 @@ export default function PropsPage(props: PageProps<"/admin/props">) {
 
 /**
  * Props & Resources (the owner's admin brief of 2026-11-22, item 10): the add-ons that are things in a limited number,
- * how many there are, and who has them reserved, from now on. They are added and changed with the other add-ons, under
- * Studios & add-ons ("How many there are"). Overlapping bookings never hold more of one than there are
+ * how many there are, and who has them reserved, from now on. They are added and changed here (the owner, 2026-11-28:
+ * "admin should be able to add items with description and images there"), or with the other add-ons under Studios &
+ * add-ons ("How many there are"). Overlapping bookings never hold more of one than there are
  * (src/server/props.ts).
  */
 async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchParams">) {
@@ -48,10 +51,21 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
       <div className="admin-card">
         <p style={{ fontSize: ".9rem", marginBottom: 0 }}>
           A prop is an add-on in a limited number, such as one pair of angel wings: bookings at the same time share them, and none can be added to a
-          booking once all are reserved for that time. A prop is reserved for the whole appointment. Add one, change its price or how many there are, or
-          stop offering it, under <Link href="/admin/studios#addons">Studios &amp; add-ons</Link>: &ldquo;How many there are&rdquo;. Here, give each its
-          picture, and mark it away for some days (at the repairer&rsquo;s, lent out): it cannot be booked on those days.
+          booking once all are reserved for that time. A prop is reserved for the whole appointment. Add one below with its description, price and
+          how many there are, then give it its picture; change any of them under &ldquo;Edit details&rdquo;, and mark it away for some days (at the
+          repairer&rsquo;s, lent out): it cannot be booked on those days. To stop offering one, use{" "}
+          <Link href="/admin/studios#addons">Studios &amp; add-ons</Link>.
         </p>
+      </div>
+      <div className="admin-card" id="new-prop">
+        <h3>Add a prop</h3>
+        <form action={saveAddonAction}>
+          <input type="hidden" name="back" value="/admin/props" />
+          <AddonFields id="new-prop" studios={catalog.studios} prop />
+          <button type="submit" className="btn btn-dark btn-small">
+            Add the prop
+          </button>
+        </form>
       </div>
       {props.length === 0 ? (
         <div className="admin-card">
@@ -79,6 +93,17 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
                 </dd>
               </dl>
               {prop.description && <p style={{ fontSize: ".875rem" }}>{prop.description}</p>}
+              <details className="prop-edit">
+                <summary>Edit details of {prop.name}</summary>
+                <form action={saveAddonAction}>
+                  <input type="hidden" name="back" value="/admin/props" />
+                  <input type="hidden" name="addonId" value={prop.id} />
+                  <AddonFields id={prop.slug} addon={prop} studios={catalog.studios} prop />
+                  <button type="submit" className="btn btn-dark btn-small">
+                    Save {prop.name}
+                  </button>
+                </form>
+              </details>
 
               <h4>Picture</h4>
               {picture ? (

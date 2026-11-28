@@ -92,6 +92,8 @@ describe("what the owner can change about add-ons", () => {
     expect(await saveAddon(world.db, pet.id, { ...fields(pet), name: "Pet  fee (per visit)", priceCents: 4500 })).toEqual({
       ok: true,
       id: pet.id,
+      // Its address stays as it was: the save brings the owner back to it (Props & Resources).
+      slug: "pet-fee",
     });
     const now = (await loadCatalog(world.db)).addons.find((addon) => addon.id === pet.id)!;
     expect(now).toMatchObject({ slug: "pet-fee", name: "Pet fee (per visit)", priceCents: 4500 });
