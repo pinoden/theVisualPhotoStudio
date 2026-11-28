@@ -472,6 +472,11 @@ a:hover { color: var(--accent-words-hover); }
   padding: 0;
   text-align: center;
 }
+/* An iPad held upright (744 to 1024 pixels) shows the three studios in one row too, as it does on its side (the owner, 2026-11-28). */
+@media (min-width: 700px) {
+  .studio-arches { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 2rem 1.25rem; }
+  .studios-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1.25rem; }
+}
 .studio-arch { display: flex; flex-direction: column; align-items: center; gap: .75rem; }
 .studio-arch-link { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%; color: inherit; text-decoration: none; }
 .studio-arch-img {
