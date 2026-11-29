@@ -94,7 +94,7 @@ async function NewBooking({ searchParams }: Pick<PageProps<"/admin/calendar/new"
         multiStudioPercent: catalog.settings.multiStudioPercent,
         tax: taxRuleFor(catalog.settings, false),
         // A sale on today is the client's, whoever types the booking in (`createBooking`).
-        sale: saleFor(catalog.sales, localDateOf(new Date()), date, studioIds),
+        sale: saleFor(catalog.sales, localDateOf(new Date()), date, studioIds, catalog.holidays),
       }).totalCents;
     } catch (error) {
       if (!(error instanceof PricingError)) throw error;

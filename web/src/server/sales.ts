@@ -1,7 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import type { DbLike } from "@/db/client";
 import { sales, studios } from "@/db/schema";
-import { SALE_PERCENT_MAX, type Sale } from "@/lib/domain/sale";
+import { SALE_DAYS, SALE_PERCENT_MAX, type Sale, type SaleDays } from "@/lib/domain/sale";
 import { addDays, isIsoDate, type IsoDate } from "@/lib/domain/time";
 
 /**
@@ -22,6 +22,7 @@ const saleOf = (row: typeof sales.$inferSelect): Sale => ({
   visitFrom: row.visitFrom,
   visitUntil: row.visitUntil,
   withCodes: row.withCodes,
+  days: row.days,
 });
 
 /** Every sale, the one that ends last first: for the owners' list, and for pricing, which reads their dates itself. */
@@ -40,6 +41,8 @@ export interface SaleInput {
   visitUntil: string;
   /** A discount code can be used on top of the sale's price. Left out: it cannot. */
   withCodes?: boolean;
+  /** The kind of day of studio time (`SaleDays`). Left out: every day. */
+  days?: string;
 }
 
 export type SaleSaved = { ok: true; id: string } | { ok: false; message: string };
@@ -57,6 +60,8 @@ export async function saveSale(db: DbLike, id: string | null, input: SaleInput):
   if ((visitFrom && !isIsoDate(visitFrom)) || (visitUntil && !isIsoDate(visitUntil))) return { ok: false, message: "Choose valid days for the studio time." };
   if (visitFrom && visitUntil && visitUntil < visitFrom) return { ok: false, message: "The last day of studio time must be on or after the first." };
   if (visitUntil && visitUntil < input.bookFrom) return { ok: false, message: "The studio time would be over before the sale begins." };
+  const days = (input.days ?? "any") as SaleDays;
+  if (!SALE_DAYS.includes(days)) return { ok: false, message: "Choose the days of studio time from the list." };
   const studioIds = [...new Set(input.studioIds)];
   if (studioIds.length > 0 && (await db.select({ id: studios.id }).from(studios).where(inArray(studios.id, studioIds))).length !== studioIds.length) {
     return { ok: false, message: "Unknown studio." };
@@ -70,6 +75,7 @@ export async function saveSale(db: DbLike, id: string | null, input: SaleInput):
     visitFrom: visitFrom as IsoDate | null,
     visitUntil: visitUntil as IsoDate | null,
     withCodes: input.withCodes === true,
+    days,
   };
   if (id) {
     const changed = await db.update(sales).set(values).where(eq(sales.id, id)).returning({ id: sales.id });

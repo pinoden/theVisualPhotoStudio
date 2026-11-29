@@ -3,7 +3,6 @@ import { SERVICE_WORDS } from "@/lib/domain/services";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type CSSProperties } from "react";
-import { StatusBadge } from "@/components/StatusBadge";
 import { getDb } from "@/db/client";
 import { studios as studiosTable } from "@/db/schema";
 import {
@@ -24,7 +23,7 @@ import {
   type WeekPart,
 } from "@/lib/domain/calendar";
 import { appointmentLook, calendarColumns, hoursText, lanesOf, overlapColumns, type AppointmentLook } from "@/lib/domain/appointment-look";
-import { LABEL_TEXT } from "@/lib/domain/labels";
+import { LABEL_TEXT, type LabelKey } from "@/lib/domain/labels";
 import { addDays, isIsoDate, isoWeekday, longDateLabel, minutesToLabel, type IsoDate } from "@/lib/domain/time";
 import { can } from "@/lib/abilities";
 import { studioCombinationError } from "@/lib/catalog-view";
@@ -379,8 +378,36 @@ function Month({
   );
 }
 
-/** "10a", "12:15p": a time for where there is room for little. The full time is in the title and on the appointment. */
+/**
+ * "10a", "12:15p": the calendar's one way of writing a time, on every appointment, in the hours beside the grid and in
+ * the list (the owner, 2026-11-29: "Calendar is not consistent ... "11a" but "10:00 PM""). The words a screen reader
+ * hears keep the full time (`describe`).
+ */
 const shortTime = (minute: number) => minutesToLabel(minute).replace(":00", "").replace(" AM", "a").replace(" PM", "p");
+/** "10a – 12:30p". */
+const shortSpan = (entry: Pick<Entry, "startMinute" | "endMinute">) => `${shortTime(entry.startMinute)} – ${shortTime(entry.endMinute)}`;
+
+/**
+ * An appointment's status as a small box in its corner: a tick for a confirmed booking, in place of the word (the owner,
+ * 2026-11-29: "I don't need the whole word "confirmed" ... just put a checkbox on the right"), and a sign of its own,
+ * in the label's colours, for every other label. Its name is what a screen reader hears, and shows on hover.
+ */
+const STATUS_SIGN: Record<LabelKey, string> = {
+  confirmed: "✓",
+  checked_in: "✓",
+  completed: "✓",
+  rescheduled: "↻",
+  no_show: "✕",
+  reschedule_pending: "…",
+  cancelled: "✕",
+};
+function StatusMark({ label }: { label: LabelKey }) {
+  return (
+    <span className={`status-mark status-${label}`} role="img" aria-label={LABEL_TEXT[label]} title={LABEL_TEXT[label]}>
+      {STATUS_SIGN[label]}
+    </span>
+  );
+}
 
 /** "Dayglow · 1.5 hours": the studio or bundle, and the length (the owner's admin brief of 2026-11-22, item 4). */
 const whatAndHowLong = (entry: Entry) => `${entry.look.name} · ${hoursText(entry.endMinute - entry.startMinute)}`;
@@ -399,7 +426,7 @@ function AppointmentChip({ entry }: { entry: Entry }) {
       title={describe(entry)}
       aria-label={describe(entry)}
     >
-      <span className={`cal-dot status-${entry.label}`} aria-hidden="true" />
+      <StatusMark label={entry.label} />
       <span className="cal-chip-text">
         {shortTime(entry.startMinute)} {entry.customerName}
       </span>
@@ -437,7 +464,7 @@ function HourAxis({ start, end }: { start: number; end: number }) {
     <div className="cal-axis" style={place(0, end - start)} aria-hidden="true">
       {hours.map((minute) => (
         <span key={minute} style={place(minute - start, 60)}>
-          {minutesToLabel(minute).replace(":00", "")}
+          {shortTime(minute)}
         </span>
       ))}
     </div>
@@ -449,12 +476,12 @@ function HourAxis({ start, end }: { start: number; end: number }) {
  * bundle is one appointment over its studios. What it says, as the owner wrote it: the client, the studio or bundle
  * and the length, and the time and status where there is room.
  */
-function GridAppointment({ entry, gridStart, lane, span, lanes, full }: { entry: Entry; gridStart: number; lane: number; span: number; lanes: number; full: boolean }) {
+function GridAppointment({ entry, gridStart, lane, span, lanes }: { entry: Entry; gridStart: number; lane: number; span: number; lanes: number }) {
   return (
     <Link
       href={entry.openHref}
       scroll={false}
-      className={`cal-appt${full || span > 1 ? " cal-appt-full" : ""}${entry.look.bundle ? " cal-appt-bundle" : ""}`}
+      className={`cal-appt${entry.look.bundle ? " cal-appt-bundle" : ""}`}
       style={
         {
           ...place(entry.startMinute - gridStart, entry.endMinute - entry.startMinute, entry.look.color),
@@ -465,19 +492,17 @@ function GridAppointment({ entry, gridStart, lane, span, lanes, full }: { entry:
       }
       title={describe(entry)}
     >
-      {/* The inner box clips long text; the buffers are drawn outside it, above and below. */}
+      {/*
+        The same for every appointment, wide or narrow: the client, the time, the studio and length, the status in the
+        corner. Long words wrap in smaller letters rather than being cut (the owner, 2026-11-29: "If there's too much
+        text ... make font smaller and keep valuable information visible"). The buffers are drawn outside, above and below.
+      */}
       <span className="cal-appt-in">
+        <StatusMark label={entry.label} />
         <span className="cal-appt-name">{entry.customerName}</span>
+        <span className="cal-appt-time">{shortSpan(entry)}</span>
         <span className="cal-appt-what">{whatAndHowLong(entry)}</span>
-        <span className="cal-appt-time">
-          {full || span > 1 ? `${minutesToLabel(entry.startMinute)} – ${minutesToLabel(entry.endMinute)}` : shortTime(entry.startMinute)}
-        </span>
         {entry.photography && <span className="cal-tag">{SERVICE_WORDS[entry.photography].name}</span>}
-        {full || span > 1 ? (
-          <StatusBadge label={entry.label} />
-        ) : (
-          <span className={`cal-dot status-${entry.label}`} role="img" aria-label={LABEL_TEXT[entry.label]} />
-        )}
       </span>
     </Link>
   );
@@ -565,7 +590,7 @@ function Week({
                 {dayEntries.map((entry, index) => {
                   const where = places[dayBlocks.length + index];
                   return (
-                    <GridAppointment key={entry.ref} entry={entry} gridStart={start} lane={where.column} span={1} lanes={where.columns} full={where.columns === 1} />
+                    <GridAppointment key={entry.ref} entry={entry} gridStart={start} lane={where.column} span={1} lanes={where.columns} />
                   );
                 })}
               </div>
@@ -628,13 +653,11 @@ function AgendaList({
                   {listed.map((entry) => (
                     <li key={entry.ref} style={{ "--studio": entry.look.color } as CSSProperties}>
                       <Link href={entry.openHref} scroll={false}>
-                        <span className="cal-agenda-time">
-                          {minutesToLabel(entry.startMinute)} – {minutesToLabel(entry.endMinute)}
-                        </span>
+                        <span className="cal-agenda-time">{shortSpan(entry)}</span>
                         <strong>{entry.customerName}</strong>
                         <span>{whatAndHowLong(entry)}</span>
                       </Link>
-                      <StatusBadge label={entry.label} />
+                      <StatusMark label={entry.label} />
                     </li>
                   ))}
                 </ul>
@@ -691,7 +714,7 @@ function Day({
         <div className="cal-lanes" style={{ "--lanes": studios.length } as CSSProperties}>
           {entries.flatMap((entry) =>
             runsOf(entry, studios).map((run) => (
-              <GridAppointment key={`${entry.ref}-${run.lane}`} entry={entry} gridStart={start} lane={run.lane} span={run.span} lanes={studios.length} full />
+              <GridAppointment key={`${entry.ref}-${run.lane}`} entry={entry} gridStart={start} lane={run.lane} span={run.span} lanes={studios.length} />
             )),
           )}
         </div>

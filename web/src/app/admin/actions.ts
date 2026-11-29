@@ -42,7 +42,7 @@ import { can, type Ability } from "@/lib/abilities";
 import { requireManager, requireOwner } from "@/server/session";
 import {
   ACCESS_INSTRUCTIONS_MAX,
-  BETWEEN_LENGTHS, LONGEST_BOOKINGS, SHOWN_LENGTHS_MAX,
+  BETWEEN_LENGTHS, LONGEST_BOOKINGS, OWN_HOLIDAYS_MAX, SHOWN_LENGTHS_MAX,
   loadSettings,
   MONEY_SETTING_RANGES,
   NUMBER_SETTING_RANGES,
@@ -323,6 +323,7 @@ export async function saveSaleAction(formData: FormData): Promise<void> {
     visitFrom: text(formData, "visitFrom"),
     visitUntil: text(formData, "visitUntil"),
     withCodes: formData.get("withCodes") !== null,
+    days: text(formData, "days") || "any",
   });
   if (!result.ok) failed(id ? `/admin/prices?sale=${id}` : "/admin/prices", result.message);
   updateTag(CATALOG_TAG); // the price lists and the booking screen show a sale
@@ -353,6 +354,36 @@ export async function specialDateAction(formData: FormData): Promise<void> {
   if (!ok) failed("/admin/prices", "Choose a valid date.");
   updateTag(CATALOG_TAG);
   done("/admin/prices", dayType === "clear" ? "Date returned to its normal pricing." : "Special date saved.");
+}
+
+/**
+ * The holidays (Admin → Prices, "Holidays"; src/lib/domain/holidays.ts): the ticked ones of the list ("save"), a day
+ * of the owners' own added ("add"), or one of theirs taken off ("remove", with its day).
+ */
+export async function holidaysAction(formData: FormData): Promise<void> {
+  await requireOwner("/admin/prices");
+  const db = await getDb();
+  const intent = text(formData, "intent");
+  if (intent === "save") {
+    if (!(await saveSetting(db, "holidays", formData.getAll("holiday").map(String)))) failed("/admin/prices", "Tick holidays from the list.");
+    updateTag(CATALOG_TAG);
+    done("/admin/prices", "Holidays saved.");
+  }
+  const own = (await loadSettings(db)).ownHolidays;
+  if (intent === "remove") {
+    await saveSetting(db, "ownHolidays", own.filter((day) => day.day !== text(formData, "day")));
+    updateTag(CATALOG_TAG);
+    done("/admin/prices", "The day is no longer a holiday.");
+  }
+  const day = text(formData, "day");
+  const name = text(formData, "name").replace(/\s+/g, " ");
+  if (!isIsoDate(day)) failed("/admin/prices", "Choose the holiday's date.");
+  if (!name || name.length > 60) failed("/admin/prices", "Give the holiday a name of at most 60 characters.");
+  if (own.length >= OWN_HOLIDAYS_MAX && !own.some((one) => one.day === day)) failed("/admin/prices", `At most ${OWN_HOLIDAYS_MAX} days of your own. Take off a past one first.`);
+  const next = [...own.filter((one) => one.day !== day), { day, name }].sort((a, b) => (a.day < b.day ? -1 : 1));
+  if (!(await saveSetting(db, "ownHolidays", next))) failed("/admin/prices", "Choose the holiday's date.");
+  updateTag(CATALOG_TAG);
+  done("/admin/prices", "Holiday added.");
 }
 
 // ── Hours and blocked time ───────────────────────────────────────────────────

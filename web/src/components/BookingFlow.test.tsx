@@ -46,6 +46,7 @@ function rulesFor(studioId: string, weekday: Record<number, number>, weekend: Re
 }
 
 const catalog: Catalog = {
+  holidays: {},
   studios: [
     { id: B, slug: "blanche", name: "Studio Blanche", tagline: "All white.", description: "", includedGuests: 6, extraGuests: 6, bufferMinutes: 10, color: "#4f7cac", hours, photos: [], facts: NO_FACTS, floorPlan: null },
     { id: D, slug: "dayglow", name: "Studio Dayglow", tagline: "Boho.", description: "", includedGuests: 6, extraGuests: 6, bufferMinutes: 10, color: "#c9851a", hours, photos: [], facts: NO_FACTS, floorPlan: null },
@@ -421,7 +422,7 @@ describe("studio-first flow", () => {
   });
 
   it("shows a sale's prices beside the usual ones crossed out, and books at them (the owner, 2026-11-27)", async () => {
-    const blackFriday = { id: "sale-1", name: "Black Friday", percent: 25, studioIds: [P], bookFrom: "2000-01-01", bookUntil: "2999-12-31", visitFrom: null, visitUntil: null, withCodes: false };
+    const blackFriday = { id: "sale-1", name: "Black Friday", percent: 25, studioIds: [P], bookFrom: "2000-01-01", bookUntil: "2999-12-31", visitFrom: null, visitUntil: null, withCodes: false, days: "any" as const };
     render(<BookingFlow catalog={{ ...catalog, sales: [blackFriday] }} navigate={nav.push} />);
     // What is on, above the steps.
     expect(screen.getByText(/25% off Studio Paris when you book by \w+, December 31, 2999\. A discount code cannot be combined with it\.$/).closest("p")!.textContent).toMatch(/^Black Friday: 25% off Studio Paris/);
@@ -447,7 +448,7 @@ describe("studio-first flow", () => {
   });
 
   it("leaves a sale out for a day of studio time it is not for", async () => {
-    const untilNewYear = { id: "sale-1", name: "Black Friday", percent: 25, studioIds: [P], bookFrom: "2000-01-01", bookUntil: "2999-12-31", visitFrom: null, visitUntil: "2029-12-31", withCodes: true };
+    const untilNewYear = { id: "sale-1", name: "Black Friday", percent: 25, studioIds: [P], bookFrom: "2000-01-01", bookUntil: "2999-12-31", visitFrom: null, visitUntil: "2029-12-31", withCodes: true, days: "any" as const };
     render(<BookingFlow catalog={{ ...catalog, sales: [untilNewYear] }} navigate={nav.push} />);
     // Before a day is chosen the sale shows, as on a price list, with the days it is for.
     expect(screen.getByText(/for studio time until Monday, December 31, 2029\.$/)).toBeTruthy();
@@ -468,7 +469,7 @@ describe("studio-first flow", () => {
 
   it("uses a sale's price or a discount code, whichever leaves less to pay, and says which (the owner, 2026-11-28)", async () => {
     const back = () => user.click(screen.getByRole("button", { name: /Back/ }));
-    const blackFriday = { id: "sale-1", name: "Black Friday", percent: 60, studioIds: [P], bookFrom: "2000-01-01", bookUntil: "2999-12-31", visitFrom: null, visitUntil: null, withCodes: false };
+    const blackFriday = { id: "sale-1", name: "Black Friday", percent: 60, studioIds: [P], bookFrom: "2000-01-01", bookUntil: "2999-12-31", visitFrom: null, visitUntil: null, withCodes: false, days: "any" as const };
     render(<BookingFlow catalog={{ ...catalog, sales: [blackFriday] }} navigate={nav.push} />);
     await user.click(studioBox("Studio Paris"));
     await next();
@@ -1252,9 +1253,9 @@ describe("bundles with prices of their own, and the lengths between (the owner's
     expect(more.getAttribute("aria-expanded")).toBe("false");
     await user.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    // Those first, then every other half hour from 1 to 10 hours, five hours among them, shortest first.
-    expect(labels().slice(5, 10)).toEqual(["1.5 hr", "2.5 hr", "3.5 hr", "4.5 hr", "5 hr"]);
-    expect(labels()).toHaveLength(19);
+    // Every length in order, the shortest first (the owner, 2026-11-29: "the list of options should be ordered"): every
+    // half hour from 1 to 10 hours.
+    expect(labels()).toEqual(Array.from({ length: 19 }, (_, i) => `${1 + i / 2} hr`));
     expect(labels().at(-1)).toBe("10 hr");
 
     // Two and a half hours of Blanche: between $176 for two hours and $720 for ten. Chosen, it keeps the others shown.

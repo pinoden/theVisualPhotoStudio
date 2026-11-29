@@ -74,6 +74,7 @@ const FORMS_OWNER = "owner16@studio.test";
 const FULL_DAY_OWNER = "owner17@studio.test";
 /** Puts a studio on sale. */
 const SALE_OWNER = "owner19@studio.test";
+const HOLIDAY_OWNER = "owner23@studio.test";
 /** The owner who adds a seasonal decor setup (question 101). */
 const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
@@ -957,8 +958,9 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   // each appointment to show (their admin brief of 2026-11-22): the client, the studio and length, the time and status.
   const bobs = page.getByRole("link", { name: /Bob Brown/ });
   await expect(bobs).toContainText("Blanche · 1 hour");
-  await expect(bobs).toContainText("10:00 AM – 11:00 AM");
-  await expect(bobs).toContainText("Confirmed");
+  await expect(bobs).toContainText("10a – 11a");
+  // Its status a tick in a box in its corner, not the word (the owner, 2026-11-29: "just put a checkbox on the right").
+  await expect(bobs.getByRole("img", { name: "Confirmed" })).toHaveText("✓");
   await expect(onScreen(page.locator(".cal-head"))).toHaveText(/Studio Blanche.*Studio Paris.*Studio Dayglow/);
   // And how many appointments the day holds.
   await expect(onScreen(page.locator(".cal-count"))).toHaveText(/^\d+ appointments? this day$/);
@@ -973,7 +975,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await zoom().selectOption({ label: "1.5×" });
   await expect(page).toHaveURL(/zoom=1\.5/);
   await expect.poll(() => heightOf(page.getByRole("link", { name: /Bob Brown/ }))).toBeGreaterThan(before * 1.4);
-  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("10:00 AM – 11:00 AM");
+  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("10a – 11a");
   await page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", { name: "Week" }).click();
   await expect(page).toHaveURL(/view=week.*zoom=1\.5/);
   await expect(zoom()).toHaveValue("1.5");
@@ -1081,7 +1083,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
 
   // A booking made for a client, from the calendar, with their dog: no card, and the price is paid at the studio.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
-  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2:00 PM – 3:00 PM");
+  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2p – 3p");
   await page.getByRole("link", { name: "New booking" }).click();
   await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
   await page.getByRole("checkbox", { name: "Studio Dayglow" }).check();
@@ -1137,7 +1139,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
 
   // It is on the calendar, in Studio Dayglow's column, like any other booking.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}&studio=dayglow`);
-  await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("4:00 PM – 5:00 PM");
+  await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("4p – 5p");
   await expect(page.getByRole("link", { name: /Bob Brown/ })).toHaveCount(0);
 
   // Jane booked this day with her dog, and the dog is not coming: the owner returns the pet fee as studio credit.
@@ -1350,6 +1352,48 @@ test("the owners put a studio on sale: its usual price is crossed out on the Rat
   await client.goto(bookingPage);
   await expect(onScreen(client.locator(".price-row.price-sale-note"))).toHaveText("Black Friday: $13 off the usual price");
   await expect(totalRow(client)).toContainText("$65");
+
+  await client.context().close();
+});
+
+test("a sale on weekends only lowers the weekend prices; the holidays are the main ones as the site starts, and days of the owners' own", async ({ page, browser }) => {
+  // The owner, 2026-11-29: ""studios on sale" should give an option "weekends only", "weekdays only". Also we need to
+  // add holidays calendar, "weekends and holidays" and let the owner decide what's the holiday (offer main by default)".
+  await signIn(page, HOLIDAY_OWNER, "/admin/prices");
+  const form = page.locator("#sale-form");
+  const client = await (await browser.newContext()).newPage();
+  const ratesOf = (name: string) => onScreen(client.locator("div.rate-card", { has: client.getByRole("heading", { name, exact: true }) }));
+  // The Rates page lowers Dayglow's weekend prices, not its weekday ones.
+  await byLabel(page, "Name, as clients read it").fill("Weekend deal");
+  await byLabel(page, "Percent off").fill("10");
+  await form.getByRole("checkbox", { name: "Studio Dayglow" }).check();
+  await expect(byLabel(page, "Days of studio time")).toHaveValue("any");
+  await byLabel(page, "Days of studio time").selectOption({ label: "Weekends only (Saturday and Sunday)" });
+  await form.getByRole("button", { name: "Add the sale" }).click();
+  await expect(byText(page, "Sale added. It begins and ends by itself, on its days.")).toBeVisible();
+  const weekendRow = page.locator("#sales").getByRole("row", { name: /Weekend deal/ });
+  await expect(weekendRow).toContainText(`10% off Studio Dayglow when you book by ${longDateLabel(todayInStudio())}, for studio time on weekends.`);
+  // The holidays: the main six ticked as the site starts, and a day of the owners' own (the owner: "offer main by default").
+  const holidays = page.locator("#holidays");
+  await expect(holidays.getByRole("checkbox", { name: /^Thanksgiving Day/ })).toBeChecked();
+  await expect(holidays.getByRole("checkbox", { name: /^Black Friday/ })).not.toBeChecked();
+  await expect(holidays.getByRole("checkbox", { checked: true })).toHaveCount(6);
+  await byLabel(page, "A day of your own").fill(addDays(todayInStudio(), 30));
+  await byLabel(page, "Its name").fill("Studio birthday");
+  await holidays.getByRole("button", { name: "Add the day" }).click();
+  await expect(byText(page, "Holiday added.")).toBeVisible();
+  await expect(page.locator("#holidays .chip")).toContainText("Studio birthday");
+  await shot(page, "17g-admin-holidays");
+  expect(await accessibilityProblems(page), "Prices, with the holidays").toEqual([]);
+  await client.goto("/rates");
+  const hour = ratesOf("Studio Dayglow").getByRole("row", { name: /^1 hour/ });
+  await expect(hour.locator("td").nth(1).locator("s")).toHaveCount(0);
+  await expect(hour.locator("td").nth(2).locator("s")).toHaveCount(1);
+  // Back as it was.
+  await weekendRow.getByRole("button", { name: "Delete: Weekend deal" }).click();
+  await expect(byText(page, "Sale deleted. The bookings made under it keep their prices.")).toBeVisible();
+  await page.locator("#holidays .chip").getByRole("button", { name: /^Take off Studio birthday/ }).click();
+  await expect(byText(page, "The day is no longer a holiday.")).toBeVisible();
   await client.context().close();
 });
 
@@ -1384,7 +1428,8 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
   await expect(page.getByRole("button", { name: "2.5 hr", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveCount(19);
+  // Every length in order, the shortest first (the owner, 2026-11-29: "the list of options should be ordered"): 1 to 10 hours, every half hour.
+  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(Array.from({ length: 19 }, (_, i) => `${1 + i / 2} hr`));
   await page.getByRole("button", { name: "10 hr", exact: true }).click();
   await expect(totalRow(page)).toContainText("$940");
   await page.getByRole("button", { name: "2.5 hr", exact: true }).click();
@@ -1417,7 +1462,7 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await page.getByRole("button", { name: "6 hr", exact: true }).click();
   await expect(totalRow(page)).toContainText("$560");
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr", "1.5 hr", "5 hr"]);
+  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr", "4 hr", "5 hr", "6 hr"]);
 
   // Back as it was, for the tests that follow: the owner's list, and every half hour up to 10 hours.
   await page.goto("/admin/prices");
@@ -1986,6 +2031,14 @@ test("the owner cancels a booking with a full refund and blocks a morning", asyn
 test("the owner sets how to get in, and only a customer with a confirmed booking is told", async ({ page }) => {
   const GETTING_IN = "Door code 4821#. Third floor, suite 301.";
   await signIn(page, SECOND_OWNER, "/admin/settings");
+  // Boxes side by side are level, however many lines their labels take (the owner, 2026-11-29: "align by the box, not
+  // by the first line"): a two-line label beside a one-line one.
+  await expect(byLabel(page, "Minimum notice (hours)")).toBeVisible();
+  const tops = await page.locator(".settings-grid .form-control").evaluateAll((boxes) => boxes.map((box) => box.getBoundingClientRect().top));
+  const labels = await page.locator(".settings-grid .form-label").evaluateAll((all) => all.map((label) => label.getBoundingClientRect().height));
+  expect(Math.max(...labels)).toBeGreaterThan(Math.min(...labels) * 1.5); // some label takes two lines
+  for (const a of tops) for (const b of tops) if (Math.abs(a - b) < 40) expect(Math.abs(a - b)).toBeLessThan(1);
+  await shot(page, "05x-settings-level");
   await byLabel(page, "How customers get into the building").fill(GETTING_IN);
   await page.getByRole("button", { name: "Save getting-in text" }).click();
   await expect(byText(page, /Saved\. New confirmation emails/)).toBeVisible();

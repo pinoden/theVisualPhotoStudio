@@ -1849,9 +1849,8 @@ button { font-family: inherit; }
 .cal-zoom-label { font-size: .85rem; color: var(--color-muted); }
 .cal-zoom select { width: auto; min-height: 2.5rem; padding-top: .3rem; padding-bottom: .3rem; }
 /* Small zooms (below 0.75): the client and the time on one line; the rest is in the appointment's pop-up. */
-.cal-small .cal-appt, .cal-small .cal-appt-full { font-size: .65rem; line-height: 1.15; }
-.cal-small .cal-appt-in, .cal-small .cal-appt-full .cal-appt-in { flex-direction: row; align-items: baseline; gap: .3rem; padding: 1px 3px; }
-.cal-small .cal-appt-what, .cal-small .cal-tag, .cal-small .status-badge, .cal-small .cal-dot { display: none; }
+.cal-small .cal-appt-in { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .3rem; padding: 1px 3px; }
+.cal-small .cal-appt-what, .cal-small .cal-tag { display: none; }
 .cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; }
 .cal-key .cal-studio { display: inline-flex; align-items: center; gap: .35rem; }
 /* An appointment's page, in its studio's or bundle's colour, as on the calendar. */
@@ -1997,14 +1996,25 @@ button { font-family: inherit; }
   line-height: 1.25;
 }
 .cal-appt:hover { outline: 2px solid var(--studio); }
-.cal-appt-in { display: flex; flex-direction: column; gap: 1px; height: 100%; padding: 2px 3px; overflow: hidden; }
-.cal-appt-in > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-appt-in .cal-dot { overflow: visible; }
-.cal-appt-full { font-size: .78rem; }
-.cal-appt-full .cal-appt-in { padding: .3rem .45rem; gap: .15rem; }
-.cal-appt-full .cal-appt-name { font-weight: 700; }
-.cal-appt-name { font-weight: 700; }
-.cal-appt-full .status-badge { align-self: flex-start; }
+/*
+ * Every appointment alike (the owner, 2026-11-29): the status box in the top right corner, then the client, the time,
+ * the studio and length. The letters are as large as the box allows, from 11px (the least the phone checks read) to .8rem, by its width and its height
+ * (a container query), and long words wrap rather than being cut.
+ */
+.cal-appt { container-type: size; }
+.cal-appt-in {
+  display: flex; flex-direction: column; gap: 1px; height: 100%; padding: 2px 3px; overflow: hidden;
+  font-size: clamp(11px, min(7.5cqw, 24cqh), .8rem); line-height: 1.2;
+}
+.cal-appt-in > span:not(.status-mark) { overflow-wrap: anywhere; }
+.cal-appt-name { font-weight: 700; padding-right: 1.1rem; }
+.cal-appt-in > .status-mark { position: absolute; top: 2px; right: 2px; }
+.status-mark {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: .95rem; height: .95rem; border: 1px solid; border-radius: 3px;
+  font-size: .65rem; font-weight: 700; line-height: 1;
+}
+.status-mark.status-confirmed { background: #fff; color: #2f6b3a; border-color: #2f6b3a; }
 /* The buffers: hatched, above and below each appointment, in the studio's colour. */
 .cal-appt::before, .cal-appt::after {
   content: "";
@@ -2067,8 +2077,6 @@ button { font-family: inherit; }
    2026-11-28: "freeze the studio's name once scrolling down"). The admin's main column must not be a scroll box for it. */
 .admin-main:has(.cal-grid) { overflow: visible; }
 .cal-grid .cal-head { position: sticky; top: 72px; z-index: 20; background: #fff; }
-/* In a narrow column of the Week view the client's name takes two lines rather than being cut short. */
-.cal-week:not(.cal-small) .cal-appt-in > .cal-appt-name { flex: none; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 /* The Agenda view: the same list on every screen, at a readable width on a wide one. */
 .cal-agenda.cal-agenda-view { display: block; max-width: 46rem; }
 @media (max-width: 760px) {
@@ -2092,8 +2100,6 @@ button { font-family: inherit; }
   .cal-more { display: none; }
   .cal-grid { --ppm: 1px; }
   .cal-head, .cal-body { grid-template-columns: 2.6rem repeat(var(--days), minmax(0, 1fr)); }
-  .cal-appt-full { font-size: .72rem; }
-  .cal-appt-full .status-badge { font-size: .7rem; padding: 0 .3rem; letter-spacing: 0; }
 }
 
 .admin-fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
@@ -2103,8 +2109,6 @@ button { font-family: inherit; }
 @media (max-width: 760px) {
   /* On a phone the day's three studios are narrow: let names, times and badges take two lines. */
   .cal-head > * { white-space: normal; font-size: .72rem; line-height: 1.2; }
-  .cal-appt-full .cal-appt-in > span { white-space: normal; }
-  .cal-appt-full .status-badge { white-space: normal; line-height: 1.2; border-radius: 6px; }
 }
 
 /* ── Photography ─────────────────────────────────────────────────────────────
@@ -2186,6 +2190,25 @@ fieldset { min-inline-size: 0; }
    narrower than that word. */
 .admin-main .form-label { overflow-wrap: break-word; }
 .admin-form-row > .form-group { min-width: 0; }
+/*
+ * Admin → Settings: the fields of a row share its lines (a subgrid), so a label that takes two lines leaves every box
+ * of the row level, each label sitting on the box it names (the owner, 2026-11-29: "align by the box, not by the
+ * first line").
+ */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 1rem; row-gap: 1rem; }
+.settings-grid > .form-group { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; margin-bottom: 0; min-width: 0; }
+.settings-grid > .form-group > .form-label { align-self: end; }
+.settings-help { font-size: .78rem; margin-top: .25rem; }
+/* What a switch does in Settings: "ON" and "OFF" in bold capitals, each on a line of its own (the owner, 2026-11-29). */
+.switch-help { margin: 0 0 1.1rem; font-size: .8rem; }
+.switch-help p { margin: .2rem 0; }
+.switch-state { display: inline-block; min-width: 2.6rem; font-size: .85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.switch-note { color: var(--color-muted); }
+/* Admin → Prices, "Holidays": the list in columns as wide as a name and its date. */
+.holiday-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .6rem 1rem; }
+.holiday-option { display: flex; align-items: flex-start; gap: .5rem; font-size: .9rem; cursor: pointer; }
+.holiday-option input { margin-top: .2rem; flex: none; }
+.holiday-date { display: block; font-size: .75rem; color: var(--color-muted); }
 /* While publishing, discarding or bringing a version back, until the editor starts again from what is stored: nothing can be changed. */
 .editor-form[inert], .page-editor-canvas[inert] { opacity: 0.6; }
 .editor-preview { position: sticky; top: calc(72px + 8.5rem); min-width: 0; }
@@ -2303,7 +2326,7 @@ fieldset { min-inline-size: 0; }
 /* ── Seasonal setups (the block "Seasonal setups", question 101) ── */
 .setups > section + section { margin-top: 3.5rem; }
 .setups h2 { font-family: var(--font-serif); font-weight: 400; text-align: center; margin: 0 0 2rem; }
-.setup { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2rem; align-items: start; scroll-margin-top: 90px; }
+.setup { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem; align-items: start; scroll-margin-top: 90px; }
 .setup + .setup { margin-top: 3rem; }
 .setup:not(:has(.picture-row)) { grid-template-columns: minmax(0, 1fr); max-width: 46rem; margin-inline: auto; }
 .setup-words h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.6rem; margin: 0 0 .35rem; }

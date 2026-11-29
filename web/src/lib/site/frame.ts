@@ -184,6 +184,8 @@ export const DEFAULT_FRAME: SiteFrame = {
       children: [
         { label: "Guest Information", href: "/faq" },
         { label: "Photography", href: "/services" },
+        // The seasonal setups, where a client finds them (the owner, 2026-11-29: "Should be available for the customer").
+        { label: "Styled Setups", href: "/styled-setups" },
         { label: "Policies", href: "/policies" },
         { label: "Rates", href: "/rates" },
       ],
@@ -211,6 +213,7 @@ export const DEFAULT_FRAME: SiteFrame = {
           { label: "Rates", href: "/rates" },
           { label: "Memberships", href: "/memberships" },
           { label: "Photography", href: "/services" },
+          { label: "Styled Setups", href: "/styled-setups" },
           { label: "Guest Information", href: "/faq" },
           { label: "Policies", href: "/policies" },
           { label: "Contact", href: "/contact" },

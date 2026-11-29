@@ -16,11 +16,11 @@ import {
 import { extraGuestsFor, studioCombinationError } from "@/lib/catalog-view";
 import { businessDaysInWords, isStartFree, noticeHours } from "@/lib/domain/availability";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
-import { formatCents, priceRows, PricingError, promoMisfitText, quote, taxRuleFor, type PromoKind, type Quote } from "@/lib/domain/pricing";
+import { bookableDurations, formatCents, priceRows, PricingError, promoMisfitText, quote, taxRuleFor, type PromoKind, type Quote } from "@/lib/domain/pricing";
 import { saleFor } from "@/lib/domain/sale";
 import type { PromoDays } from "@/lib/domain/promo-days";
 import { count, hoursInWords } from "@/lib/words";
-import { durationLabel, isIsoDate } from "@/lib/domain/time";
+import { durationLabel, isIsoDate, type IsoDate } from "@/lib/domain/time";
 import { loadDayAvailability, releaseExpiredHolds } from "./availability";
 import { conflictsAt, loadOverrideDay, overlapping, overrideRefusal, type Conflict } from "./override";
 import { dayTypeFor, loadCatalog, type Catalog, type CatalogPhotoPackage } from "./catalog";
@@ -263,6 +263,16 @@ export type QuoteResult =
     }
   | { ok: false; status: number; code: "invalid_input" | "invalid_price" | "invalid_code"; message: string };
 
+const NOT_OFFERED = "That duration is not offered for the selected studios.";
+
+/**
+ * Whether a new booking's length is offered for its studios on its day: one listed but not a whole hour, while only
+ * whole hours are offered (`offeredLength`), is not, though it still has its price for a booking already made.
+ */
+function lengthOffered(catalog: Catalog, input: { studioIds: string[]; date: IsoDate; durationMinutes: number }): boolean {
+  return bookableDurations(input.studioIds, dayTypeFor(catalog, input.date), catalog.rules, catalog.bundlePrices).includes(input.durationMinutes);
+}
+
 /**
  * The server's price for a selection, including a code. Used by the booking
  * screen to check a code before the customer pays. Changes nothing.
@@ -301,6 +311,7 @@ export async function quoteSelection(db: DbLike, rawInput: unknown, now: Date, p
   const membership = member ? { minutesLeft: member.minutesLeft, weekendDifference: catalog.settings.memberWeekendDifference } : null;
   const session = input.photography ? photoPackageFor(catalog, input.service, input.studioIds, input.durationMinutes) : null;
   if (input.photography && !session) return fail(422, "invalid_price", noSuchSession(input.service));
+  if (!session && !lengthOffered(catalog, input)) return fail(422, "invalid_price", NOT_OFFERED);
   try {
     const price = quote({
       studioIds: input.studioIds,
@@ -318,7 +329,7 @@ export async function quoteSelection(db: DbLike, rawInput: unknown, now: Date, p
       photoPackage: session,
       tax: taxRuleFor(catalog.settings, session !== null),
       // The sale on now, for that day's studio time: worked out here as the booking will be (`createBooking`).
-      sale: session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds),
+      sale: session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays),
     });
     // A code that exists but cannot be used on this selection is refused with the reason.
     if (price.promoMisfit) return fail(422, "invalid_code", promoMisfitText(price.promoMisfit, promo, { date: input.date, special: input.date in catalog.specialDates }));
@@ -391,6 +402,8 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
     }[day.problem];
     return fail(400, "not_bookable_date", text);
   }
+  // A length not offered (a listed hour and a half, while only whole hours are), once the day is known to be one.
+  if (!session && !lengthOffered(catalog, input)) return fail(422, "invalid_price", NOT_OFFERED);
 
   // What the client accepted and answered at checkout, checked before anything is charged. A booking the studio makes
   // for a client is not: the client has not read the policies there.
@@ -425,7 +438,7 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
   const taxRule = taxRuleFor(catalog.settings, session !== null);
   // The sale the booking is made under: by the studio's day now, and the day of its studio time (sale.ts). One the
   // studio makes for a client gets it like any other.
-  const sale = session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds);
+  const sale = session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays);
   let price: Quote;
   try {
     price = quote({

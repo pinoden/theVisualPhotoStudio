@@ -21,6 +21,7 @@ const studio = (id: string, slug: string, name: string) => ({ id, slug, name, ta
 const plan = (id: string, name: string, studioIds: string[], hoursAMonth: number, dollars: number) => ({ id, name, description: "", minutes: hoursAMonth * 60, priceCents: dollars * 100, studioIds });
 
 const catalog: Catalog = {
+  holidays: {},
   studios: [
     {
       ...studio(B, "blanche", "Studio Blanche"),

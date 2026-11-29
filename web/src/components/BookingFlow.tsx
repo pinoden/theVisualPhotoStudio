@@ -18,6 +18,7 @@ import { MonthCalendar } from "./MonthCalendar";
 import { WaitlistJoin } from "./WaitlistJoin";
 import {
   bookableDurations,
+  offeredLength,
   bundleList,
   findPrice,
   studioPriceLines,
@@ -403,7 +404,7 @@ function BookingWizard({
   // The sales on now (src/lib/domain/sale.ts), by the studio's day: for the day chosen, and before one is chosen for
   // any day, as a price list shows them. A session has a price of its own and is never on sale. The server works the
   // same out again for what it charges.
-  const salesNow = useMemo(() => (photography ? [] : salesInForce(catalog.sales, today, date || null)), [photography, catalog.sales, today, date]);
+  const salesNow = useMemo(() => (photography ? [] : salesInForce(catalog.sales, today, date || null, catalog.holidays)), [photography, catalog.sales, today, date, catalog.holidays]);
   const sale = useMemo(() => bookingSale(salesNow, catalog.studios.map((studio) => studio.id)), [salesNow, catalog.studios]);
   /** The studios' prices as the sale lowers them, to show beside the usual ones. */
   const saleRules = useMemo(() => listsOnSale(rules, bundlePrices, sale).rules, [rules, bundlePrices, sale]);
@@ -448,7 +449,7 @@ function BookingWizard({
       return [...new Set([...bookableDurations(studioIds, "weekday", rules, bundlePrices), ...bookableDurations(studioIds, "weekend", rules, bundlePrices)])].sort((a, b) => a - b);
     }
     // The time first: every length a studio or a bundle is priced for on that kind of day.
-    const all = new Set([...rules.filter((r) => r.dayType === dayType), ...bundlePrices].map((r) => r.durationMinutes));
+    const all = new Set([...rules.filter((r) => r.dayType === dayType), ...bundlePrices].filter(offeredLength).map((r) => r.durationMinutes));
     return [...all].sort((a, b) => a - b);
   }, [photography, packages, mode, studioIds, date, dayType, rules, bundlePrices]);
 
@@ -1298,7 +1299,8 @@ function BookingWizard({
     <div className="form-group">
       <span className="form-label">Duration</span>
       <div className="duration-grid">
-        {[...shownDurations, ...(moreOpen ? moreDurations : [])].map((minutes) => (
+        {/* With "More" open, every length in order, the shortest first: not the first ones and then the rest. */}
+        {(moreOpen ? durations : shownDurations).map((minutes) => (
           <button
             type="button"
             key={minutes}

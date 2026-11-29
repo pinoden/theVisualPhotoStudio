@@ -89,9 +89,9 @@ export default defineConfig({
       // z-mobile.spec.ts, the fifth for the customers test of site.spec.ts, the sixth to tenth for website.spec.ts,
       // the eleventh for a11y.spec.ts, the twelfth for z-mobile.spec.ts's iPad, the thirteenth to seventeenth for
       // tests of site.spec.ts (each names its own). FAKE PAYMENT: the eighteenth is for zz-fake-payment.spec.ts.
-      // The nineteenth is for the sale's test of site.spec.ts.
+      // The nineteenth is for the sale's test of site.spec.ts, the twenty-third for its holidays' test.
       OWNER_EMAILS:
-        "owner@studio.test,owner2@studio.test,owner3@studio.test,owner4@studio.test,owner5@studio.test,owner6@studio.test,owner7@studio.test,owner8@studio.test,owner9@studio.test,owner10@studio.test,owner11@studio.test,owner12@studio.test,owner13@studio.test,owner14@studio.test,owner15@studio.test,owner16@studio.test,owner17@studio.test,owner18@studio.test,owner19@studio.test,owner20@studio.test,owner21@studio.test,owner22@studio.test",
+        "owner@studio.test,owner2@studio.test,owner3@studio.test,owner4@studio.test,owner5@studio.test,owner6@studio.test,owner7@studio.test,owner8@studio.test,owner9@studio.test,owner10@studio.test,owner11@studio.test,owner12@studio.test,owner13@studio.test,owner14@studio.test,owner15@studio.test,owner16@studio.test,owner17@studio.test,owner18@studio.test,owner19@studio.test,owner20@studio.test,owner21@studio.test,owner22@studio.test,owner23@studio.test",
       // The whole suite books from one address, more often than the ten times a minute a visitor is allowed.
       BOOKING_REQUESTS_PER_MINUTE: "200",
       // And signs in more often than the ten codes and thirty tries a quarter of an hour one address is allowed.

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatCents } from "@/lib/domain/pricing";
-import { bookableOn, saleCodesWords, salePriceCents, saleWords, SALE_PERCENT_MAX, type Sale } from "@/lib/domain/sale";
+import { bookableOn, saleCodesWords, salePriceCents, saleWords, SALE_DAYS, SALE_DAYS_WORDS, SALE_PERCENT_MAX, type Sale } from "@/lib/domain/sale";
 import { longDateLabel, type IsoDate } from "@/lib/domain/time";
 import type { Catalog } from "@/server/catalog";
 import { saleAction, saveSaleAction } from "../actions";
@@ -106,6 +106,22 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
             </label>
           ))}
           <p className="avail-hint">None ticked: every studio. Studios booked together at a price of their own are on sale when each of them is.</p>
+          <div className="form-group" style={{ margin: ".75rem 0 0" }}>
+            <label className="form-label" htmlFor="sale-days">
+              Days of studio time
+            </label>
+            <select id="sale-days" name="days" className="form-control" defaultValue={editing?.days ?? "any"} aria-describedby="sale-days-help">
+              {SALE_DAYS.map((days) => (
+                <option key={days} value={days}>
+                  {SALE_DAYS_WORDS[days].choice}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="avail-hint" id="sale-days-help">
+            The holidays are those ticked under &ldquo;Holidays&rdquo; below. On the Rates page, a sale on weekdays lowers the weekday prices, one on weekends the
+            weekend prices; the bundles&rsquo; prices, the same on every day, show a sale only when it is for every day, and are lowered on the booking screen.
+          </p>
         </fieldset>
         <div className="admin-form-row">
           <div className="form-group">

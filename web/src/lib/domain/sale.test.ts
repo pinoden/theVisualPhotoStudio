@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quote, type BundlePrice, type PriceRule } from "./pricing";
-import { bookingSale, bundlePercent, listsOnSale, saleCodesWords, salePriceCents, salesInForce, type Sale } from "./sale";
+import { bookingSale, bundlePercent, listsOnSale, onSaleDay, saleCodesWords, saleFor, salePriceCents, saleShownFor, salesInForce, saleWords, type Sale } from "./sale";
 
 const sale = (overrides: Partial<Sale>): Sale => ({
   id: "s1",
@@ -12,6 +12,7 @@ const sale = (overrides: Partial<Sale>): Sale => ({
   visitFrom: null,
   visitUntil: null,
   withCodes: false,
+  days: "any",
   ...overrides,
 });
 
@@ -181,7 +182,7 @@ describe("a sale and a discount code (the owner, 2026-11-28: \"Either or, not co
 
   it("takes a code on top of a sale the owners ticked for it, when every sale that lowers the booking's studios is ticked", () => {
     expect(quote({ ...input, sale: { ...sale, withCodes: true }, promo: percent(10) })).toMatchObject({ totalCents: 5850, saleCents: 1300, promoDiscountCents: 650, promoMisfit: null });
-    const open = { id: "s1", name: "Quiet week", percent: 10, studioIds: ["blanche"], bookFrom: "2026-11-27" as const, bookUntil: "2026-11-28" as const, visitFrom: null, visitUntil: null, withCodes: true };
+    const open = { id: "s1", name: "Quiet week", percent: 10, studioIds: ["blanche"], bookFrom: "2026-11-27" as const, bookUntil: "2026-11-28" as const, visitFrom: null, visitUntil: null, withCodes: true, days: "any" as const };
     const closed = { ...open, id: "s2", name: "Black Friday", percent: 17, studioIds: ["paris"], withCodes: false };
     expect(bookingSale([open, closed], ["blanche"])).toEqual({ name: "Quiet week", percents: { blanche: 10 }, withCodes: true });
     expect(bookingSale([open, closed], ["blanche", "paris"])).toEqual({ name: "Quiet week + Black Friday", percents: { blanche: 10, paris: 17 } });
@@ -191,5 +192,38 @@ describe("a sale and a discount code (the owner, 2026-11-28: \"Either or, not co
   it("tells clients on the sale's line, unless a code can go with it", () => {
     expect(saleCodesWords({ withCodes: false })).toBe(" A discount code cannot be combined with it.");
     expect(saleCodesWords({ withCodes: true })).toBe("");
+  });
+});
+
+describe("a sale on some kinds of day (the owner, 2026-11-29: \"weekends only\", \"weekdays only\", \"weekends and holidays\")", () => {
+  // Thursday, November 26, 2026 is Thanksgiving; the 27th a Friday; the 28th a Saturday.
+  const holidays = { "2026-11-26": "Thanksgiving Day" };
+  const thursday = "2026-11-26", friday = "2026-11-27", saturday = "2026-11-28";
+
+  it("is for studio time on those days only", () => {
+    const of = (days: Sale["days"]) => [thursday, friday, saturday].filter((date) => salesInForce([sale({ days })], "2026-11-27", date, holidays).length > 0);
+    expect(of("any")).toEqual([thursday, friday, saturday]);
+    expect(of("weekdays")).toEqual([friday]);
+    expect(of("weekends")).toEqual([saturday]);
+    expect(of("weekends_holidays")).toEqual([thursday, saturday]);
+    expect(onSaleDay("weekends_holidays", thursday, {})).toBe(false);
+    // Before a day is chosen, it is in force: a price list shows it in the column of its days.
+    expect(salesInForce([sale({ days: "weekends" })], "2026-11-27")).toHaveLength(1);
+    expect(saleFor([sale({ days: "weekends" })], "2026-11-27", friday, ["paris"], holidays)).toBeNull();
+    expect(saleFor([sale({ days: "weekends" })], "2026-11-27", saturday, ["paris"], holidays)).toEqual({ name: "Black Friday", percents: { paris: 17 } });
+  });
+
+  it("lowers the price list's column of its days, and a bundle's list only when it is for every day", () => {
+    expect([saleShownFor("weekdays", "weekday"), saleShownFor("weekdays", "weekend"), saleShownFor("weekends", "weekend"), saleShownFor("weekends_holidays", "weekday")]).toEqual([true, false, true, false]);
+    expect([saleShownFor("any", null), saleShownFor("weekends", null)]).toEqual([true, false]);
+  });
+
+  it("says so", () => {
+    const studios = [{ id: "paris", name: "Studio Paris" }];
+    expect(saleWords(sale({ days: "weekends" }), studios)).toBe("17% off every studio when you book by Saturday, November 28, 2026, for studio time on weekends");
+    expect(saleWords(sale({ days: "weekends_holidays", visitUntil: "2026-12-31" }), studios)).toBe(
+      "17% off every studio when you book by Saturday, November 28, 2026, for studio time until Thursday, December 31, 2026 on weekends and holidays",
+    );
+    expect(saleWords(sale({}), studios)).toBe("17% off every studio when you book by Saturday, November 28, 2026");
   });
 });

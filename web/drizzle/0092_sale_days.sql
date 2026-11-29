@@ -1,0 +1,2 @@
+ALTER TABLE "sales" ADD COLUMN "days" text DEFAULT 'any' NOT NULL;--> statement-breakpoint
+ALTER TABLE "sales" ADD CONSTRAINT "sales_day_kinds" CHECK ("sales"."days" in ('any', 'weekdays', 'weekends', 'weekends_holidays'));

@@ -4,7 +4,8 @@ import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPack
 import { together, type DbLike } from "@/db/client";
 import type { AddonKind } from "@/lib/addon-kinds";
 import { bundlePricesWithBetween, rulesWithBetween, type AddonDef, type BundlePrice, type PriceRule } from "@/lib/domain/pricing";
-import type { Sale } from "@/lib/domain/sale";
+import { holidayDays } from "@/lib/domain/holidays";
+import type { HolidayDays, Sale } from "@/lib/domain/sale";
 import type { Setup } from "@/lib/domain/setups";
 import { addDays, defaultDayType, studioToday, type DayType, type IsoDate } from "@/lib/domain/time";
 import { parseStudioFacts, type StudioFacts } from "@/lib/studio-facts";
@@ -77,6 +78,8 @@ export interface Catalog {
   settings: Settings;
   /** date -> day type, for dates priced differently from their weekday. */
   specialDates: Record<IsoDate, DayType>;
+  /** The holidays' days, last year's to the next but one's, each with its name (`holidayDays`): what a sale's days read. */
+  holidays: HolidayDays;
   /** The sessions on sale, photography's and content creation's. A service's are left out while nobody gives them. */
   photoPackages: CatalogPhotoPackage[];
   /**
@@ -189,6 +192,7 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
       })),
     settings,
     specialDates: Object.fromEntries(specialRows.map((r) => [r.day, r.dayType])),
+    holidays: holidayDays(settings.holidays, settings.ownHolidays, Number(studioToday().slice(0, 4)) - 1, Number(studioToday().slice(0, 4)) + 2),
     // A service's sessions are on sale while it has someone to give them (question 69).
     photoPackages: packageRows
       .filter((row) => activeIds.has(row.studioId) && photographerRows.some((person) => person.service === row.service))
@@ -221,6 +225,7 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
       visitFrom: row.visitFrom,
       visitUntil: row.visitUntil,
       withCodes: row.withCodes,
+      days: row.days,
     })),
   };
 }

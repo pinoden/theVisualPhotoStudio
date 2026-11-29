@@ -17,8 +17,9 @@ const B = "id-blanche";
 const P = "id-paris";
 const hours = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((weekday) => [weekday, { openMinute: 540, closeMinute: 1140 }]));
 const studio = (id: string, slug: string, name: string) => ({ id, slug, name, tagline: "", description: "", includedGuests: 6, extraGuests: 6, bufferMinutes: 15, color: "#888888", hours, photos: [], facts: NO_FACTS, floorPlan: null });
-const blackFriday: Sale = { id: "sale-1", name: "Black Friday", percent: 17, studioIds: [P], bookFrom: "2026-11-27", bookUntil: "2026-11-28", visitFrom: null, visitUntil: null, withCodes: false };
+const blackFriday: Sale = { id: "sale-1", name: "Black Friday", percent: 17, studioIds: [P], bookFrom: "2026-11-27", bookUntil: "2026-11-28", visitFrom: null, visitUntil: null, withCodes: false, days: "any" as const };
 const catalog: Catalog = {
+  holidays: {},
   studios: [studio(B, "blanche", "Studio Blanche"), studio(P, "paris", "Studio Paris")],
   rules: [
     { studioId: B, dayType: "weekday", durationMinutes: 60, priceCents: 8800 },
@@ -69,6 +70,14 @@ describe("a sale on the price lists", () => {
       expect(html, String(today)).not.toContain("sale-note");
       expect(html, String(today)).toContain('<div class="rate-price">$78</div>');
     }
+  });
+
+  it("lowers only the weekend prices for a sale on weekends, and the weekday ones for a sale on weekdays (the owner, 2026-11-29)", () => {
+    const weekends = draw([block("RateCards")], "2026-11-27", [{ ...blackFriday, days: "weekends" }]);
+    expect(weekends).toContain("for studio time on weekends.");
+    expect(weekends).toContain(`<td style="text-align:right">$78</td><td>${crossed("$98", "$81")}</td>`);
+    const weekdays = draw([block("RateCards")], "2026-11-27", [{ ...blackFriday, days: "weekdays" }]);
+    expect(weekdays).toContain(`<td style="text-align:right">${crossed("$78", "$65")}</td><td>$98</td>`);
   });
 
   it("says which days of studio time a sale is for, when the owners limit them", () => {

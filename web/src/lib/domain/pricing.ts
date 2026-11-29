@@ -15,6 +15,12 @@ export interface PriceRule {
   priceCents: number;
   /** Worked out from the listed lengths (`betweenLengths`), not typed in by the owners: the price lists leave it out. */
   between?: true;
+  /**
+   * Listed by the owners, but not a whole hour while only whole hours are offered (`betweenLengthsMinutes` 60): kept in
+   * the price list and still priced (a booking already made for it), but not offered for a new booking (the owner,
+   * 2026-11-29: "If not offerd - not shown"). `offeredLength` says which.
+   */
+  hidden?: true;
 }
 
 /**
@@ -28,6 +34,8 @@ export interface BundlePrice {
   priceCents: number;
   /** As a rule's. */
   between?: true;
+  /** As a rule's. */
+  hidden?: true;
 }
 
 export interface AddonDef {
@@ -379,9 +387,20 @@ export function betweenLengths(
   return out;
 }
 
+/**
+ * A listed length marked `hidden` when only whole hours are offered and it is not one: an hour and a half, with "every
+ * whole hour". With every half hour, or with only the listed lengths, every listed length is offered.
+ */
+function offStep<T extends { durationMinutes: number }>(row: T, stepMinutes: number): T {
+  return stepMinutes === 60 && row.durationMinutes % 60 !== 0 ? { ...row, hidden: true } : row;
+}
+
+/** Whether a length is offered for a new booking: not one `hidden`. */
+export const offeredLength = (row: { hidden?: true }) => !row.hidden;
+
 /** The studios' price rules with the lengths the owners did not list (`betweenLengths`), for each studio and kind of day. */
 export function rulesWithBetween(rules: readonly PriceRule[], stepMinutes: number, longestMinutes = 0): PriceRule[] {
-  const out = [...rules];
+  const out = rules.map((rule) => offStep(rule, stepMinutes));
   const groups = new Map<string, PriceRule[]>();
   for (const rule of rules) groups.set(`${rule.studioId} ${rule.dayType}`, [...(groups.get(`${rule.studioId} ${rule.dayType}`) ?? []), rule]);
   for (const group of groups.values()) {
@@ -392,7 +411,7 @@ export function rulesWithBetween(rules: readonly PriceRule[], stepMinutes: numbe
 
 /** The same for the bundles' prices, each bundle's list by itself. */
 export function bundlePricesWithBetween(bundlePrices: readonly BundlePrice[], stepMinutes: number, longestMinutes = 0): BundlePrice[] {
-  const out = [...bundlePrices];
+  const out = bundlePrices.map((price) => offStep(price, stepMinutes));
   const groups = new Map<string, BundlePrice[]>();
   for (const price of bundlePrices) {
     const key = bundleKey(price.studioIds);
@@ -406,16 +425,16 @@ export function bundlePricesWithBetween(bundlePrices: readonly BundlePrice[], st
 
 /**
  * The lengths these studios can be booked for on that kind of day: a bundle's own list when the owners gave it one,
- * else the lengths every chosen studio has a price for.
+ * else the lengths every chosen studio has a price for. Those not offered (`offeredLength`) are left out.
  */
 export function bookableDurations(studioIds: string[], dayType: DayType, rules: PriceRule[], bundlePrices: readonly BundlePrice[]): number[] {
   if (studioIds.length === 0) return [];
   const together = bundleList(studioIds, bundlePrices);
-  if (together.length > 0) return together.map((price) => price.durationMinutes).sort((a, b) => a - b);
+  if (together.length > 0) return together.filter(offeredLength).map((price) => price.durationMinutes).sort((a, b) => a - b);
   const perStudio = studioIds.map(
     (id) =>
       new Set(
-        rules.filter((r) => r.studioId === id && r.dayType === dayType).map((r) => r.durationMinutes),
+        rules.filter((r) => r.studioId === id && r.dayType === dayType && offeredLength(r)).map((r) => r.durationMinutes),
       ),
   );
   const [first, ...rest] = perStudio;
