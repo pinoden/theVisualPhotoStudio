@@ -13,7 +13,7 @@
  */
 import { listInWords } from "../words";
 import type { BundlePrice, PriceRule } from "./pricing";
-import { longDateLabel, type IsoDate } from "./time";
+import { defaultDayType, longDateLabel, type DayType, type IsoDate } from "./time";
 
 export interface Sale {
   id: string;
@@ -35,6 +35,35 @@ export interface Sale {
    * pay (`quote` in pricing.ts).
    */
   withCodes: boolean;
+  /**
+   * The kind of day of studio time it is for (the owner, 2026-11-29: ""studios on sale" should give an option "weekends
+   * only", "weekdays only"", and "weekends and holidays"): every day, Monday to Friday but the holidays, Saturday and
+   * Sunday, or those and the holidays (holidays.ts). By the calendar's day, whatever a special date prices it as.
+   */
+  days: SaleDays;
+}
+
+export type SaleDays = "any" | "weekdays" | "weekends" | "weekends_holidays";
+export const SALE_DAYS: readonly SaleDays[] = ["any", "weekdays", "weekends", "weekends_holidays"];
+/** What the owners choose from, and what clients read after "for studio time". */
+export const SALE_DAYS_WORDS: Record<SaleDays, { choice: string; words: string }> = {
+  any: { choice: "Every day", words: "" },
+  weekdays: { choice: "Weekdays only (Monday to Friday, not on holidays)", words: "on weekdays" },
+  weekends: { choice: "Weekends only (Saturday and Sunday)", words: "on weekends" },
+  weekends_holidays: { choice: "Weekends and holidays", words: "on weekends and holidays" },
+};
+
+/** The holidays' days, each with its name (holidays.ts): what `days` "weekends_holidays" and "weekdays" read. */
+export type HolidayDays = Readonly<Record<IsoDate, string>>;
+
+/** Whether a sale of these days is for studio time on `date`. */
+export function onSaleDay(days: SaleDays, date: IsoDate, holidays: HolidayDays): boolean {
+  if (days === "any") return true;
+  const weekend = defaultDayType(date) === "weekend";
+  const holiday = date in holidays;
+  if (days === "weekdays") return !weekend && !holiday;
+  if (days === "weekends") return weekend;
+  return weekend || holiday;
 }
 
 export const SALE_PERCENT_MAX = 90;
@@ -57,16 +86,27 @@ export function bookableOn(sale: Sale, bookedOn: IsoDate): boolean {
 }
 
 /** Whether a sale is for studio time on `date`. */
-function coversDay(sale: Sale, date: IsoDate): boolean {
-  return (sale.visitFrom === null || sale.visitFrom <= date) && (sale.visitUntil === null || date <= sale.visitUntil);
+function coversDay(sale: Sale, date: IsoDate, holidays: HolidayDays): boolean {
+  return (sale.visitFrom === null || sale.visitFrom <= date) && (sale.visitUntil === null || date <= sale.visitUntil) && onSaleDay(sale.days, date, holidays);
 }
 
 /**
  * The sales a booking made on `bookedOn` gets. With `date`, for studio time on that day; without, whatever the day,
  * as a price list shows them before a day is chosen.
  */
-export function salesInForce(sales: readonly Sale[], bookedOn: IsoDate, date?: IsoDate | null): Sale[] {
-  return sales.filter((sale) => bookableOn(sale, bookedOn) && (!date || coversDay(sale, date)));
+export function salesInForce(sales: readonly Sale[], bookedOn: IsoDate, date?: IsoDate | null, holidays: HolidayDays = {}): Sale[] {
+  return sales.filter((sale) => bookableOn(sale, bookedOn) && (!date || coversDay(sale, date, holidays)));
+}
+
+/**
+ * Whether a price list's column of that kind of day shows a sale of these days at its price, before a day is
+ * chosen: weekday prices for a sale on weekdays, weekend prices for one on weekends (and holidays), both for one on
+ * every day. A bundle's list, the same on every day, only for a sale on every day.
+ */
+export function saleShownFor(days: SaleDays, dayType: DayType | null): boolean {
+  if (days === "any") return true;
+  if (dayType === null) return false;
+  return dayType === "weekday" ? days === "weekdays" : days !== "weekdays";
 }
 
 /**
@@ -130,8 +170,8 @@ export function listsOnSale(
  * The sale a booking of these studios is made under, made on `bookedOn` for studio time on `date`: null for none.
  * The caller leaves a session out: it is never on sale.
  */
-export function saleFor(sales: readonly Sale[], bookedOn: IsoDate, date: IsoDate, studioIds: readonly string[]): BookingSale | null {
-  return bookingSale(salesInForce(sales, bookedOn, date), studioIds);
+export function saleFor(sales: readonly Sale[], bookedOn: IsoDate, date: IsoDate, studioIds: readonly string[], holidays: HolidayDays): BookingSale | null {
+  return bookingSale(salesInForce(sales, bookedOn, date, holidays), studioIds);
 }
 
 /**
@@ -151,7 +191,9 @@ export function saleWords(sale: Sale, studios: readonly { id: string; name: stri
         : sale.visitUntil
           ? `, for studio time until ${longDateLabel(sale.visitUntil)}`
           : "";
-  return `${sale.percent}% off ${what} when you book by ${longDateLabel(sale.bookUntil)}${time}`;
+  const days = SALE_DAYS_WORDS[sale.days ?? "any"].words;
+  const kind = days ? (time ? ` ${days}` : `, for studio time ${days}`) : "";
+  return `${sale.percent}% off ${what} when you book by ${longDateLabel(sale.bookUntil)}${time}${kind}`;
 }
 
 /** The sentence after it, when a discount code is not used on top of the sale's price: with a space before it, or nothing. */

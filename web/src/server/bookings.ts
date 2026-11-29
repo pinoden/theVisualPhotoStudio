@@ -329,7 +329,7 @@ export async function quoteSelection(db: DbLike, rawInput: unknown, now: Date, p
       photoPackage: session,
       tax: taxRuleFor(catalog.settings, session !== null),
       // The sale on now, for that day's studio time: worked out here as the booking will be (`createBooking`).
-      sale: session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds),
+      sale: session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays),
     });
     // A code that exists but cannot be used on this selection is refused with the reason.
     if (price.promoMisfit) return fail(422, "invalid_code", promoMisfitText(price.promoMisfit, promo, { date: input.date, special: input.date in catalog.specialDates }));
@@ -438,7 +438,7 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
   const taxRule = taxRuleFor(catalog.settings, session !== null);
   // The sale the booking is made under: by the studio's day now, and the day of its studio time (sale.ts). One the
   // studio makes for a client gets it like any other.
-  const sale = session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds);
+  const sale = session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays);
   let price: Quote;
   try {
     price = quote({

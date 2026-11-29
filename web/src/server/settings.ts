@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import { settings as settingsTable } from "@/db/schema";
 import type { DbLike } from "@/db/client";
+import { HOLIDAYS, MAIN_HOLIDAYS, type OwnHoliday } from "@/lib/domain/holidays";
 import { TAX_BASIS_POINTS_MAX } from "@/lib/domain/pricing";
+import { isIsoDate } from "@/lib/domain/time";
 import { EMAIL_RULE } from "@/lib/parse";
 
 /**
@@ -50,6 +52,13 @@ export interface Settings {
    * 2026-11-25: "remove 5 hours so 1, 2, 3, 4, 6 more".
    */
   shownLengthsMinutes: number[];
+  /**
+   * The holidays (src/lib/domain/holidays.ts): those of the list the owners ticked, by id, and days of their own. The
+   * main ones as the site starts (the owner, 2026-11-29: "let the owner decide what's the holiday (offer main by
+   * default)"). A sale can be for weekends and holidays.
+   */
+  holidays: string[];
+  ownHolidays: OwnHoliday[];
 
   // ── Sales tax ──
   /**
@@ -208,6 +217,8 @@ export const DEFAULT_SETTINGS: Settings = {
   betweenLengthsMinutes: 30,
   longestBookingMinutes: 600, // 10 hours, the owner's answer of 2026-11-25
   shownLengthsMinutes: [60, 120, 180, 240, 360], // 1, 2, 3, 4 and 6 hours, the owner's answer of 2026-11-25
+  holidays: [...MAIN_HOLIDAYS],
+  ownHolidays: [],
 
   salesTaxBasisPoints: 0, // set by the owners under Settings: 6.5% is their provisional rate (2026-11-20)
   taxStudioTime: true,
@@ -330,6 +341,16 @@ export const LONGEST_BOOKINGS: readonly number[] = [0, ...Array.from({ length: 1
 /** The most lengths the booking screen can show before "More". */
 export const SHOWN_LENGTHS_MAX = 8;
 
+/** The most days of their own the owners can add to the holidays. */
+export const OWN_HOLIDAYS_MAX = 60;
+
+/** Days of the owners' own: each a date once, with a name of 1 to 60 characters. */
+function ownHolidayList(v: unknown): boolean {
+  if (!Array.isArray(v) || v.length > OWN_HOLIDAYS_MAX) return false;
+  const ok = v.every((day) => day && typeof day === "object" && isIsoDate(day.day) && typeof day.name === "string" && day.name.trim().length >= 1 && day.name.length <= 60);
+  return ok && new Set(v.map((day) => day.day)).size === v.length;
+}
+
 /** One to `SHOWN_LENGTHS_MAX` different lengths, each a quarter of an hour to a day in quarters of an hour. */
 function shownLengthsList(v: unknown): boolean {
   if (!Array.isArray(v) || v.length < 1 || v.length > SHOWN_LENGTHS_MAX) return false;
@@ -347,6 +368,8 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   betweenLengthsMinutes: (v) => BETWEEN_LENGTHS.includes(v as number),
   longestBookingMinutes: (v) => LONGEST_BOOKINGS.includes(v as number),
   shownLengthsMinutes: shownLengthsList,
+  holidays: (v) => Array.isArray(v) && new Set(v).size === v.length && v.every((id) => HOLIDAYS.some((holiday) => holiday.id === id)),
+  ownHolidays: ownHolidayList,
   salesTaxBasisPoints: int([0, TAX_BASIS_POINTS_MAX]),
   taxStudioTime: bool,
   taxSessions: bool,

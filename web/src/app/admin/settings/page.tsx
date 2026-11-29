@@ -130,9 +130,9 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                 </p>
               </>
             )}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1rem" }}>
+            <div className="settings-grid">
               {group.fields.map((field) => (
-                <div className="form-group" key={field.key} style={{ marginBottom: 0 }}>
+                <div className="form-group" key={field.key}>
                   <label className="form-label" htmlFor={field.key}>
                     {field.label}
                   </label>
@@ -159,7 +159,7 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                       required
                     />
                   )}
-                  {field.help && <div style={{ fontSize: ".78rem", marginTop: ".25rem" }}>{field.help}</div>}
+                  {field.help ? <div className="settings-help">{field.help}</div> : <div />}
                 </div>
               ))}
             </div>

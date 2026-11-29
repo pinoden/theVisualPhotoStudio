@@ -9,7 +9,8 @@ import { loadCatalog } from "@/server/catalog";
 import { requireOwner } from "@/server/session";
 import { LONGEST_BOOKINGS } from "@/server/settings";
 import { localDateOf } from "@/server/tz";
-import { addBundleLengthAction, addDurationAction, saveLengthsAction, saveBundlePricesAction, saveDiscountAction, savePricesAction, saveSalesTaxAction, specialDateAction } from "../actions";
+import { HOLIDAYS } from "@/lib/domain/holidays";
+import { addBundleLengthAction, addDurationAction, holidaysAction, saveLengthsAction, saveBundlePricesAction, saveDiscountAction, savePricesAction, saveSalesTaxAction, specialDateAction } from "../actions";
 import { AdminFrame, AdminLoading } from "../frame";
 import { SalesCard } from "./sales-card";
 
@@ -345,6 +346,64 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
             Save discount
           </button>
         </form>
+      </div>
+
+      <div className="admin-card" id="holidays">
+        <h3>Holidays</h3>
+        <p style={{ fontSize: ".875rem" }}>
+          The days a sale &ldquo;on weekends and holidays&rdquo; is for too, and a sale &ldquo;on weekdays&rdquo; is not. Tick the holidays the studio keeps,
+          and add days of your own. A holiday is its own day: Independence Day on a Saturday is that Saturday. To charge weekend prices on a holiday, add it
+          under &ldquo;Holidays and special dates&rdquo; below.
+        </p>
+        <form action={holidaysAction}>
+          <fieldset className="admin-fieldset holiday-list">
+            <legend className="form-label">The holidays, with this year&rsquo;s or next year&rsquo;s day</legend>
+            {HOLIDAYS.map((holiday) => {
+              const year = Number(today.slice(0, 4));
+              const next = holiday.on(year) >= today ? holiday.on(year) : holiday.on(year + 1);
+              return (
+                <label key={holiday.id} className="holiday-option">
+                  <input type="checkbox" name="holiday" value={holiday.id} defaultChecked={catalog.settings.holidays.includes(holiday.id)} />
+                  <span>
+                    {holiday.name}
+                    <span className="holiday-date">{longDateLabel(next)}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <button type="submit" name="intent" value="save" className="btn btn-dark btn-small">
+            Save the holidays
+          </button>
+        </form>
+        <form action={holidaysAction} className="admin-form-row" style={{ marginTop: "1rem" }}>
+          <input type="hidden" name="intent" value="add" />
+          <div className="form-group">
+            <label className="form-label" htmlFor="own-holiday-day">
+              A day of your own
+            </label>
+            <input id="own-holiday-day" name="day" type="date" className="form-control" required />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="own-holiday-name">
+              Its name
+            </label>
+            <input id="own-holiday-name" name="name" className="form-control" maxLength={60} required />
+          </div>
+          <button type="submit" className="btn btn-dark btn-small">
+            Add the day
+          </button>
+        </form>
+        {catalog.settings.ownHolidays.map((day) => (
+          <form action={holidaysAction} key={day.day} className="chip">
+            <input type="hidden" name="intent" value="remove" />
+            <input type="hidden" name="day" value={day.day} />
+            {longDateLabel(day.day)}: {day.name}
+            <button type="submit" aria-label={`Take off ${day.name}, ${longDateLabel(day.day)}`}>
+              ×
+            </button>
+          </form>
+        ))}
       </div>
 
       <div className="admin-card">

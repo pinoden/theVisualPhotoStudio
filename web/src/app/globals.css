@@ -2186,6 +2186,20 @@ fieldset { min-inline-size: 0; }
    narrower than that word. */
 .admin-main .form-label { overflow-wrap: break-word; }
 .admin-form-row > .form-group { min-width: 0; }
+/*
+ * Admin → Settings: the fields of a row share its lines (a subgrid), so a label that takes two lines leaves every box
+ * of the row level, each label sitting on the box it names (the owner, 2026-11-29: "align by the box, not by the
+ * first line").
+ */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 1rem; row-gap: 1rem; }
+.settings-grid > .form-group { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; margin-bottom: 0; min-width: 0; }
+.settings-grid > .form-group > .form-label { align-self: end; }
+.settings-help { font-size: .78rem; margin-top: .25rem; }
+/* Admin → Prices, "Holidays": the list in columns as wide as a name and its date. */
+.holiday-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .6rem 1rem; }
+.holiday-option { display: flex; align-items: flex-start; gap: .5rem; font-size: .9rem; cursor: pointer; }
+.holiday-option input { margin-top: .2rem; flex: none; }
+.holiday-date { display: block; font-size: .75rem; color: var(--color-muted); }
 /* While publishing, discarding or bringing a version back, until the editor starts again from what is stored: nothing can be changed. */
 .editor-form[inert], .page-editor-canvas[inert] { opacity: 0.6; }
 .editor-preview { position: sticky; top: calc(72px + 8.5rem); min-width: 0; }

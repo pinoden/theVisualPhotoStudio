@@ -404,7 +404,7 @@ function BookingWizard({
   // The sales on now (src/lib/domain/sale.ts), by the studio's day: for the day chosen, and before one is chosen for
   // any day, as a price list shows them. A session has a price of its own and is never on sale. The server works the
   // same out again for what it charges.
-  const salesNow = useMemo(() => (photography ? [] : salesInForce(catalog.sales, today, date || null)), [photography, catalog.sales, today, date]);
+  const salesNow = useMemo(() => (photography ? [] : salesInForce(catalog.sales, today, date || null, catalog.holidays)), [photography, catalog.sales, today, date, catalog.holidays]);
   const sale = useMemo(() => bookingSale(salesNow, catalog.studios.map((studio) => studio.id)), [salesNow, catalog.studios]);
   /** The studios' prices as the sale lowers them, to show beside the usual ones. */
   const saleRules = useMemo(() => listsOnSale(rules, bundlePrices, sale).rules, [rules, bundlePrices, sale]);

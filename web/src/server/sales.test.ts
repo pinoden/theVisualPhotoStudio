@@ -8,6 +8,7 @@ import type { AuthUser } from "./auth";
 import { quoteSelection, toBookingViews } from "./bookings";
 import { loadCatalog, salesAround } from "./catalog";
 import { requestRescheduleCode } from "./manage";
+import { saveSetting } from "./settings";
 import { issuePromo } from "./promos";
 import { deleteSale, endSale, listSales, saveSale, type SaleInput } from "./sales";
 import { createTestWorld, daysAfter, expectOk, FAR, h, NEAR, NOW, OWNER_EMAIL, type TestWorld } from "./testing";
@@ -65,12 +66,36 @@ describe("a sale the owners set (the owner, 2026-11-27; question 87)", () => {
 
     const saved = expectOk(await saveSale(world.db, null, blackFriday({ name: "  Black   Friday ", studioIds: [world.ids.blanche] })));
     expect(await listSales(world.db)).toEqual([
-      { id: saved.id, name: "Black Friday", percent: 25, studioIds: [world.ids.blanche], bookFrom: TODAY, bookUntil: "2026-11-15", visitFrom: null, visitUntil: null, withCodes: false },
+      { id: saved.id, name: "Black Friday", percent: 25, studioIds: [world.ids.blanche], bookFrom: TODAY, bookUntil: "2026-11-15", visitFrom: null, visitUntil: null, withCodes: false, days: "any" },
     ]);
     // Changed in place.
     expectOk(await saveSale(world.db, saved.id, blackFriday({ percent: "30" })));
     expect((await listSales(world.db))[0]).toMatchObject({ id: saved.id, percent: 30, studioIds: [] });
     expect(await saveSale(world.db, "00000000-0000-4000-8000-000000000000", blackFriday())).toEqual({ ok: false, message: "That sale was deleted meanwhile." });
+  });
+
+  it("is for studio time on weekends and holidays, as the owners choose, the holidays theirs (the owner, 2026-11-29)", async () => {
+    expect(await saveSale(world.db, null, blackFriday({ days: "mondays" }))).toEqual({ ok: false, message: "Choose the days of studio time from the list." });
+    const sale = expectOk(await saveSale(world.db, null, blackFriday({ days: "weekends_holidays" })));
+    expect((await listSales(world.db))[0].days).toBe("weekends_holidays");
+    const total = async (date: string) => expectOk(await quoteSelection(world.db, { studioIds: [world.ids.blanche], date, durationMinutes: 120 }, NOW)).quote.saleCents ?? 0;
+    // FAR is a Wednesday, and not a holiday: no sale. The Saturday after it: a quarter off.
+    expect(await total(FAR)).toBe(0);
+    expect(await total(SATURDAY)).toBeGreaterThan(0);
+    // The owners make FAR a holiday of their own.
+    expect(await saveSetting(world.db, "ownHolidays", [{ day: FAR, name: "Studio birthday" }])).toBe(true);
+    expect(await total(FAR)).toBeGreaterThan(0);
+    // On weekdays only: FAR, a holiday now, is not one of them.
+    expectOk(await saveSale(world.db, sale.id, blackFriday({ days: "weekdays" })));
+    expect([await total(FAR), await total(SATURDAY)]).toEqual([0, 0]);
+    // A holiday the owners untick is a weekday again.
+    expect(await saveSetting(world.db, "ownHolidays", [])).toBe(true);
+    expect(await total(FAR)).toBeGreaterThan(0);
+    // The list's holidays: only ids it has, each once.
+    expect(await saveSetting(world.db, "holidays", ["thanksgiving", "nonsense"])).toBe(false);
+    expect(await saveSetting(world.db, "holidays", ["thanksgiving", "thanksgiving"])).toBe(false);
+    expect(await saveSetting(world.db, "ownHolidays", [{ day: "2026-13-01", name: "x" }])).toBe(false);
+    expect(await saveSetting(world.db, "holidays", [])).toBe(true);
   });
 
   it("charges a booking made on its days the sale's price, and the booking keeps what it was sold at", async () => {

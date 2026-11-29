@@ -336,9 +336,15 @@ export const sales = pgTable(
      * or, not combine"): a client gets the sale's price or their code's discount, whichever leaves less to pay.
      */
     withCodes: boolean("with_codes").notNull().default(false),
+    /** The kind of day of studio time it is for: every day, weekdays, weekends, or weekends and holidays (`SaleDays` in sale.ts). */
+    days: text("days").$type<"any" | "weekdays" | "weekends" | "weekends_holidays">().notNull().default("any"),
     createdAt: createdAt(),
   },
-  (t) => [check("sales_percent", sql`${t.percent} between 1 and 90`), check("sales_days", sql`${t.bookUntil} >= ${t.bookFrom}`)],
+  (t) => [
+    check("sales_percent", sql`${t.percent} between 1 and 90`),
+    check("sales_days", sql`${t.bookUntil} >= ${t.bookFrom}`),
+    check("sales_day_kinds", sql`${t.days} in ('any', 'weekdays', 'weekends', 'weekends_holidays')`),
+  ],
 );
 
 /**

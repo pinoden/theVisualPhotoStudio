@@ -1,8 +1,8 @@
 import { appointmentLook } from "@/lib/domain/appointment-look";
 import type { Catalog, CatalogStudio } from "@/server/catalog";
 import { extraGuestsAllowed, formatCents, multiStudioPercentFor } from "@/lib/domain/pricing";
-import { bookingSale, listsOnSale, salesInForce, type Sale } from "@/lib/domain/sale";
-import { durationLabel, weekdayName, minutesToLabel, type IsoDate } from "@/lib/domain/time";
+import { bookingSale, listsOnSale, saleShownFor, salesInForce, type Sale } from "@/lib/domain/sale";
+import { durationLabel, weekdayName, minutesToLabel, type DayType, type IsoDate } from "@/lib/domain/time";
 
 /** Blanche and Dayglow can be reserved together as part of the three-studio bundle. */
 export function studioCombinationError(studios: readonly Pick<CatalogStudio, "id" | "slug">[], studioIds: readonly string[]): string | null {
@@ -17,13 +17,18 @@ export function studioCombinationError(studios: readonly Pick<CatalogStudio, "id
 /**
  * The catalog as today's sales lower it, for a price list: the studios' and the bundles' prices on sale, each with the
  * usual one beside it (`usualCents`), and the sales themselves. The catalog as it is when no sale is on, or when the
- * page does not know the day. A list knows no day of studio time, so a sale limited to some days shows too, and its
- * line says which (`saleWords`).
+ * page does not know the day. A list knows no day of studio time, so a sale limited to some dates shows too, and its
+ * line says which (`saleWords`); one for weekdays or weekends lowers only that column.
  */
 export function catalogOnSale(catalog: Catalog, today: IsoDate | undefined): { shown: Catalog; sales: Sale[] } {
   const sales = today ? salesInForce(catalog.sales, today) : [];
-  const sale = bookingSale(sales, catalog.studios.map((studio) => studio.id));
-  return sale ? { shown: { ...catalog, ...listsOnSale(catalog.rules, catalog.bundlePrices, sale) }, sales } : { shown: catalog, sales: [] };
+  const ids = catalog.studios.map((studio) => studio.id);
+  if (!bookingSale(sales, ids)) return { shown: catalog, sales: [] };
+  // A sale for some kinds of day lowers only the column of its days (`saleShownFor`); a bundle's list, only a sale on every day.
+  const saleOf = (dayType: DayType | null) => bookingSale(sales.filter((one) => saleShownFor(one.days, dayType)), ids);
+  const rules = (["weekday", "weekend"] as const).flatMap((dayType) => listsOnSale(catalog.rules.filter((rule) => rule.dayType === dayType), [], saleOf(dayType)).rules);
+  const { bundlePrices } = listsOnSale([], catalog.bundlePrices, saleOf(null));
+  return { shown: { ...catalog, rules, bundlePrices }, sales };
 }
 
 /** Lowest weekday price for one hour, used for "from $X/hour" labels. */

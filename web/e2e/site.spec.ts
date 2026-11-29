@@ -74,6 +74,7 @@ const FORMS_OWNER = "owner16@studio.test";
 const FULL_DAY_OWNER = "owner17@studio.test";
 /** Puts a studio on sale. */
 const SALE_OWNER = "owner19@studio.test";
+const HOLIDAY_OWNER = "owner23@studio.test";
 /** The owner who adds a seasonal decor setup (question 101). */
 const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
@@ -1350,6 +1351,48 @@ test("the owners put a studio on sale: its usual price is crossed out on the Rat
   await client.goto(bookingPage);
   await expect(onScreen(client.locator(".price-row.price-sale-note"))).toHaveText("Black Friday: $13 off the usual price");
   await expect(totalRow(client)).toContainText("$65");
+
+  await client.context().close();
+});
+
+test("a sale on weekends only lowers the weekend prices; the holidays are the main ones as the site starts, and days of the owners' own", async ({ page, browser }) => {
+  // The owner, 2026-11-29: ""studios on sale" should give an option "weekends only", "weekdays only". Also we need to
+  // add holidays calendar, "weekends and holidays" and let the owner decide what's the holiday (offer main by default)".
+  await signIn(page, HOLIDAY_OWNER, "/admin/prices");
+  const form = page.locator("#sale-form");
+  const client = await (await browser.newContext()).newPage();
+  const ratesOf = (name: string) => onScreen(client.locator("div.rate-card", { has: client.getByRole("heading", { name, exact: true }) }));
+  // The Rates page lowers Dayglow's weekend prices, not its weekday ones.
+  await byLabel(page, "Name, as clients read it").fill("Weekend deal");
+  await byLabel(page, "Percent off").fill("10");
+  await form.getByRole("checkbox", { name: "Studio Dayglow" }).check();
+  await expect(byLabel(page, "Days of studio time")).toHaveValue("any");
+  await byLabel(page, "Days of studio time").selectOption({ label: "Weekends only (Saturday and Sunday)" });
+  await form.getByRole("button", { name: "Add the sale" }).click();
+  await expect(byText(page, "Sale added. It begins and ends by itself, on its days.")).toBeVisible();
+  const weekendRow = page.locator("#sales").getByRole("row", { name: /Weekend deal/ });
+  await expect(weekendRow).toContainText(`10% off Studio Dayglow when you book by ${longDateLabel(todayInStudio())}, for studio time on weekends.`);
+  // The holidays: the main six ticked as the site starts, and a day of the owners' own (the owner: "offer main by default").
+  const holidays = page.locator("#holidays");
+  await expect(holidays.getByRole("checkbox", { name: /^Thanksgiving Day/ })).toBeChecked();
+  await expect(holidays.getByRole("checkbox", { name: /^Black Friday/ })).not.toBeChecked();
+  await expect(holidays.getByRole("checkbox", { checked: true })).toHaveCount(6);
+  await byLabel(page, "A day of your own").fill(addDays(todayInStudio(), 30));
+  await byLabel(page, "Its name").fill("Studio birthday");
+  await holidays.getByRole("button", { name: "Add the day" }).click();
+  await expect(byText(page, "Holiday added.")).toBeVisible();
+  await expect(page.locator("#holidays .chip")).toContainText("Studio birthday");
+  await shot(page, "17g-admin-holidays");
+  expect(await accessibilityProblems(page), "Prices, with the holidays").toEqual([]);
+  await client.goto("/rates");
+  const hour = ratesOf("Studio Dayglow").getByRole("row", { name: /^1 hour/ });
+  await expect(hour.locator("td").nth(1).locator("s")).toHaveCount(0);
+  await expect(hour.locator("td").nth(2).locator("s")).toHaveCount(1);
+  // Back as it was.
+  await weekendRow.getByRole("button", { name: "Delete: Weekend deal" }).click();
+  await expect(byText(page, "Sale deleted. The bookings made under it keep their prices.")).toBeVisible();
+  await page.locator("#holidays .chip").getByRole("button", { name: /^Take off Studio birthday/ }).click();
+  await expect(byText(page, "The day is no longer a holiday.")).toBeVisible();
   await client.context().close();
 });
 
@@ -1987,6 +2030,14 @@ test("the owner cancels a booking with a full refund and blocks a morning", asyn
 test("the owner sets how to get in, and only a customer with a confirmed booking is told", async ({ page }) => {
   const GETTING_IN = "Door code 4821#. Third floor, suite 301.";
   await signIn(page, SECOND_OWNER, "/admin/settings");
+  // Boxes side by side are level, however many lines their labels take (the owner, 2026-11-29: "align by the box, not
+  // by the first line"): a two-line label beside a one-line one.
+  await expect(byLabel(page, "Minimum notice (hours)")).toBeVisible();
+  const tops = await page.locator(".settings-grid .form-control").evaluateAll((boxes) => boxes.map((box) => box.getBoundingClientRect().top));
+  const labels = await page.locator(".settings-grid .form-label").evaluateAll((all) => all.map((label) => label.getBoundingClientRect().height));
+  expect(Math.max(...labels)).toBeGreaterThan(Math.min(...labels) * 1.5); // some label takes two lines
+  for (const a of tops) for (const b of tops) if (Math.abs(a - b) < 40) expect(Math.abs(a - b)).toBeLessThan(1);
+  await shot(page, "05x-settings-level");
   await byLabel(page, "How customers get into the building").fill(GETTING_IN);
   await page.getByRole("button", { name: "Save getting-in text" }).click();
   await expect(byText(page, /Saved\. New confirmation emails/)).toBeVisible();
