@@ -2293,6 +2293,27 @@ fieldset { min-inline-size: 0; }
 .picture-chooser-grid em { position: absolute; top: .5rem; right: .5rem; min-width: 1.5rem; padding: .1rem .35rem; border-radius: 999px; background: var(--color-dark); color: #fff; font-size: .72rem; font-style: normal; text-align: center; }
 .picture-chooser-foot { display: flex; justify-content: flex-end; margin-top: 1rem; }
 
+/* ── Seasonal setups (the block "Seasonal setups", question 101) ── */
+.setups > section + section { margin-top: 3.5rem; }
+.setups h2 { font-family: var(--font-serif); font-weight: 400; text-align: center; margin: 0 0 2rem; }
+.setup { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2rem; align-items: start; scroll-margin-top: 90px; }
+.setup + .setup { margin-top: 3rem; }
+.setup:not(:has(.picture-row)) { grid-template-columns: minmax(0, 1fr); max-width: 46rem; margin-inline: auto; }
+.setup-words h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.6rem; margin: 0 0 .35rem; }
+.setup-where { color: var(--color-muted); font-size: .9rem; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 1rem; }
+.setup-highlights { padding-left: 1.2rem; }
+.setup-highlights li + li { margin-top: .4rem; }
+.setup-fixed { font-style: italic; }
+.setups-none { text-align: center; color: var(--color-muted); }
+.setups-past { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 1.5rem; }
+.setups-past img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; display: block; }
+.setups-past h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.15rem; margin: .6rem 0 0; }
+.setups-past p { margin: .15rem 0 0; color: var(--color-muted); font-size: .85rem; }
+@media (max-width: 800px) {
+  .setup { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+}
+.setup-notice { margin: .25rem 0 .75rem; font-size: .9rem; }
+
 /* ── Blocks of a page (src/lib/site/blocks; pages made under Admin, Website, Pages) ──
    The same rules draw a page for visitors and in the page editor's frame. A value for phones arrives as
    a second variable (`--h-phone`, `--cols-phone`, `--ratio-phone`) or a second data attribute
@@ -2648,6 +2669,9 @@ fieldset { min-inline-size: 0; }
   .admin-layout-wide .admin-sidebar { display: none; }
   .admin-layout-wide .admin-wide-menu { display: inline-flex; }
 }
+.prop-edit { margin: 1rem 0; }
+.prop-edit > summary { cursor: pointer; font-size: .9rem; min-height: 2.75rem; display: flex; align-items: center; }
+.prop-edit form { margin-top: .75rem; }
 .page-list { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; gap: 1rem; }
 .page-list > li { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; }
 .page-list h3 { margin: 0 0 .25rem; font-size: 1.15rem; }

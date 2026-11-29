@@ -1,11 +1,12 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, gte } from "drizzle-orm";
 import type { Service } from "@/lib/domain/services";
-import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPackages, photographers, priceRules, sales, specialDates, studioHours, studios } from "@/db/schema";
+import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPackages, photographers, priceRules, sales, seasonalSetups, specialDates, studioHours, studios } from "@/db/schema";
 import { together, type DbLike } from "@/db/client";
 import type { AddonKind } from "@/lib/addon-kinds";
 import { bundlePricesWithBetween, rulesWithBetween, type AddonDef, type BundlePrice, type PriceRule } from "@/lib/domain/pricing";
 import type { Sale } from "@/lib/domain/sale";
-import { addDays, defaultDayType, type DayType, type IsoDate } from "@/lib/domain/time";
+import type { Setup } from "@/lib/domain/setups";
+import { addDays, defaultDayType, studioToday, type DayType, type IsoDate } from "@/lib/domain/time";
 import { parseStudioFacts, type StudioFacts } from "@/lib/studio-facts";
 import { loadPictures, type Picture } from "./media";
 import { loadAccessInstructions, loadSettings, type Settings } from "./settings";
@@ -91,10 +92,17 @@ export interface Catalog {
    * of it (`salesAround`), so that a sale to come is not told before its day.
    */
   sales: Sale[];
+  /**
+   * The seasonal decor setups that are in a studio today or will be (question 101), for the booking screen to tell a
+   * client booking that studio on one of their days. Past ones are left out; the Styled Setups page reads them all.
+   */
+  setups?: CatalogSetup[];
 }
 
+export type CatalogSetup = Pick<Setup, "id" | "slug" | "name" | "studioId" | "startsOn" | "endsOn" | "fixed">;
+
 export async function loadCatalog(db: DbLike): Promise<Catalog> {
-  const [studioRows, hourRows, ruleRows, addonRows, specialRows, settings, access, packageRows, photographerRows, photos, planRows, planStudioRows, bundleRows, saleRows] = await together(db, [
+  const [studioRows, hourRows, ruleRows, addonRows, specialRows, settings, access, packageRows, photographerRows, photos, planRows, planStudioRows, bundleRows, saleRows, setupRows] = await together(db, [
     () => db.select().from(studios).where(eq(studios.active, true)).orderBy(asc(studios.sortOrder), asc(studios.name)),
     () => db.select().from(studioHours),
     () => db.select().from(priceRules),
@@ -109,6 +117,13 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
     () => db.select().from(membershipPlanStudios),
     () => db.select().from(bundlePrices),
     () => db.select().from(sales).orderBy(desc(sales.bookUntil), desc(sales.createdAt)).limit(200),
+    () =>
+      db
+        .select({ id: seasonalSetups.id, slug: seasonalSetups.slug, name: seasonalSetups.name, studioId: seasonalSetups.studioId, startsOn: seasonalSetups.startsOn, endsOn: seasonalSetups.endsOn, fixed: seasonalSetups.fixed })
+        .from(seasonalSetups)
+        // A day of slack: the server's clock may be a day ahead of the studio's.
+        .where(gte(seasonalSetups.endsOn, addDays(studioToday(), -1)))
+        .orderBy(asc(seasonalSetups.startsOn)),
   ]);
 
   const activeIds = new Set(studioRows.map((s) => s.id));
@@ -118,6 +133,7 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
   const pictureIds = [...plans, ...addonRows.flatMap((a) => (a.mediaId ? [a.mediaId] : []))];
   const planPictures = pictureIds.length > 0 ? await loadPictures(db, pictureIds) : new Map<string, Picture>();
   return {
+    setups: setupRows.filter((setup) => activeIds.has(setup.studioId)),
     studios: studioRows.map((s) => ({
       id: s.id,
       slug: s.slug,

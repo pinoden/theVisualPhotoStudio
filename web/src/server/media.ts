@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { hasVisibleText } from "@/lib/visible-text";
-import { addons, media, mediaCollectionItems, mediaCollections, photographyPhotos, siteDocuments, studioPhotos, studios } from "@/db/schema";
+import { addons, media, mediaCollectionItems, mediaCollections, photographyPhotos, seasonalSetupPhotos, seasonalSetups, siteDocuments, studioPhotos, studios } from "@/db/schema";
 import { together, type Db, type DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
 import type { AuthUser } from "./auth";
@@ -74,7 +74,7 @@ export interface MediaItem extends Picture {
 }
 
 export interface MediaUse {
-  where: "page" | "frame" | "studio" | "collection" | "add-on" | "photography";
+  where: "page" | "frame" | "studio" | "collection" | "add-on" | "photography" | "setup";
   /** What it is called there: the page's name, the studio's, the collection's, the add-on's ("photos" for photography's). */
   name: string;
 }
@@ -272,6 +272,13 @@ export async function mediaUses(db: DbLike, ids: string[]): Promise<Map<string, 
   // Photography's photos (Admin → Photography).
   const ofPhotography = await db.select({ mediaId: photographyPhotos.mediaId }).from(photographyPhotos).where(inArray(photographyPhotos.mediaId, ids));
   for (const row of ofPhotography) uses.get(row.mediaId)?.push({ where: "photography", name: "photos" });
+  // A seasonal setup's pictures (Admin → Seasonal setups).
+  const ofSetups = await db
+    .select({ mediaId: seasonalSetupPhotos.mediaId, name: seasonalSetups.name })
+    .from(seasonalSetupPhotos)
+    .innerJoin(seasonalSetups, eq(seasonalSetups.id, seasonalSetupPhotos.setupId))
+    .where(inArray(seasonalSetupPhotos.mediaId, ids));
+  for (const row of ofSetups) uses.get(row.mediaId)?.push({ where: "setup", name: row.name });
   for (const document of documents) {
     for (const id of ids) {
       if (!document.text.includes(id)) continue;

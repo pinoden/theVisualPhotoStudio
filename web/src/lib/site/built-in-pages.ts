@@ -60,6 +60,10 @@ const SEARCH: Record<string, { title: string; description: string }> = {
   faq: { title: "Guest Information & FAQ | The Visuals Photo Studio", description: "Before your visit to The Visuals Photo Studio: booking, cancelling and rescheduling, parking, pets, guests, equipment and studio rules, answered." },
   policies: { title: "Studio Policies | The Visuals Photo Studio", description: "The Visuals Photo Studio’s rental policies: cancellations and rescheduling, rental time, guests, pets, food, equipment and care of the space." },
   memberships: { title: "Studio Memberships in Winter Park | The Visuals Photo Studio", description: "Monthly studio memberships at The Visuals Photo Studio in Winter Park: studio hours every month for photographers and creators who shoot often." },
+  "styled-setups": {
+    title: "Seasonal Styled Setups | The Visuals Photo Studio",
+    description: "Seasonal decor setups at The Visuals Photo Studio in Winter Park: Christmas, Valentine’s Day and more, included with your studio rental.",
+  },
   contact: { title: "Contact & Location | The Visuals Photo Studio", description: "Contact The Visuals Photo Studio in Winter Park, FL: ask about bookings and after-hours rentals, or find the studio on the map." },
 };
 const metaOf = (key: string) => ({ ...META, ...(SEARCH[key] ?? {}) });
@@ -639,9 +643,33 @@ function contact(): BuiltInPage {
   };
 }
 
+/**
+ * The seasonal decor setups (question 101), at the old website's address: its words, then the setups of Admin →
+ * Seasonal setups, current, upcoming and past by their days.
+ */
+function styledSetups(): BuiltInPage {
+  const b = maker("styled-setups");
+  return {
+    key: "styled-setups",
+    slug: "styled-setups",
+    title: "Styled Setups",
+    content: {
+      meta: metaOf("styled-setups"),
+      blocks: [
+        b("Banner", {
+          eyebrow: "Seasonal Setups",
+          title: "Styled Setups",
+          text: "At The Visuals, we create limited-time seasonal installations throughout the year. These setups are included with your studio rental and are designed to add a unique creative element to your photoshoot.",
+        }),
+        b("Section", { background: "page", content: [b("SeasonalSetups")] }),
+      ],
+    },
+  };
+}
+
 /** Every page the website was built with, the home page first. */
 export function builtInPages(): BuiltInPage[] {
-  return [home(), studios(), rates(), services(), faq(), policies(), memberships(), contact()];
+  return [home(), studios(), rates(), services(), faq(), policies(), memberships(), styledSetups(), contact()];
 }
 
 /** One of them by its key, or undefined. */

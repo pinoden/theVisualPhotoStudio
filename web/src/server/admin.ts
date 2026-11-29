@@ -693,7 +693,7 @@ export async function listAddons(db: DbLike): Promise<AdminAddon[]> {
   }));
 }
 
-export type SaveAddonResult = { ok: true; id: string } | { ok: false; message: string };
+export type SaveAddonResult = { ok: true; id: string; slug: string } | { ok: false; message: string };
 
 /**
  * Change an add-on, or create one when `addonId` is null. Bookings already
@@ -726,9 +726,9 @@ export async function saveAddon(db: DbLike, addonId: string | null, input: Addon
 
   if (addonId !== null) {
     const updated = UUID.test(addonId)
-      ? await db.update(addons).set(values).where(eq(addons.id, addonId)).returning({ id: addons.id })
+      ? await db.update(addons).set(values).where(eq(addons.id, addonId)).returning({ id: addons.id, slug: addons.slug })
       : [];
-    return updated.length === 1 ? { ok: true, id: addonId } : { ok: false, message: "Unknown add-on." };
+    return updated.length === 1 ? { ok: true, id: addonId, slug: updated[0].slug } : { ok: false, message: "Unknown add-on." };
   }
 
   const existing = await db.select({ slug: addons.slug, sortOrder: addons.sortOrder }).from(addons);
@@ -737,7 +737,7 @@ export async function saveAddon(db: DbLike, addonId: string | null, input: Addon
   for (let n = 2; existing.some((addon) => addon.slug === slug); n++) slug = `${base}-${n}`;
   const sortOrder = Math.max(-1, ...existing.map((addon) => addon.sortOrder)) + 1;
   const [row] = await db.insert(addons).values({ ...values, slug, sortOrder }).returning({ id: addons.id });
-  return { ok: true, id: row.id };
+  return { ok: true, id: row.id, slug };
 }
 
 /** Offer an add-on, or stop offering it. It is never deleted: past bookings refer to it. */

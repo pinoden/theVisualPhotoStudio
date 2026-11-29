@@ -5,6 +5,7 @@ import type { Picture } from "@/server/media";
 import { WHEN_OPTIONS, type Holds } from "../conditions";
 import type { Business } from "../frame";
 import type { ChoiceField, Fields, Shown } from "./fields";
+import type { Setup } from "@/lib/domain/setups";
 
 /**
  * A block of a page: what it is called, what it is made of (its fields), and
@@ -33,6 +34,8 @@ export interface SiteContext {
   collections: Record<string, { name: string; pictures: string[]; shows: boolean }>;
   /** The photos chosen under Admin → Photography, in order, when the page shows them (question 73). */
   photography?: string[];
+  /** The seasonal decor setups (Admin → Seasonal setups), when the page shows them (question 101). */
+  setups?: Setup[];
   /** The studios, their prices, hours and add-ons, and the settings: for the blocks that show the studio's data. */
   catalog?: Catalog;
   /** The studio's day when the page was drawn: a sale is on, or not, by it (src/lib/domain/sale.ts). */

@@ -17,6 +17,7 @@ import { loadPictures } from "./media";
 import { loadSettings } from "./settings";
 import { localDateOf } from "./tz";
 import { DRAFT_CHANGED, FRAME_DOC, loadBusiness, loadDraftOrPublished, loadPublished, type VersionSummary } from "./website";
+import { listSetups, showsSetups } from "./setups";
 
 /**
  * The website's pages: the ones the owners make and edit, each a list of
@@ -122,12 +123,16 @@ async function pageSite(db: DbLike, content: PageContent, now: Date): Promise<Si
   // The photos chosen under Admin → Photography, when a Gallery of the page shows them (question 73).
   const photography = showsPhotographyPhotos(content.blocks) ? await loadPhotographyPhotos(db) : null;
   for (const picture of photography ?? []) pictureIds.add(picture.id);
+  // The seasonal setups, when the page has the block that shows them (question 101).
+  const setups = showsSetups(content.blocks) ? await listSetups(db) : null;
+  for (const setup of setups ?? []) for (const id of setup.photos) pictureIds.add(id);
   const [pictures, catalog, business] = await together(db, [() => loadPictures(db, [...pictureIds]), () => loadCatalog(db), () => loadBusiness(db)]);
   const values = Object.fromEntries(liveValues(catalog, business).map((entry) => [entry.name, entry.value]));
   return {
     pictures: Object.fromEntries(pictures),
     collections,
     ...(photography ? { photography: photography.map((picture) => picture.id) } : {}),
+    ...(setups ? { setups } : {}),
     catalog: salesAround(catalog, today),
     today,
     business,
@@ -157,6 +162,12 @@ export async function pageEditorContext(db: DbLike, content: PageContent, now: D
     const photography = await loadPhotographyPhotos(db);
     site.photography = photography.map((picture) => picture.id);
     for (const picture of photography) site.pictures[picture.id] = picture;
+  }
+  // The setups too, so that the block shows them as soon as it is put on the page.
+  if (!site.setups) {
+    site.setups = await listSetups(db);
+    const missing = site.setups.flatMap((setup) => setup.photos).filter((id) => !site.pictures[id]);
+    for (const [id, picture] of await loadPictures(db, missing)) site.pictures[id] = picture;
   }
   return { site, collections: rows };
 }

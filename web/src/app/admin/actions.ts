@@ -703,12 +703,16 @@ export async function moveStudioPhotoLaterAction(formData: FormData): Promise<vo
 }
 
 export async function saveAddonAction(formData: FormData): Promise<void> {
-  await requireOwner("/admin/studios");
+  // Under Studios & add-ons, or a prop under Props & Resources (the owner, 2026-11-28: "admin should be able to add
+  // items with description and images there"), which comes back to its own page and always has a number.
+  const back = text(formData, "back") === "/admin/props" ? "/admin/props" : "/admin/studios";
+  await requireOwner(back);
   const priceCents = dollarsToCents(text(formData, "price"));
   const kind = text(formData, "kind");
-  if (priceCents === null) failed("/admin/studios", "Enter the price as an amount, for example 40 or 40.50.");
-  if (priceCents > PRICE_MAX_CENTS) failed("/admin/studios", `A price can be at most ${formatCents(PRICE_MAX_CENTS)}.`);
-  if (!isAddonKind(kind)) failed("/admin/studios", "Choose what the add-on is for.");
+  if (priceCents === null) failed(back, "Enter the price as an amount, for example 40 or 40.50.");
+  if (priceCents > PRICE_MAX_CENTS) failed(back, `A price can be at most ${formatCents(PRICE_MAX_CENTS)}.`);
+  if (!isAddonKind(kind)) failed(back, "Choose what the add-on is for.");
+  if (back === "/admin/props" && text(formData, "stock") === "") failed(back, "Give how many there are: a prop is a thing in a limited number.");
   const addonId = text(formData, "addonId") || null;
   const result = await saveAddon(await getDb(), addonId, {
     name: text(formData, "name"),
@@ -719,8 +723,12 @@ export async function saveAddonAction(formData: FormData): Promise<void> {
     // A prop (the owner's admin brief of 2026-11-22, item 10): how many there are. Empty is no limit.
     stock: text(formData, "stock") === "" ? null : Number(text(formData, "stock")),
   });
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(back, result.message);
   updateTag(CATALOG_TAG);
+  if (back === "/admin/props") {
+    const notice = addonId ? "Prop saved." : "Prop added. Choose its picture below.";
+    redirect(`/admin/props?notice=${encodeURIComponent(notice)}#prop-${result.slug}`);
+  }
   done("/admin/studios", addonId ? "Add-on saved." : "Add-on added.");
 }
 

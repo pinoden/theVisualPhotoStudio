@@ -29,7 +29,7 @@ test.afterEach(() => {
   expect(browserProblems, "errors reported by the browser").toEqual([]);
 });
 
-const PUBLIC_PAGES = ["/", "/studios", "/rates", "/services", "/faq", "/policies", "/memberships", "/contact", "/book", "/book/photography", "/account/sign-in"];
+const PUBLIC_PAGES = ["/", "/studios", "/rates", "/services", "/faq", "/policies", "/memberships", "/styled-setups", "/contact", "/book", "/book/photography", "/account/sign-in"];
 
 test("the public pages can be used with a screen reader and a keyboard", async ({ page }) => {
   test.setTimeout(180_000);
@@ -114,6 +114,7 @@ const ADMIN_PAGES = [
   "/admin/waitlist",
   "/admin/forms",
   "/admin/props",
+  "/admin/setups",
   "/admin/staff",
   "/admin/codes",
   "/admin/memberships",
