@@ -810,7 +810,8 @@ export const SeasonalSetups = defineBlock({
       return (
         <article key={setup.id} id={setup.slug} className="setup">
           {pictures.length > 0 && (
-            <PictureRow label={`Pictures of ${setup.name}`} columns={Math.min(pictures.length, 3)} columnsPhone={1.15} ratio="4 / 5" count={pictures.length}>
+            // One large picture, the next one peeking in: a setup's plans and colours are read, not glanced at.
+            <PictureRow label={`Pictures of ${setup.name}`} columns={pictures.length > 1 ? 1.5 : 1} columnsPhone={1.15} ratio="4 / 5" count={pictures.length}>
               {pictures.map((picture) => (
                 <li key={picture.id}>
                   <Image src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="(max-width: 640px) 90vw, 33vw" />
