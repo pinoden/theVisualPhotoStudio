@@ -27,12 +27,12 @@
   --font-button: var(--font-lato), system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
 
   /* Text styles. They apply to the public pages only: see ".site-page" below. */
-  --h1-scale: 1; --h1-weight: 300; --h1-spacing: 0; --h1-line: 1.2; --h1-transform: none;
-  --h2-scale: 1; --h2-weight: 300; --h2-spacing: 0; --h2-line: 1.2; --h2-transform: none;
-  --h3-scale: 1; --h3-weight: 300; --h3-spacing: 0; --h3-line: 1.2; --h3-transform: none;
-  --body-size: 1rem; --body-weight: 400; --body-line: 1.7; --body-spacing: 0;
+  --h1-scale: 1; --h1-weight: 300; --h1-spacing: 0; --h1-line: 1.2; --h1-transform: none; --h1-style: normal;
+  --h2-scale: 1; --h2-weight: 300; --h2-spacing: 0; --h2-line: 1.2; --h2-transform: none; --h2-style: normal;
+  --h3-scale: 1; --h3-weight: 300; --h3-spacing: 0; --h3-line: 1.2; --h3-transform: none; --h3-style: normal;
+  --body-size: 1rem; --body-weight: 400; --body-line: 1.7; --body-spacing: 0; --body-style: normal;
 
-  --btn-size: .875rem; --btn-weight: 400; --btn-spacing: .1em; --btn-transform: uppercase;
+  --btn-size: .875rem; --btn-weight: 400; --btn-spacing: .1em; --btn-transform: uppercase; --btn-style: normal;
   --btn-radius: 2px; --btn-pad: .75rem 2rem;
   --section-pad: 5rem;
 }
@@ -102,17 +102,21 @@ h3, h4, h5 { font-family: var(--font-subheading); }
   font-weight: var(--body-weight);
   line-height: var(--body-line);
   letter-spacing: var(--body-spacing);
+  font-style: var(--body-style);
 }
 .site-page h1 {
   font-size: calc(var(--h1-base, 2em) * var(--h1-scale));
   font-weight: var(--h1-weight); letter-spacing: var(--h1-spacing); line-height: var(--h1-line); text-transform: var(--h1-transform);
+  font-style: var(--h1-style);
 }
 .site-page h2 {
   font-size: calc(var(--h2-base, 1.5em) * var(--h2-scale));
   font-weight: var(--h2-weight); letter-spacing: var(--h2-spacing); line-height: var(--h2-line); text-transform: var(--h2-transform);
+  font-style: var(--h2-style);
 }
 .site-page :is(h3, h4, h5) {
   font-weight: var(--h3-weight); letter-spacing: var(--h3-spacing); line-height: var(--h3-line); text-transform: var(--h3-transform);
+  font-style: var(--h3-style);
 }
 .site-page h3 { font-size: calc(var(--h3-base, 1.17em) * var(--h3-scale)); }
 .site-page h4 { font-size: calc(var(--h4-base, 1em) * var(--h3-scale)); }
@@ -288,6 +292,7 @@ a:hover { color: var(--accent-words-hover); }
   font-weight: var(--btn-weight);
   letter-spacing: var(--btn-spacing);
   text-transform: var(--btn-transform);
+  font-style: var(--btn-style);
   border: none;
   cursor: pointer;
   transition: all .2s;
@@ -1181,12 +1186,12 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   padding: 0;
 }
 .admin-sidebar-logo {
+  display: block;
   padding: 1.5rem;
-  font-family: var(--font-serif);
-  font-size: 1.1rem;
-  color: rgba(255,255,255,.9);
   border-bottom: 1px solid rgba(255,255,255,.1);
 }
+/* The logo is black letters on nothing; on the dark menu they are turned white. */
+.admin-sidebar-logo img { display: block; width: 100%; max-width: 190px; height: auto; filter: invert(1); }
 .admin-nav a {
   display: flex;
   align-items: center;

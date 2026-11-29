@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contrastRatio, DEFAULT_DESIGN, designCss, designVariables, fontNotes, parseColor, parseDesign, readabilityChecks, type Design } from "./design";
-import { findFont, FONT_LIBRARY, fontStack, fontVariable, nearestWeight } from "./fonts";
+import { findFont, FONT_LIBRARY, fontStack, fontVariable, isBrowserBold, nearestWeight, weightChoices } from "./fonts";
 
 /** The owner's requirement 21: global design and fonts, saved as global styles. */
 
@@ -64,7 +64,7 @@ describe("reading a design that was stored or sent", () => {
   });
 
   it("moves a weight the chosen font does not come in to the nearest one it has", () => {
-    // Bebas Neue comes in one weight; Lato in 300, 400 and 700.
+    // Bebas Neue comes in one weight, and bold is drawn by the browser; Lato in 300, 400 and 700; Poppins up to 700.
     const design = parseDesign({
       fonts: { heading: "bebas-neue", subheading: "lato", body: "lato", button: "poppins" },
       headings: { h1: { weight: 300 }, h2: { weight: 900 }, h3: { weight: 500 } },
@@ -72,12 +72,35 @@ describe("reading a design that was stored or sent", () => {
       buttons: { weight: 900 },
     });
     expect(design.headings.h1.weight).toBe(400);
-    expect(design.headings.h2.weight).toBe(400);
+    expect(design.headings.h2.weight).toBe(700);
     expect(design.headings.h3.weight).toBe(400);
     expect(design.body.weight).toBe(700);
-    expect(design.buttons.weight).toBe(600);
+    expect(design.buttons.weight).toBe(700);
     expect(nearestWeight(findFont("lato")!, 550)).toBe(400);
     expect(nearestWeight(findFont("montserrat")!, 0)).toBe(100);
+  });
+
+  it("keeps italics for each text style, and nothing that is not a yes or a no", () => {
+    expect(DEFAULT_DESIGN.headings.h1.italic).toBe(false);
+    const design = parseDesign({ headings: { h1: { italic: true }, h3: { italic: "yes" } }, body: { italic: true }, buttons: { italic: 1 } });
+    expect(design.headings.h1.italic).toBe(true);
+    expect(design.headings.h2.italic).toBe(false);
+    expect(design.headings.h3.italic).toBe(false);
+    expect(design.body.italic).toBe(true);
+    expect(design.buttons.italic).toBe(false);
+    const css = designCss(design);
+    expect(css).toContain("--h1-style:italic;");
+    expect(css).toContain("--h2-style:normal;");
+    expect(css).toContain("--body-style:italic;");
+    expect(css).toContain("--btn-style:normal;");
+  });
+
+  it("offers bold for a font of one weight, drawn by the browser, and only where the font has no bold", () => {
+    expect(weightChoices(findFont("instrument-serif")!)).toEqual([400, 700]);
+    expect(isBrowserBold(findFont("instrument-serif")!, 700)).toBe(true);
+    expect(weightChoices(findFont("lato")!)).toEqual([300, 400, 700]);
+    expect(weightChoices(findFont("cinzel")!)).toEqual(findFont("cinzel")!.weights);
+    expect(parseDesign({ fonts: { heading: "instrument-serif" }, headings: { h1: { weight: 700 } } }).headings.h1.weight).toBe(700);
   });
 
   it("reads a colour written in six or three digits, and nothing else", () => {
@@ -101,7 +124,7 @@ describe("the design as CSS", () => {
     expect(css).toContain(`--font-heading:var(--font-bebas-neue), ${fontStack(findFont("bebas-neue")!).split(", ").slice(1).join(", ")};`);
     expect(css).toContain("--h1-scale:1.2;--h1-weight:400;--h1-spacing:.05em;--h1-line:1.2;--h1-transform:uppercase;");
     expect(css).toContain("--btn-size:1rem;");
-    expect(css).toContain("--btn-transform:none;--btn-radius:24px;--btn-pad:.625rem 1.25rem;");
+    expect(css).toContain("--btn-transform:none;--btn-style:normal;--btn-radius:24px;--btn-pad:.625rem 1.25rem;");
     // Stronger than the stylesheet's own ":root", wherever the browser places the two.
     expect(css.startsWith("html:root{")).toBe(true);
   });
@@ -178,6 +201,16 @@ describe("whether a design can be read", () => {
     // The same font as a heading is what it is for.
     expect(fontNotes(parseDesign({ fonts: { heading: "bebas-neue" } }))).toEqual([]);
   });
+
+  it("says where the browser draws bold or italics that a font does not have", () => {
+    expect(fontNotes(parseDesign({ fonts: { heading: "instrument-serif" }, headings: { h1: { weight: 700, italic: true } } }))).toEqual([
+      "Instrument Serif has no bold of its own: the browser thickens its letters for the main headings.",
+    ]);
+    expect(fontNotes(parseDesign({ fonts: { button: "bebas-neue" }, buttons: { italic: true } }))).toEqual([
+      "Bebas Neue has no italics of its own: the browser slants its letters for the buttons.",
+    ]);
+    expect(fontNotes(parseDesign({ body: { italic: true, weight: 700 } }))).toEqual([]);
+  });
 });
 
 describe("the font library", () => {
@@ -192,6 +225,14 @@ describe("the font library", () => {
     expect([...declared].sort()).toEqual(FONT_LIBRARY.map(fontVariable).sort());
     expect(new Set(declared).size).toBe(declared.length);
     expect(new Set(FONT_LIBRARY.map((font) => font.id)).size).toBe(FONT_LIBRARY.length);
+  });
+
+  it("declares italics for the browser exactly for the fonts that say they have them", () => {
+    const source = readFileSync("src/app/fonts.ts", "utf8");
+    for (const font of FONT_LIBRARY) {
+      const line = source.split("\n").find((text) => text.includes(`variable: "${fontVariable(font)}"`))!;
+      expect(line.includes('"italic"'), font.name).toBe(font.italic === true);
+    }
   });
 
   it("gives every font at least one weight, lightest first", () => {

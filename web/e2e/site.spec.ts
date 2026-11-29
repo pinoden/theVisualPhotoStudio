@@ -866,7 +866,7 @@ test("staff see the day sheet of their assigned day and nothing else", async ({ 
   const bobsPage = `/admin/customers/${encodeURIComponent(bob.email)}`;
   for (const path of ["/admin/bookings", "/admin/prices", "/admin/staff", "/admin/customers", bobsPage]) {
     await openNotFound(page, path);
-    await expect(byText(page, "Studio Admin")).toHaveCount(0);
+    await expect(page.locator("#admin-sidebar")).toHaveCount(0);
   }
   // The admin's own address leads an attendant to the calendar, not to "not found" (the owners' decision of 2026-11-27).
   await page.goto("/admin");
@@ -2662,7 +2662,7 @@ test("a Studio Manager runs the calendar and looks clients up, and sees no price
   // What the owners keep, and what they have not switched on for managers, cannot be found.
   for (const path of ["/admin/bookings", "/admin/prices", "/admin/studios", "/admin/staff", "/admin/codes", "/admin/settings"]) {
     await openNotFound(page, path);
-    await expect(byText(page, "Studio Admin")).toHaveCount(0);
+    await expect(page.locator("#admin-sidebar")).toHaveCount(0);
   }
   // The admin's own address leads a manager to the calendar, not to "not found" (the owners' decision of 2026-11-27).
   await page.goto("/admin");
