@@ -33,7 +33,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
     .filter(([day]) => day >= today)
     .sort(([a], [b]) => (a < b ? -1 : 1));
   // The studios that can be booked together: every two or more of them the booking screen takes, the fewest first.
-  const tables = bundleTables(catalog);
+  const tables = bundleTables(catalog, true);
   const bundles = catalog.studios
     .reduce<string[][]>((sets, studio) => [...sets, ...sets.map((set) => [...set, studio.id])], [[]])
     .filter((ids) => ids.length > 1 && !studioCombinationError(catalog.studios, ids))
@@ -105,6 +105,11 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
           The booking screen shows the lengths above as buttons, those a studio or bundle can be booked for, and every
           other length behind &ldquo;More&rdquo;.
         </p>
+        <p style={{ fontSize: ".8rem", margin: ".5rem 0 0" }}>
+          With &ldquo;every whole hour&rdquo;, a duration you listed that is not a whole hour, such as 1.5 hours, is not
+          offered or shown on the website. Its price stays in the list below, and comes back with &ldquo;every half
+          hour&rdquo;.
+        </p>
       </div>
 
       <SalesCard sales={catalog.sales} catalog={catalog} today={today} editing={editingSale} />
@@ -175,7 +180,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
                 </tr>
               </thead>
               <tbody>
-                {priceTable(catalog, studio.id).map((row) => (
+                {priceTable(catalog, studio.id, true).map((row) => (
                   <tr key={row.durationMinutes}>
                     <td>{durationLabel(row.durationMinutes)}</td>
                     <td>

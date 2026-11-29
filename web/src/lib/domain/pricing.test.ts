@@ -476,6 +476,30 @@ describe("the lengths between the listed ones (question 83)", () => {
     // A length between is sold like a listed one.
     expect(quote({ ...base, bundlePrices: bundlePricesWithBetween(bundles, 30), studioIds: [B, P], dayType: "weekday", durationMinutes: 90 }).totalCents).toBe(19300);
   });
+
+  it("leave out a listed hour and a half while only whole hours are offered, and keep its price (the owner, 2026-11-29)", () => {
+    const listed: PriceRule[] = [
+      { studioId: B, dayType: "weekday", durationMinutes: 60, priceCents: 8800 },
+      { studioId: B, dayType: "weekday", durationMinutes: 90, priceCents: 13200 },
+      { studioId: B, dayType: "weekday", durationMinutes: 120, priceCents: 17600 },
+    ];
+    const whole = rulesWithBetween(listed, 60, 180);
+    expect(whole.find((rule) => rule.durationMinutes === 90)).toEqual({ ...listed[1], hidden: true });
+    expect(bookableDurations([B], "weekday", whole, [])).toEqual([60, 120, 180]);
+    // Still priced, for a booking already made for it.
+    expect(findPrice(B, "weekday", 90, whole)).toBe(13200);
+    // Every half hour, or only the listed lengths: it is offered.
+    expect(bookableDurations([B], "weekday", rulesWithBetween(listed, 30), [])).toEqual([60, 90, 120]);
+    expect(bookableDurations([B], "weekday", rulesWithBetween(listed, 0), [])).toEqual([60, 90, 120]);
+
+    const bundle: BundlePrice[] = [
+      { studioIds: [D, P], durationMinutes: 60, priceCents: 11500 },
+      { studioIds: [D, P], durationMinutes: 90, priceCents: 17200 },
+      { studioIds: [D, P], durationMinutes: 120, priceCents: 23000 },
+    ];
+    expect(bookableDurations([D, P], "weekend", [], bundlePricesWithBetween(bundle, 60))).toEqual([60, 120]);
+    expect(quote({ ...base, bundlePrices: bundlePricesWithBetween(bundle, 60), studioIds: [D, P], dayType: "weekday", durationMinutes: 90 }).totalCents).toBe(17200);
+  });
 });
 
 describe("sales tax (the owner's decision of 2026-11-20; question 84)", () => {

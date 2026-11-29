@@ -1384,7 +1384,8 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
   await expect(page.getByRole("button", { name: "2.5 hr", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveCount(19);
+  // Every length in order, the shortest first (the owner, 2026-11-29: "the list of options should be ordered"): 1 to 10 hours, every half hour.
+  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(Array.from({ length: 19 }, (_, i) => `${1 + i / 2} hr`));
   await page.getByRole("button", { name: "10 hr", exact: true }).click();
   await expect(totalRow(page)).toContainText("$940");
   await page.getByRole("button", { name: "2.5 hr", exact: true }).click();
@@ -1417,7 +1418,7 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await page.getByRole("button", { name: "6 hr", exact: true }).click();
   await expect(totalRow(page)).toContainText("$560");
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr", "1.5 hr", "5 hr"]);
+  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr", "4 hr", "5 hr", "6 hr"]);
 
   // Back as it was, for the tests that follow: the owner's list, and every half hour up to 10 hours.
   await page.goto("/admin/prices");

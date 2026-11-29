@@ -1252,9 +1252,9 @@ describe("bundles with prices of their own, and the lengths between (the owner's
     expect(more.getAttribute("aria-expanded")).toBe("false");
     await user.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    // Those first, then every other half hour from 1 to 10 hours, five hours among them, shortest first.
-    expect(labels().slice(5, 10)).toEqual(["1.5 hr", "2.5 hr", "3.5 hr", "4.5 hr", "5 hr"]);
-    expect(labels()).toHaveLength(19);
+    // Every length in order, the shortest first (the owner, 2026-11-29: "the list of options should be ordered"): every
+    // half hour from 1 to 10 hours.
+    expect(labels()).toEqual(Array.from({ length: 19 }, (_, i) => `${1 + i / 2} hr`));
     expect(labels().at(-1)).toBe("10 hr");
 
     // Two and a half hours of Blanche: between $176 for two hours and $720 for ten. Chosen, it keeps the others shown.

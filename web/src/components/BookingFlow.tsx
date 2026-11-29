@@ -18,6 +18,7 @@ import { MonthCalendar } from "./MonthCalendar";
 import { WaitlistJoin } from "./WaitlistJoin";
 import {
   bookableDurations,
+  offeredLength,
   bundleList,
   findPrice,
   studioPriceLines,
@@ -448,7 +449,7 @@ function BookingWizard({
       return [...new Set([...bookableDurations(studioIds, "weekday", rules, bundlePrices), ...bookableDurations(studioIds, "weekend", rules, bundlePrices)])].sort((a, b) => a - b);
     }
     // The time first: every length a studio or a bundle is priced for on that kind of day.
-    const all = new Set([...rules.filter((r) => r.dayType === dayType), ...bundlePrices].map((r) => r.durationMinutes));
+    const all = new Set([...rules.filter((r) => r.dayType === dayType), ...bundlePrices].filter(offeredLength).map((r) => r.durationMinutes));
     return [...all].sort((a, b) => a - b);
   }, [photography, packages, mode, studioIds, date, dayType, rules, bundlePrices]);
 
@@ -1298,7 +1299,8 @@ function BookingWizard({
     <div className="form-group">
       <span className="form-label">Duration</span>
       <div className="duration-grid">
-        {[...shownDurations, ...(moreOpen ? moreDurations : [])].map((minutes) => (
+        {/* With "More" open, every length in order, the shortest first: not the first ones and then the rest. */}
+        {(moreOpen ? durations : shownDurations).map((minutes) => (
           <button
             type="button"
             key={minutes}

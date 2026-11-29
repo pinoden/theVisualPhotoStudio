@@ -45,13 +45,15 @@ export function hourlyFromCents(catalog: Catalog, studioId: string): number | nu
 
 /**
  * Price rows for a studio: one per duration the owners list, with weekday and weekend prices. The lengths between
- * (`between`) are left out: they are worked out from these.
+ * (`between`) are left out: they are worked out from these. So are those not offered (`hidden`), but in the admin's
+ * (`withHidden`), where the owners keep their prices.
  */
 export function priceTable(
   catalog: Pick<Catalog, "rules">,
   studioId: string,
+  withHidden = false,
 ): { durationMinutes: number; weekdayCents: number | null; weekendCents: number | null }[] {
-  const rules = catalog.rules.filter((r) => r.studioId === studioId && !r.between);
+  const rules = catalog.rules.filter((r) => r.studioId === studioId && !r.between && (withHidden || !r.hidden));
   const durations = [...new Set(rules.map((r) => r.durationMinutes))].sort((a, b) => a - b);
   return durations.map((durationMinutes) => ({
     durationMinutes,
@@ -79,11 +81,14 @@ export interface BundleTable {
   prices: { durationMinutes: number; priceCents: number }[];
 }
 
-/** The bundles with prices of their own: the fewest studios first, then the lowest price for the shortest length. */
-export function bundleTables(catalog: Pick<Catalog, "studios" | "bundlePrices">): BundleTable[] {
+/**
+ * The bundles with prices of their own: the fewest studios first, then the lowest price for the shortest length. The
+ * lengths not offered (`hidden`) are left out, as `priceTable` leaves them.
+ */
+export function bundleTables(catalog: Pick<Catalog, "studios" | "bundlePrices">, withHidden = false): BundleTable[] {
   const tables = new Map<string, BundleTable>();
   for (const price of catalog.bundlePrices) {
-    if (price.between) continue;
+    if (price.between || (price.hidden && !withHidden)) continue;
     const key = price.studioIds.join("+");
     const table = tables.get(key) ?? { studioIds: price.studioIds, name: bundleName(catalog, price.studioIds), prices: [] };
     table.prices.push({ durationMinutes: price.durationMinutes, priceCents: price.priceCents });
@@ -98,7 +103,7 @@ export function bundleTables(catalog: Pick<Catalog, "studios" | "bundlePrices">)
  * takes to the longest. Empty without prices.
  */
 export function bookingLengths(catalog: Pick<Catalog, "rules" | "bundlePrices">): string {
-  const all = [...catalog.rules, ...catalog.bundlePrices].map((row) => row.durationMinutes);
+  const all = [...catalog.rules, ...catalog.bundlePrices].filter((row) => !row.hidden).map((row) => row.durationMinutes);
   if (all.length === 0) return "";
   const [shortest, longest] = [Math.min(...all), Math.max(...all)];
   if (shortest === longest) return durationLabel(shortest);

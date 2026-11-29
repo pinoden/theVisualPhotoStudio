@@ -180,10 +180,15 @@ describe("prices", () => {
       expect(await lengths(studioIds)).toEqual(halfHours);
     }
     expect(await saveSetting(world.db, "betweenLengthsMinutes", 60)).toBe(true);
-    expect(await lengths([world.ids.paris])).toEqual([60, 90, 120, 180, 240, 300, 360, 420, 480, 540, 600]);
+    // Only whole hours: the hour and a half Paris lists is not offered (the owner, 2026-11-29: "If not offerd - not
+    // shown"), and a booking for it is refused, though its price stays in the list.
+    expect(await lengths([world.ids.paris])).toEqual([60, 120, 180, 240, 300, 360, 420, 480, 540, 600]);
     expect(await lengths(all)).toEqual([60, 120, 180, 240, 300, 360, 420, 480, 540, 600]);
+    const refused = await world.book({ studioIds: [world.ids.paris], durationMinutes: 90, date: "2026-12-16", startMinute: h(9) });
+    expect(refused).toMatchObject({ ok: false, code: "invalid_price", message: "That duration is not offered for the selected studios." });
+    expect((await loadCatalog(world.db)).rules.some((rule) => rule.studioId === world.ids.paris && rule.durationMinutes === 90 && rule.hidden && !rule.between)).toBe(true);
     expect(await saveSetting(world.db, "longestBookingMinutes", 480)).toBe(true);
-    expect(await lengths([world.ids.paris])).toEqual([60, 90, 120, 180, 240, 300, 360, 420, 480]);
+    expect(await lengths([world.ids.paris])).toEqual([60, 120, 180, 240, 300, 360, 420, 480]);
     expect((await lengths(all)).at(-1)).toBe(600); // a listed length is always sold
     expect(await saveSetting(world.db, "betweenLengthsMinutes", 0)).toBe(true);
     expect(await lengths(all)).toEqual([60, 120, 180, 240, 300, 600]);
