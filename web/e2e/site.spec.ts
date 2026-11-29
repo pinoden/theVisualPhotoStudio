@@ -958,8 +958,9 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   // each appointment to show (their admin brief of 2026-11-22): the client, the studio and length, the time and status.
   const bobs = page.getByRole("link", { name: /Bob Brown/ });
   await expect(bobs).toContainText("Blanche · 1 hour");
-  await expect(bobs).toContainText("10:00 AM – 11:00 AM");
-  await expect(bobs).toContainText("Confirmed");
+  await expect(bobs).toContainText("10a – 11a");
+  // Its status a tick in a box in its corner, not the word (the owner, 2026-11-29: "just put a checkbox on the right").
+  await expect(bobs.getByRole("img", { name: "Confirmed" })).toHaveText("✓");
   await expect(onScreen(page.locator(".cal-head"))).toHaveText(/Studio Blanche.*Studio Paris.*Studio Dayglow/);
   // And how many appointments the day holds.
   await expect(onScreen(page.locator(".cal-count"))).toHaveText(/^\d+ appointments? this day$/);
@@ -974,7 +975,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await zoom().selectOption({ label: "1.5×" });
   await expect(page).toHaveURL(/zoom=1\.5/);
   await expect.poll(() => heightOf(page.getByRole("link", { name: /Bob Brown/ }))).toBeGreaterThan(before * 1.4);
-  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("10:00 AM – 11:00 AM");
+  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("10a – 11a");
   await page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", { name: "Week" }).click();
   await expect(page).toHaveURL(/view=week.*zoom=1\.5/);
   await expect(zoom()).toHaveValue("1.5");
@@ -1082,7 +1083,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
 
   // A booking made for a client, from the calendar, with their dog: no card, and the price is paid at the studio.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
-  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2:00 PM – 3:00 PM");
+  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2p – 3p");
   await page.getByRole("link", { name: "New booking" }).click();
   await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
   await page.getByRole("checkbox", { name: "Studio Dayglow" }).check();
@@ -1138,7 +1139,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
 
   // It is on the calendar, in Studio Dayglow's column, like any other booking.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}&studio=dayglow`);
-  await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("4:00 PM – 5:00 PM");
+  await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("4p – 5p");
   await expect(page.getByRole("link", { name: /Bob Brown/ })).toHaveCount(0);
 
   // Jane booked this day with her dog, and the dog is not coming: the owner returns the pet fee as studio credit.

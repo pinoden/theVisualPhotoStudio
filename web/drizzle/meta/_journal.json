@@ -652,6 +652,13 @@
       "when": 1795990080379,
       "tag": "0092_sale_days",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795993183502,
+      "tag": "0093_styled_setups_link",
+      "breakpoints": true
     }
   ]
 }

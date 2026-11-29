@@ -557,9 +557,10 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
 
   // The week on a phone is a list, day by day, with each appointment a row that can be tapped.
   const row = onScreen(page.locator(".cal-agenda li", { hasText: "Mia Mobile" }));
-  await expect(row).toContainText("9:15 AM – 10:45 AM");
+  await expect(row).toContainText("9:15a – 10:45a");
   await expect(row).toContainText("Paris · 1.5 hours");
-  await expect(row).toContainText("Confirmed");
+  // A tick in a box, not the word (the owner, 2026-11-29).
+  await expect(row.getByRole("img", { name: "Confirmed" })).toHaveText("✓");
   await expectFits(page, "the calendar's week");
   await shot(page, "m-390-calendar-week");
   expect(await hardToTouch(page), "the calendar's week: hard to use by touch").toEqual([]);
@@ -588,7 +589,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   await expect(page).toHaveURL(new RegExp(`view=agenda&date=${day}`));
   // Mia's first appointment is on the day the agenda starts from; another of hers comes later in the two weeks.
   const listed = onScreen(page.locator(".cal-agenda-view li", { hasText: "Mia Mobile" })).first();
-  await expect(listed).toContainText("9:15 AM – 10:45 AM");
+  await expect(listed).toContainText("9:15a – 10:45a");
   await expect(onScreen(page.locator(".cal-agenda-view li", { hasText: LONG_CLIENT })).first()).toBeVisible();
   await expect(onScreen(page.locator(".cal-count"))).toHaveText(/^\d+ appointments? in these 14 days$/);
   await expectFits(page, "the calendar's agenda");

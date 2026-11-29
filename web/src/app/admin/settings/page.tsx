@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { getDb } from "@/db/client";
 import { centsToInput, FEE_FIELD } from "@/lib/parse";
 import { ownerNotifyEmail } from "@/server/runtime";
@@ -18,6 +18,25 @@ export default function SettingsPage(props: PageProps<"/admin/settings">) {
     <Suspense fallback={<AdminLoading />}>
       <SettingsForm searchParams={props.searchParams} />
     </Suspense>
+  );
+}
+
+/**
+ * What a switch does, "ON" and "OFF" each on a line of its own, in bold capitals (the owner, 2026-11-29: ""ON" and
+ * "OFF" should be more visible - maybe bold/larger font. Also on different lines"). A booking keeps the rule it was made
+ * under, whatever a switch says later.
+ */
+function SwitchHelp({ on, off, note }: { on: string; off: string; note?: ReactNode }) {
+  return (
+    <div className="switch-help">
+      <p>
+        <strong className="switch-state">On</strong> {on}
+      </p>
+      <p>
+        <strong className="switch-state">Off</strong> {off}
+      </p>
+      {note && <p className="switch-note">{note}</p>}
+    </div>
   );
 }
 
@@ -78,11 +97,11 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                   <input type="checkbox" name="loyaltyEnabled" defaultChecked={settings.loyaltyEnabled} /> Email a free
                   hour to customers when their visits have earned one
                 </label>
-                <p style={{ fontSize: ".78rem", margin: "0 0 1rem" }}>
-                  Switching this off and on again starts every customer&rsquo;s stamps from nothing. Free hours already
-                  sent stay valid.
-                  {settings.loyaltyStartedAt && <> Stamps are counted from {formatInstant(new Date(settings.loyaltyStartedAt))}.</>}
-                </p>
+                <SwitchHelp
+                  on="a free hour is emailed when a client's visits earn one."
+                  off="none is sent. Switched on again, every client's stamps start from nothing."
+                  note={<>Free hours already sent stay valid.{settings.loyaltyStartedAt && <> Stamps are counted from {formatInstant(new Date(settings.loyaltyStartedAt))}.</>}</>}
+                />
               </>
             )}
             {group.title === "Cancelling and rescheduling" && (
@@ -91,31 +110,29 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                   <input type="checkbox" name="cancelCodeEnabled" defaultChecked={settings.cancelCodeEnabled} /> A late cancellation gets a credit
                   code
                 </label>
-                <p style={{ fontSize: ".78rem", margin: "0 0 1rem" }}>
-                  On, a client who cancels inside the refund window but at least the hours above before the start gets what they paid as a code
-                  for a new booking, valid as long as a reschedule code; nothing goes back to the card. Switch it off for a busy season: a late
-                  cancellation then gets nothing. Either way, a cancellation closer to the start gets nothing, and an owner can still refund an
-                  emergency from the booking (Bookings, Refund). A booking keeps the rule it was made under.
-                </p>
+                <SwitchHelp
+                  on="a client who cancels inside the refund window, but before the hours above, gets what they paid as a credit code."
+                  off="they get nothing back. Useful in a busy season."
+                  note="Closer to the start, nothing comes back; you can still refund an emergency from the booking. A booking keeps the rules of this card as they were when it was made."
+                />
                 <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
                   <input type="checkbox" name="lateCancelKeepsCode" defaultChecked={settings.lateCancelKeepsCode} /> A discount code, free
                   hour or studio credit comes back after any cancellation
                 </label>
-                <p style={{ fontSize: ".78rem", margin: "0 0 1rem" }}>
-                  Off, it comes back only when the client cancels in time for a refund: cancelled later, or after the booking was moved, a
-                  code is used up, as money paid is kept then, and studio credit is not given back by itself: the client is asked to contact the
-                  studio, and you decide each case (Codes gives credit back). A cancellation by the studio always gives it back. A booking keeps the rule it was
-                  made under.
-                </p>
+                <SwitchHelp
+                  on="it comes back after every cancellation."
+                  off="it comes back only when the client cancels in time for a refund. For studio credit, the client is asked to contact you (Codes gives credit back)."
+                  note="A cancellation by the studio always gives it back."
+                />
                 <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
                   <input type="checkbox" name="weekdayCodeOnWeekdays" defaultChecked={settings.weekdayCodeOnWeekdays} /> A studio rental booked for
                   a weekday is moved to a weekday only
                 </label>
-                <p style={{ fontSize: ".78rem", margin: "0 0 1rem" }}>
-                  On, the code a client gets for releasing such a booking works Monday to Friday and not on the dates under Prices, &ldquo;Holidays and
-                  special dates&rdquo;. A booking made for a weekend or a holiday gets a code for any day, and so does a session. The studio can still move
-                  a booking to any day from the calendar. Off, every code is for any day. A booking keeps the rule it was made under.
-                </p>
+                <SwitchHelp
+                  on="the reschedule code from a weekday rental works Monday to Friday, not on the dates under Prices, “Holidays and special dates”."
+                  off="every code works on any day."
+                  note="Weekend bookings and sessions always get a code for any day. You can still move any booking to any day from the calendar."
+                />
               </>
             )}
             {group.title === "Memberships" && (
@@ -124,10 +141,7 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                   <input type="checkbox" name="memberWeekendDifference" defaultChecked={settings.memberWeekendDifference} /> At
                   weekends, members pay the difference to the weekend price
                 </label>
-                <p style={{ fontSize: ".78rem", margin: "0 0 1rem" }}>
-                  Their hours then cover the weekday price of the time, and they pay the rest of the weekend price. Off, their
-                  hours cover weekend time in full.
-                </p>
+                <SwitchHelp on="their hours cover the weekday price; they pay the rest of the weekend price." off="their hours cover weekend time in full." />
               </>
             )}
             <div className="settings-grid">
