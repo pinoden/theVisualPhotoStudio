@@ -297,7 +297,11 @@ const drawn = (image: Locator) => expect.poll(() => image.evaluate((element: HTM
 test("the owner adds pictures, describes them, puts them on a studio, replaces one in place, cannot delete one that is shown, and keeps collections for the seasons", async ({ page, browser }) => {
   await signIn(page, PICTURES_OWNER, "/admin/website/media");
   await expect(page.getByRole("heading", { name: "Pictures", level: 1 })).toBeVisible();
-  await expect(byText(page, "No pictures yet. Add the first with the button above.")).toBeVisible();
+  // The library starts with the studio's logo, which the header shows (drizzle/0091_header_logo.sql).
+  const studioLogo = onScreen(page.locator(".media-card")).filter({ hasText: "the-visuals-logo.png" });
+  await expect(onScreen(page.locator(".media-card"))).toHaveCount(1);
+  await expect(studioLogo).toContainText("800 × 73");
+  await expect(studioLogo).toContainText("the header");
 
   // Two pictures at once. A file that is not a picture is refused with the reason, and the others still arrive.
   await expect(page.getByLabel("Add pictures", { exact: true })).toBeEnabled();
@@ -311,7 +315,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await expect(sent.locator("li.refused")).toContainText("notes.jpg");
   await expect(sent.locator("li.refused")).toContainText("could not be read as a picture");
   const cards = onScreen(page.locator(".media-card"));
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(3);
   await expect(byText(page, "Needs a description before it can be shown.")).toHaveCount(2);
   const wide = cards.filter({ hasText: "blanche-wide-final.jpg" });
   await expect(wide).toContainText("1600 × 1000");
@@ -471,7 +475,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await expect(collections).toContainText("Christmas sets");
 
   await page.goto("/admin/website");
-  await expect(onScreen(page.locator(".website-cards"))).toContainText("2 pictures. 1 collection.");
+  await expect(onScreen(page.locator(".website-cards"))).toContainText("3 pictures. 1 collection.");
 
   // A video of the library (question 77): here kept by the site itself, as no storage is set up for the tests; on the
   // host it goes straight to Neon's. Not a picture: the pictures' count above does not change.
@@ -566,10 +570,11 @@ test("the owner adds a font of their own and uses it in the design, and gives th
   expect(await guest.locator("h1").first().evaluate((h1) => getComputedStyle(h1).fontFamily)).toMatch(/Cormorant/i);
   await guest.context().close();
 
-  // A logo that is a picture, chosen from the library: seen in the preview, then put back.
+  // The header shows the studio's logo, from the library. Another picture is chosen: seen in the preview, then put back.
   await page.goto("/admin/website/navigation");
   await group(page, "Logo").locator("summary").click();
-  await page.getByRole("button", { name: "Choose a picture for the logo" }).click();
+  await expect(preview(page).locator(".site-nav img.site-logo-picture")).toHaveAttribute("src", /the-visuals-logo\.png/);
+  await page.getByRole("button", { name: "Choose another picture" }).click();
   const chooser = page.getByRole("dialog", { name: "Choose from the media library" });
   await chooser.getByRole("button", { name: /white cyclorama wall/ }).click();
   await chooser.getByRole("button", { name: "Use this picture" }).click();
@@ -577,6 +582,7 @@ test("the owner adds a font of their own and uses it in the design, and gives th
   const logo = preview(page).locator(".site-nav img.site-logo-picture");
   await expect(logo).toHaveAttribute("alt", "The Visuals Photo Studio");
   await drawn(logo);
+  await expect(logo).not.toHaveAttribute("src", /the-visuals-logo\.png/);
   await expect(page.getByRole("button", { name: "Go back to the text logo" })).toBeVisible();
   // The library knows the header shows it, although only in a draft.
   await page.goto("/admin/website/media?q=cyclorama");
@@ -585,7 +591,7 @@ test("the owner adds a font of their own and uses it in the design, and gives th
   await page.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("button", { name: "Yes, discard them" }).click();
   await expect(byText(page, "The changes were discarded.")).toBeVisible();
-  await expect(preview(page).locator(".site-nav .site-logo")).toContainText("The Visuals");
+  await expect(preview(page).locator(".site-nav img.site-logo-picture")).toHaveAttribute("src", /the-visuals-logo\.png/);
 
   await page.goto("/");
   await page.getByRole("button", { name: "Leave the preview" }).click();
@@ -1157,6 +1163,7 @@ test("a header that would be wider than a phone is not published, whatever other
   // A logo that fits a phone in those narrow letters, and not in the design that is published.
   await page.goto("/admin/website/navigation");
   await group(page, "Logo").locator("summary").click();
+  await page.getByRole("button", { name: "Go back to the text logo" }).click();
   await byLabel(page, "Logo text").fill("The Visuals Atelier");
   await saved(page);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -1168,7 +1175,7 @@ test("a header that would be wider than a phone is not published, whatever other
   // Visitors still have the header as it was.
   const guest = await visitor(browser);
   await guest.goto("/");
-  await expect(guest.locator(".site-nav .site-logo")).toHaveText(/^The Visuals\s*Photo Studio$/);
+  await expect(guest.locator(".site-nav img.site-logo-picture")).toHaveAttribute("src", /the-visuals-logo\.png/);
   await guest.context().close();
 
   // A page of the owners' at an address that starts like the booking screen's, with nothing on it: the check measures it

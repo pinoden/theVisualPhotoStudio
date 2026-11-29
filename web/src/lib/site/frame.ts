@@ -145,6 +145,13 @@ export const FRAME_LIMITS = {
   href: 300,
 } as const;
 
+/**
+ * The studio's logo, in the media library: a migration put it there (drizzle/0091_header_logo.sql), from the old
+ * website's header. The header shows it in place of the logo's text (the owner, 2026-11-29: "the words "The Visuals
+ * Photo Studio" needs to be replaced by the logo"). In a database without it, the header shows the text.
+ */
+export const STUDIO_LOGO_PICTURE = "3316e41f-5277-493f-84cc-3bda40186fe1";
+
 /** The page the booking button leads to. Fixed, so that no edit of the menu can break booking. */
 export const BOOK_PATH = "/book";
 
@@ -164,7 +171,7 @@ export const DEFAULT_FRAME: SiteFrame = {
     description:
       "Natural-light photography studios for rent in Winter Park, FL. Studio Blanche, Dayglow and Paris, bookable by the hour.",
   },
-  logo: { text: "The Visuals", accent: "Photo Studio", image: "" },
+  logo: { text: "The Visuals", accent: "Photo Studio", image: STUDIO_LOGO_PICTURE },
   header: { menuPosition: "right" },
   menu: [
     { label: "Our Studios", href: "/studios", children: [] },
@@ -348,7 +355,8 @@ export function parseFrame(input: unknown): SiteFrame {
     logo: {
       text: line(logo.text, FRAME_LIMITS.label, d.logo.text),
       accent: optional(logo.accent, FRAME_LIMITS.label, d.logo.accent),
-      image: pictureId(logo.image),
+      // Missing, the studio's logo, as in a frame the site starts with; empty, the text logo the owners went back to.
+      image: logo.image === undefined ? d.logo.image : pictureId(logo.image),
     },
     header: { menuPosition: oneOf(header.menuPosition, MENU_POSITIONS, d.header.menuPosition) },
     menu: parseMenu(raw.menu) ?? d.menu,

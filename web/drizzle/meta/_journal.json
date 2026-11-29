@@ -638,6 +638,13 @@
       "when": 1795907887821,
       "tag": "0090_setups_old_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795962476256,
+      "tag": "0091_header_logo",
+      "breakpoints": true
     }
   ]
 }
