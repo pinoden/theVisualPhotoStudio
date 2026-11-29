@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { media, settings, siteDocuments, siteFiles } from "@/db/schema";
-import { DEFAULT_FRAME } from "@/lib/site/frame";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { eq, sql } from "drizzle-orm";
+import { media, settings, siteDocuments, siteFiles, siteVersions } from "@/db/schema";
+import { DEFAULT_FRAME, STUDIO_LOGO_PICTURE, type SiteFrame } from "@/lib/site/frame";
 import type { AuthUser } from "./auth";
 import { loadCatalog } from "./catalog";
 import {
@@ -450,5 +453,40 @@ describe("collections", () => {
     expect(await loadCollection(world.db, id)).toBeNull();
     expect((await loadPictures(world.db, [one.id])).size).toBe(1);
     expect(await deleteMedia(world.db, owner, one.id)).toEqual({ ok: true });
+  });
+});
+
+describe("the studio's logo", () => {
+  it("is put in the library by migration 0091, and shown in a header that showed the text, never in place of a picture the owners chose", async () => {
+    const statements = readFileSync(path.join(process.cwd(), "drizzle", "0091_header_logo.sql"), "utf8").split("--> statement-breakpoint");
+    const migrate = async () => {
+      for (const statement of statements) await world.db.execute(sql.raw(statement));
+    };
+    const chosen = await described("our-mark.png", "Our own mark");
+    // Published with the text logo; a draft with a picture the owners chose.
+    const text = { ...DEFAULT_FRAME, logo: { ...DEFAULT_FRAME.logo, image: "" } };
+    await world.db.insert(siteDocuments).values({ kind: "frame", published: text, publishedBy: "owner@studio.test", draft: { ...text, logo: { ...text.logo, image: chosen.id } }, draftRevision: 3 });
+
+    await migrate();
+    const [row] = await world.db.select().from(siteDocuments).where(eq(siteDocuments.kind, "frame"));
+    expect((row.published as SiteFrame).logo).toEqual({ text: "The Visuals", accent: "Photo Studio", image: STUDIO_LOGO_PICTURE });
+    expect(row.publishedBy).toBe("the site");
+    expect((row.draft as SiteFrame).logo.image).toBe(chosen.id);
+    expect(row.draftRevision).toBe(3);
+    const versions = await world.db.select().from(siteVersions).where(eq(siteVersions.documentId, row.id));
+    expect(versions.map((version) => version.note)).toEqual(["The header shows the studio's logo"]);
+
+    // The picture is the library's like any other, described, and its file is served.
+    const logo = (await loadPictures(world.db, [STUDIO_LOGO_PICTURE])).get(STUDIO_LOGO_PICTURE)!;
+    expect(logo).toMatchObject({ width: 800, height: 73, alt: "The Visuals Photo Studio", url: `/media/${STUDIO_LOGO_PICTURE}/1/the-visuals-logo.png` });
+    const [stored] = await world.db.select().from(media).where(eq(media.id, STUDIO_LOGO_PICTURE));
+    const [file] = await world.db.select().from(siteFiles).where(eq(siteFiles.key, stored.fileKey));
+    expect(await sharp(Buffer.from(file.bytes)).metadata()).toMatchObject({ format: "png", width: 800, height: 73 });
+    expect(usesInWords((await mediaUses(world.db, [STUDIO_LOGO_PICTURE])).get(STUDIO_LOGO_PICTURE)!)).toBe("the header");
+
+    // Run again, it changes nothing.
+    await migrate();
+    expect(await world.db.select().from(siteVersions).where(eq(siteVersions.documentId, row.id))).toHaveLength(1);
+    expect(await world.db.select().from(media)).toHaveLength(2);
   });
 });

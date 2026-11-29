@@ -9,6 +9,7 @@ import {
   menuLabel,
   parseFrame,
   parseHref,
+  STUDIO_LOGO_PICTURE,
   telHref,
   type SiteFrame,
 } from "./frame";
@@ -125,7 +126,7 @@ describe("reading a frame that was stored or sent", () => {
     expect(cleanLine("abcdefgh", 5)).toBe("abcde");
     expect(cleanLine(12, 5)).toBe("");
     const frame = parseFrame({ logo: { text: "x".repeat(500), accent: "" }, footer: { tagline: "y".repeat(5000) } });
-    expect(frame.logo).toEqual({ text: "x".repeat(FRAME_LIMITS.label), accent: "", image: "" });
+    expect(frame.logo).toEqual({ text: "x".repeat(FRAME_LIMITS.label), accent: "", image: STUDIO_LOGO_PICTURE });
     expect(frame.footer.tagline).toHaveLength(FRAME_LIMITS.tagline);
   });
 
@@ -217,6 +218,9 @@ describe("a logo that is a picture", () => {
     for (const bad of ["/media/x.png", "https://evil.example/logo.png", "javascript:alert(1)", 7, null, "0f8fad5b"]) {
       expect(parseFrame({ logo: { image: bad } }).logo.image, String(bad)).toBe("");
     }
-    expect(DEFAULT_FRAME.logo.image).toBe("");
+    // The header starts with the studio's logo, in the media library (the owner, 2026-11-29); "" is the text logo, kept.
+    expect(DEFAULT_FRAME.logo.image).toBe(STUDIO_LOGO_PICTURE);
+    expect(parseFrame({ logo: { text: "The Visuals" } }).logo.image).toBe(STUDIO_LOGO_PICTURE);
+    expect(parseFrame({ logo: { text: "The Visuals", image: "" } }).logo.image).toBe("");
   });
 });

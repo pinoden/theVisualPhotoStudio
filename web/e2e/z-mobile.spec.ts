@@ -179,6 +179,11 @@ test("the menu opens and leads somewhere on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/");
   const menu = page.locator(".site-nav");
+  // At the top left, the studio's logo in place of its name (the owner, 2026-11-29), drawn, leading home.
+  const logo = menu.getByRole("link", { name: "The Visuals Photo Studio" }).first();
+  await expect(logo).toHaveAttribute("href", "/");
+  await expect.poll(() => logo.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(logo).not.toContainText("Photo Studio");
   await expect(menu.getByRole("link", { name: "Rates", exact: true })).toBeHidden();
   await menu.getByRole("button", { name: "Menu" }).click();
   expect(await hardToTouch(page), "the open menu: hard to use by touch").toEqual([]);
@@ -216,10 +221,6 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await signIn(page, MENU_OWNER, "/admin/calendar");
   const menu = page.locator("#admin-sidebar");
   await expect(menu).toBeVisible();
-  // At its top, the studio's logo, white on the dark menu, leading to the website (the owner, 2026-11-29).
-  const logo = menu.getByRole("link", { name: "The Visuals Photo Studio: the website" });
-  await expect(logo).toHaveAttribute("href", "/");
-  await expect.poll(() => logo.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await page.getByRole("button", { name: "Hide menu" }).click();
   await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "Show menu" })).toHaveAttribute("aria-expanded", "false");
@@ -493,8 +494,9 @@ test("a tablet's touch screen gets the touch rules: controls a finger can press,
       await expect(page.locator("main h1, main h2").first()).toBeVisible();
       await touchable(`${path} at ${size.width}px`);
     }
-    // Made taller for a finger, the logo and a menu item that opens more links keep the space inside their words,
-    // which a flex box would drop ("The VisualPhoto Studio", "Info▾"): in the menu folded at 768px, beside it at 1180px.
+    // Made taller for a finger, a menu item that opens more links keeps the space inside its words, which a flex box
+    // would drop ("Info▾"): in the menu folded at 768px, beside it at 1180px. (The header shows the studio's logo, a
+    // picture, since 2026-11-29; the same rule keeps the space inside a text logo.)
     await page.goto("/");
     if (size.width <= 1000) await page.getByRole("button", { name: "Menu" }).click();
     await expect(page.locator(".nav-more").first()).toBeVisible();
@@ -509,9 +511,8 @@ test("a tablet's touch screen gets the touch rules: controls a finger can press,
         range.setEnd(words, (words.textContent ?? "").trimEnd().length);
         return part.getBoundingClientRect().left - range.getBoundingClientRect().right;
       };
-      return { logo: spaceBefore(document.querySelector(".site-logo")), more: spaceBefore(document.querySelector(".nav-more")) };
+      return { more: spaceBefore(document.querySelector(".nav-more")) };
     });
-    expect(spaces.logo, `the space inside the logo at ${size.width}px`).toBeGreaterThan(2);
     expect(spaces.more, `the space before "Info"'s arrow at ${size.width}px`).toBeGreaterThan(2);
     if (size.width === 768) await signIn(page, IPAD_OWNER, "/admin");
     for (const path of OWNER_PAGES) {

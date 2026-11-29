@@ -1,12 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { can, type AbilitySettings } from "@/lib/abilities";
 import { cookies } from "next/headers";
 import { MENU_COOKIE } from "./menu-cookie";
 import { MenuToggle } from "./MenuToggle";
-// The studio's logo, from the old website's header (the owner, 2026-11-29: "Top left corner should be our logo, not text").
-import logo from "./the-visuals-logo.png";
 
 const LINKS = [
   { href: "/admin", label: "Overview" },
@@ -91,9 +88,7 @@ export async function AdminFrame({
   return (
     <div id="admin-layout" className={`admin-layout${wide ? " admin-layout-wide" : ""}${menuHidden ? " admin-menu-hidden" : ""}`}>
       <aside className="admin-sidebar" id="admin-sidebar">
-        <Link href="/" className="admin-sidebar-logo">
-          <Image src={logo} alt="The Visuals Photo Studio: the website" sizes="190px" priority />
-        </Link>
+        <div className="admin-sidebar-logo">Studio Admin</div>
         <nav className="admin-nav">
           {links.map((link) => (
             <Link key={link.href} href={link.href} className={link.href === active ? "active" : undefined}>
