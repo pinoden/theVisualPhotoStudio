@@ -1,4 +1,4 @@
-import { findFont, fontFaceCss, fontStack, isCustomFont, nearestWeight, type AnyFont, type CustomFont } from "./fonts";
+import { findFont, fontFaceCss, fontStack, hasItalic, isBrowserBold, isCustomFont, nearestWeight, type AnyFont, type CustomFont } from "./fonts";
 
 /**
  * The website's design: the colours, fonts, text styles and buttons that the
@@ -27,6 +27,8 @@ export interface HeadingStyle {
   letterSpacing: number;
   lineHeight: number;
   uppercase: boolean;
+  /** In italics (the owner, 2026-11-28). */
+  italic: boolean;
 }
 
 export interface Design {
@@ -67,12 +69,14 @@ export interface Design {
     weight: number;
     lineHeight: number;
     letterSpacing: number;
+    italic: boolean;
   };
   buttons: {
     size: number;
     weight: number;
     letterSpacing: number;
     uppercase: boolean;
+    italic: boolean;
     /** Corner radius in pixels. 0 is square; 40 makes a pill. */
     radius: number;
     /** Space above and below the words, and left and right of them, in pixels. */
@@ -86,7 +90,7 @@ export interface Design {
   };
 }
 
-const HEADING: HeadingStyle = { scale: 100, scaleMobile: 100, weight: 300, letterSpacing: 0, lineHeight: 1.2, uppercase: false };
+const HEADING: HeadingStyle = { scale: 100, scaleMobile: 100, weight: 300, letterSpacing: 0, lineHeight: 1.2, uppercase: false, italic: false };
 
 /** The site as it was designed. A design that was never changed is this one. */
 export const DEFAULT_DESIGN: Design = {
@@ -106,8 +110,8 @@ export const DEFAULT_DESIGN: Design = {
   },
   fonts: { heading: "cormorant-garamond", subheading: "cormorant-garamond", body: "lato", button: "lato" },
   headings: { h1: { ...HEADING }, h2: { ...HEADING }, h3: { ...HEADING } },
-  body: { size: 16, sizeMobile: 16, weight: 400, lineHeight: 1.7, letterSpacing: 0 },
-  buttons: { size: 14, weight: 400, letterSpacing: 0.1, uppercase: true, radius: 2, padY: 12, padX: 32 },
+  body: { size: 16, sizeMobile: 16, weight: 400, lineHeight: 1.7, letterSpacing: 0, italic: false },
+  buttons: { size: 14, weight: 400, letterSpacing: 0.1, uppercase: true, italic: false, radius: 2, padY: 12, padX: 32 },
   spacing: { section: 80, sectionMobile: 80 },
 };
 
@@ -159,6 +163,7 @@ function parseHeading(value: unknown, fallback: HeadingStyle, font: AnyFont): He
     letterSpacing: inRange(raw.letterSpacing, DESIGN_LIMITS.headingLetterSpacing, fallback.letterSpacing),
     lineHeight: inRange(raw.lineHeight, DESIGN_LIMITS.headingLineHeight, fallback.lineHeight),
     uppercase: typeof raw.uppercase === "boolean" ? raw.uppercase : fallback.uppercase,
+    italic: typeof raw.italic === "boolean" ? raw.italic : fallback.italic,
   };
 }
 
@@ -203,12 +208,14 @@ export function parseDesign(input: unknown, custom: readonly CustomFont[] = []):
       weight: weight(rawBody.weight, d.body.weight, "body"),
       lineHeight: inRange(rawBody.lineHeight, DESIGN_LIMITS.bodyLineHeight, d.body.lineHeight),
       letterSpacing: inRange(rawBody.letterSpacing, DESIGN_LIMITS.bodyLetterSpacing, d.body.letterSpacing),
+      italic: typeof rawBody.italic === "boolean" ? rawBody.italic : d.body.italic,
     },
     buttons: {
       size: inRange(rawButtons.size, DESIGN_LIMITS.buttonSize, d.buttons.size),
       weight: weight(rawButtons.weight, d.buttons.weight, "button"),
       letterSpacing: inRange(rawButtons.letterSpacing, DESIGN_LIMITS.buttonLetterSpacing, d.buttons.letterSpacing),
       uppercase: typeof rawButtons.uppercase === "boolean" ? rawButtons.uppercase : d.buttons.uppercase,
+      italic: typeof rawButtons.italic === "boolean" ? rawButtons.italic : d.buttons.italic,
       radius: inRange(rawButtons.radius, DESIGN_LIMITS.buttonRadius, d.buttons.radius),
       padY: inRange(rawButtons.padY, DESIGN_LIMITS.buttonPadY, d.buttons.padY),
       padX: inRange(rawButtons.padX, DESIGN_LIMITS.buttonPadX, d.buttons.padX),
@@ -265,17 +272,20 @@ export function designVariables(design: Design, custom: readonly CustomFont[] = 
     all[`--${level}-spacing`] = em(style.letterSpacing);
     all[`--${level}-line`] = String(style.lineHeight);
     all[`--${level}-transform`] = style.uppercase ? "uppercase" : "none";
+    all[`--${level}-style`] = style.italic ? "italic" : "normal";
     if (style.scaleMobile !== style.scale) phone[`--${level}-scale`] = String(style.scaleMobile / 100);
   }
   all["--body-size"] = rem(body.size);
   all["--body-weight"] = String(body.weight);
   all["--body-line"] = String(body.lineHeight);
   all["--body-spacing"] = em(body.letterSpacing);
+  all["--body-style"] = body.italic ? "italic" : "normal";
   if (body.sizeMobile !== body.size) phone["--body-size"] = rem(body.sizeMobile);
   all["--btn-size"] = rem(buttons.size);
   all["--btn-weight"] = String(buttons.weight);
   all["--btn-spacing"] = em(buttons.letterSpacing);
   all["--btn-transform"] = buttons.uppercase ? "uppercase" : "none";
+  all["--btn-style"] = buttons.italic ? "italic" : "normal";
   all["--btn-radius"] = `${buttons.radius}px`;
   all["--btn-pad"] = `${rem(buttons.padY)} ${rem(buttons.padX)}`;
   all["--section-pad"] = rem(spacing.section);
@@ -363,5 +373,19 @@ export function fontNotes(design: Design, custom: readonly CustomFont[] = []): s
   const body = findFont(design.fonts.body, custom);
   if (body && !isCustomFont(body) && body.capsOnly) notes.push(`${body.name} has capital letters only, so running text set in it is hard to read.`);
   if (body?.group === "script") notes.push(`${body.name} is a handwriting font: fine for a few words, tiring as running text.`);
+  // Bold or italics that the font does not have are drawn by the browser: they work, but look less fine than the font's own.
+  const styles: { where: string; role: keyof Design["fonts"]; weight: number; italic: boolean }[] = [
+    { where: "main headings", role: "heading", ...design.headings.h1 },
+    { where: "section headings", role: "heading", ...design.headings.h2 },
+    { where: "smaller headings", role: "subheading", ...design.headings.h3 },
+    { where: "running text", role: "body", ...design.body },
+    { where: "buttons", role: "button", ...design.buttons },
+  ];
+  for (const style of styles) {
+    const font = findFont(design.fonts[style.role], custom);
+    if (!font) continue;
+    if (isBrowserBold(font, style.weight)) notes.push(`${font.name} has no bold of its own: the browser thickens its letters for the ${style.where}.`);
+    if (style.italic && !hasItalic(font)) notes.push(`${font.name} has no italics of its own: the browser slants its letters for the ${style.where}.`);
+  }
   return notes;
 }

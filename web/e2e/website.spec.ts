@@ -528,12 +528,21 @@ test("the owner adds a font of their own and uses it in the design, and gives th
   await group(page, "Fonts").locator("summary").click();
   await byLabel(page, "Headings").selectOption({ label: "Horizon Test" });
   await expect.poll(() => preview(page).locator("h1").first().evaluate((h1) => getComputedStyle(h1).fontFamily)).toMatch(/^"?uf-[0-9a-f]{12}/);
+  // Italic and bold for a text style (the owner, 2026-11-28); a font of one weight gets bold drawn by the browser.
+  const mainHeadings = group(page, "Main headings: the title of a page");
+  await mainHeadings.locator("summary").click();
+  await mainHeadings.getByLabel("Italic").check();
+  await expect.poll(() => preview(page).locator("h1").first().evaluate((h1) => getComputedStyle(h1).fontStyle)).toBe("italic");
+  await mainHeadings.getByLabel("Weight").selectOption({ label: "Bold, drawn by the browser (700)" });
+  await expect.poll(() => preview(page).locator("h1").first().evaluate((h1) => getComputedStyle(h1).fontWeight)).toBe("700");
+  await expect(byText(page, "Horizon Test has no bold of its own: the browser thickens its letters for the main headings.")).toBeVisible();
   await saved(page);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await published(page);
   const guest = await visitor(browser);
   await guest.goto("/");
   expect(await guest.locator("h1").first().evaluate((h1) => getComputedStyle(h1).fontFamily)).toMatch(/^"?uf-[0-9a-f]{12}/);
+  expect(await guest.locator("h1").first().evaluate((h1) => getComputedStyle(h1).fontStyle)).toBe("italic");
   // The font's file arrives from this website and the browser accepts it as a font.
   await expect.poll(() => guest.evaluate(() => [...document.fonts].some((face) => face.family.includes("uf-") && face.status === "loaded"))).toBe(true);
 

@@ -45,22 +45,22 @@ import {
 const cormorantGaramond = Cormorant_Garamond({ variable: "--font-cormorant-garamond", subsets: ["latin"], style: ["normal", "italic"], preload: false });
 const playfairDisplay = Playfair_Display({ variable: "--font-playfair-display", subsets: ["latin"], style: ["normal", "italic"], preload: false });
 const lora = Lora({ variable: "--font-lora", subsets: ["latin"], style: ["normal", "italic"], preload: false });
-const ebGaramond = EB_Garamond({ variable: "--font-eb-garamond", subsets: ["latin"], preload: false });
-const bodoniModa = Bodoni_Moda({ variable: "--font-bodoni-moda", subsets: ["latin"], preload: false });
+const ebGaramond = EB_Garamond({ variable: "--font-eb-garamond", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const bodoniModa = Bodoni_Moda({ variable: "--font-bodoni-moda", subsets: ["latin"], style: ["normal", "italic"], preload: false });
 const italiana = Italiana({ variable: "--font-italiana", subsets: ["latin"], weight: "400", preload: false });
 const marcellus = Marcellus({ variable: "--font-marcellus", subsets: ["latin"], weight: "400", preload: false });
 const instrumentSerif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"], preload: false });
 const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], preload: false });
 
-const lato = Lato({ variable: "--font-lato", subsets: ["latin"], weight: ["300", "400", "700"], preload: false });
-const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"], preload: false });
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], preload: false });
-const raleway = Raleway({ variable: "--font-raleway", subsets: ["latin"], preload: false });
-const openSans = Open_Sans({ variable: "--font-open-sans", subsets: ["latin"], preload: false });
-const jost = Jost({ variable: "--font-jost", subsets: ["latin"], preload: false });
-const josefinSans = Josefin_Sans({ variable: "--font-josefin-sans", subsets: ["latin"], preload: false });
-const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"], preload: false });
-const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["300", "400", "500", "600"], preload: false });
+const lato = Lato({ variable: "--font-lato", subsets: ["latin"], style: ["normal", "italic"], weight: ["300", "400", "700"], preload: false });
+const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const raleway = Raleway({ variable: "--font-raleway", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const openSans = Open_Sans({ variable: "--font-open-sans", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const jost = Jost({ variable: "--font-jost", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const josefinSans = Josefin_Sans({ variable: "--font-josefin-sans", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"], style: ["normal", "italic"], preload: false });
+const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], style: ["normal", "italic"], weight: ["300", "400", "500", "600", "700"], preload: false });
 
 const bebasNeue = Bebas_Neue({ variable: "--font-bebas-neue", subsets: ["latin"], weight: "400", preload: false });
 const oswald = Oswald({ variable: "--font-oswald", subsets: ["latin"], preload: false });

@@ -25,6 +25,8 @@ export interface LibraryFont {
   weights: number[];
   /** Capital letters only: fine for headings and buttons, hard to read as running text. */
   capsOnly?: boolean;
+  /** It has italic letters of its own (declared in src/app/fonts.ts). Without them a browser slants the upright ones. */
+  italic?: boolean;
 }
 
 /** Every hundred from `from` to `to`. */
@@ -35,26 +37,26 @@ function weights(from: number, to: number): number[] {
 }
 
 export const FONT_LIBRARY: readonly LibraryFont[] = [
-  { id: "cormorant-garamond", name: "Cormorant Garamond", group: "serif", weights: weights(300, 700) },
-  { id: "playfair-display", name: "Playfair Display", group: "serif", weights: weights(400, 900) },
-  { id: "lora", name: "Lora", group: "serif", weights: weights(400, 700) },
-  { id: "eb-garamond", name: "EB Garamond", group: "serif", weights: weights(400, 800) },
-  { id: "bodoni-moda", name: "Bodoni Moda", group: "serif", weights: weights(400, 900) },
+  { id: "cormorant-garamond", name: "Cormorant Garamond", group: "serif", weights: weights(300, 700), italic: true },
+  { id: "playfair-display", name: "Playfair Display", group: "serif", weights: weights(400, 900), italic: true },
+  { id: "lora", name: "Lora", group: "serif", weights: weights(400, 700), italic: true },
+  { id: "eb-garamond", name: "EB Garamond", group: "serif", weights: weights(400, 800), italic: true },
+  { id: "bodoni-moda", name: "Bodoni Moda", group: "serif", weights: weights(400, 900), italic: true },
   { id: "italiana", name: "Italiana", group: "serif", weights: [400] },
   { id: "marcellus", name: "Marcellus", group: "serif", weights: [400] },
   // The owner, 2026-11-28.
-  { id: "instrument-serif", name: "Instrument Serif", group: "serif", weights: [400] },
+  { id: "instrument-serif", name: "Instrument Serif", group: "serif", weights: [400], italic: true },
   { id: "cinzel", name: "Cinzel", group: "serif", weights: weights(400, 900), capsOnly: true },
 
-  { id: "lato", name: "Lato", group: "sans", weights: [300, 400, 700] },
-  { id: "montserrat", name: "Montserrat", group: "sans", weights: weights(100, 900) },
-  { id: "inter", name: "Inter", group: "sans", weights: weights(100, 900) },
-  { id: "raleway", name: "Raleway", group: "sans", weights: weights(100, 900) },
-  { id: "open-sans", name: "Open Sans", group: "sans", weights: weights(300, 800) },
-  { id: "jost", name: "Jost", group: "sans", weights: weights(100, 900) },
-  { id: "josefin-sans", name: "Josefin Sans", group: "sans", weights: weights(100, 700) },
-  { id: "dm-sans", name: "DM Sans", group: "sans", weights: weights(100, 900) },
-  { id: "poppins", name: "Poppins", group: "sans", weights: [300, 400, 500, 600] },
+  { id: "lato", name: "Lato", group: "sans", weights: [300, 400, 700], italic: true },
+  { id: "montserrat", name: "Montserrat", group: "sans", weights: weights(100, 900), italic: true },
+  { id: "inter", name: "Inter", group: "sans", weights: weights(100, 900), italic: true },
+  { id: "raleway", name: "Raleway", group: "sans", weights: weights(100, 900), italic: true },
+  { id: "open-sans", name: "Open Sans", group: "sans", weights: weights(300, 800), italic: true },
+  { id: "jost", name: "Jost", group: "sans", weights: weights(100, 900), italic: true },
+  { id: "josefin-sans", name: "Josefin Sans", group: "sans", weights: weights(100, 700), italic: true },
+  { id: "dm-sans", name: "DM Sans", group: "sans", weights: weights(100, 900), italic: true },
+  { id: "poppins", name: "Poppins", group: "sans", weights: [300, 400, 500, 600, 700], italic: true },
 
   { id: "bebas-neue", name: "Bebas Neue", group: "display", weights: [400], capsOnly: true },
   { id: "oswald", name: "Oswald", group: "display", weights: weights(200, 700) },
@@ -151,7 +153,26 @@ export function fontFaceCss(font: CustomFont): string {
     .join("");
 }
 
-/** The weight a font has that is nearest to the one asked for; the lighter of two equally near. */
+/** The weight a browser draws as bold when a font has no bold of its own. */
+const BROWSER_BOLD = 700;
+
+/**
+ * The weights the design may choose for a font: the ones it comes in, and bold
+ * when it has nothing from semi-bold up (Instrument Serif, Bebas Neue): a
+ * browser then thickens the regular letters itself. The owner, 2026-11-28: "I
+ * want to be able to make fonts italic and/or bold".
+ */
+export function weightChoices(font: AnyFont): number[] {
+  return font.weights.some((weight) => weight >= 600) ? font.weights : [...font.weights, BROWSER_BOLD];
+}
+
+/** Whether the browser makes this weight of the font itself, the font having none of its own. */
+export const isBrowserBold = (font: AnyFont, weight: number) => !font.weights.includes(weight);
+
+/** Whether a font has italic letters of its own; without them a browser slants the upright ones. */
+export const hasItalic = (font: AnyFont) => (isCustomFont(font) ? font.files.some((file) => file.italic) : font.italic === true);
+
+/** The weight the design may choose for a font that is nearest to the one asked for; the lighter of two equally near. */
 export function nearestWeight(font: AnyFont, weight: number): number {
-  return font.weights.reduce((best, candidate) => (Math.abs(candidate - weight) < Math.abs(best - weight) ? candidate : best));
+  return weightChoices(font).reduce((best, candidate) => (Math.abs(candidate - weight) < Math.abs(best - weight) ? candidate : best));
 }

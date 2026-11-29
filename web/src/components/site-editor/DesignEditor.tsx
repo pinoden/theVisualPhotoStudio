@@ -11,7 +11,7 @@ import {
   type Design,
   type HeadingStyle,
 } from "@/lib/site/design";
-import { findFont, FONT_LIBRARY, fontFaceCss, fontStack, type CustomFont, type FontGroup } from "@/lib/site/fonts";
+import { findFont, FONT_LIBRARY, fontFaceCss, fontStack, isBrowserBold, weightChoices, type CustomFont, type FontGroup } from "@/lib/site/fonts";
 import type { EditingState, VersionSummary } from "@/server/website";
 import { CheckField, ColorField, EditorBar, Group, History, PreviewPane, RangeField, SelectField } from "./parts";
 import { useStarted } from "@/components/use-started";
@@ -51,8 +51,15 @@ const WEIGHT_NAMES: Record<number, string> = {
   800: "Extra bold",
   900: "Black",
 };
-const weightOptions = (fontId: string, custom: CustomFont[]) =>
-  (findFont(fontId, custom)?.weights ?? [400]).map((weight) => ({ value: weight, label: `${WEIGHT_NAMES[weight] ?? weight} (${weight})` }));
+/** The weights a font comes in, and bold drawn by the browser for a font that has none of its own. */
+function weightOptions(fontId: string, custom: CustomFont[]) {
+  const font = findFont(fontId, custom);
+  if (!font) return [{ value: 400, label: "Regular (400)" }];
+  return weightChoices(font).map((weight) => ({
+    value: weight,
+    label: isBrowserBold(font, weight) ? `${WEIGHT_NAMES[weight] ?? weight}, drawn by the browser (${weight})` : `${WEIGHT_NAMES[weight] ?? weight} (${weight})`,
+  }));
+}
 
 const HEADINGS: { key: keyof Design["headings"]; title: string; font: keyof Design["fonts"] }[] = [
   { key: "h1", title: "Main headings: the title of a page", font: "heading" },
@@ -178,6 +185,7 @@ function DesignForm({ initial, versions, fonts, notice, report }: DesignEditorPr
                 <RangeField label="Space between letters" value={style.letterSpacing} limit={DESIGN_LIMITS.headingLetterSpacing} show={ems} onChange={(letterSpacing) => setHeading(heading.key, { letterSpacing })} />
                 <RangeField label="Line height" value={style.lineHeight} limit={DESIGN_LIMITS.headingLineHeight} show={times} onChange={(lineHeight) => setHeading(heading.key, { lineHeight })} />
                 <CheckField label="All capital letters" checked={style.uppercase} onChange={(uppercase) => setHeading(heading.key, { uppercase })} />
+                <CheckField label="Italic" checked={style.italic} onChange={(italic) => setHeading(heading.key, { italic })} />
                 <p className="editor-hint">100% is the size the page was designed with. These apply to the public pages; the booking steps and the admin keep their own sizes.</p>
               </Group>
             );
@@ -187,6 +195,7 @@ function DesignForm({ initial, versions, fonts, notice, report }: DesignEditorPr
             <RangeField label="Size on a computer" value={design.body.size} limit={DESIGN_LIMITS.bodySize} show={pixels} onChange={(size) => setBody({ size })} />
             <RangeField label="Size on a phone" value={design.body.sizeMobile} limit={DESIGN_LIMITS.bodySize} show={pixels} onChange={(sizeMobile) => setBody({ sizeMobile })} />
             <SelectField label="Weight" value={design.body.weight} options={weightOptions(design.fonts.body, fonts)} onChange={(weight) => setBody({ weight })} />
+            <CheckField label="Italic" checked={design.body.italic} onChange={(italic) => setBody({ italic })} />
             <RangeField label="Line height" value={design.body.lineHeight} limit={DESIGN_LIMITS.bodyLineHeight} show={times} onChange={(lineHeight) => setBody({ lineHeight })} />
             <RangeField label="Space between letters" value={design.body.letterSpacing} limit={DESIGN_LIMITS.bodyLetterSpacing} show={ems} onChange={(letterSpacing) => setBody({ letterSpacing })} />
           </Group>
@@ -196,6 +205,7 @@ function DesignForm({ initial, versions, fonts, notice, report }: DesignEditorPr
             <SelectField label="Weight" value={design.buttons.weight} options={weightOptions(design.fonts.button, fonts)} onChange={(weight) => setButtons({ weight })} />
             <RangeField label="Space between letters" value={design.buttons.letterSpacing} limit={DESIGN_LIMITS.buttonLetterSpacing} show={ems} onChange={(letterSpacing) => setButtons({ letterSpacing })} />
             <CheckField label="All capital letters" checked={design.buttons.uppercase} onChange={(uppercase) => setButtons({ uppercase })} />
+            <CheckField label="Italic" checked={design.buttons.italic} onChange={(italic) => setButtons({ italic })} />
             <RangeField label="Rounded corners" value={design.buttons.radius} limit={DESIGN_LIMITS.buttonRadius} show={(value) => (value === 0 ? "square" : pixels(value))} onChange={(radius) => setButtons({ radius })} />
             <RangeField label="Space above and below the words" value={design.buttons.padY} limit={DESIGN_LIMITS.buttonPadY} show={pixels} onChange={(padY) => setButtons({ padY })} />
             <RangeField label="Space left and right of the words" value={design.buttons.padX} limit={DESIGN_LIMITS.buttonPadX} show={pixels} onChange={(padX) => setButtons({ padX })} />
