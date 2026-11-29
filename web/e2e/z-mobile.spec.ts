@@ -216,6 +216,10 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await signIn(page, MENU_OWNER, "/admin/calendar");
   const menu = page.locator("#admin-sidebar");
   await expect(menu).toBeVisible();
+  // At its top, the studio's logo, white on the dark menu, leading to the website (the owner, 2026-11-29).
+  const logo = menu.getByRole("link", { name: "The Visuals Photo Studio: the website" });
+  await expect(logo).toHaveAttribute("href", "/");
+  await expect.poll(() => logo.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await page.getByRole("button", { name: "Hide menu" }).click();
   await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "Show menu" })).toHaveAttribute("aria-expanded", "false");
