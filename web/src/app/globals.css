@@ -162,8 +162,8 @@ a:hover { color: var(--accent-words-hover); }
 .site-logo span { color: var(--color-rose); }
 /* A logo that is a picture: as tall as the header allows, as wide as its shape makes it, and no wider than the text
    logo it replaces, so that the menu keeps its room beside it (at 260px, the studio's logo folded a menu of seven
-   items at 1280px in CI's fonts). */
-.site-logo-picture { display: block; width: auto; height: 44px; max-width: min(200px, 60vw); object-fit: contain; }
+   items at 1280px in CI's fonts). 150px since the owner's "Make the logo smaller" of 2026-11-29. */
+.site-logo-picture { display: block; width: auto; height: 44px; max-width: min(150px, 60vw); object-fit: contain; }
 
 .nav-links {
   display: flex;
