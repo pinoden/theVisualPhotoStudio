@@ -579,10 +579,11 @@ test("the owner adds a font of their own and uses it in the design, and gives th
   await chooser.getByRole("button", { name: /white cyclorama wall/ }).click();
   await chooser.getByRole("button", { name: "Use this picture" }).click();
   await saved(page);
+  // The preview loads again with the draft: the studio's logo it showed goes first, then the chosen picture is drawn.
   const logo = preview(page).locator(".site-nav img.site-logo-picture");
+  await expect(logo).not.toHaveAttribute("src", /the-visuals-logo\.png/);
   await expect(logo).toHaveAttribute("alt", "The Visuals Photo Studio");
   await drawn(logo);
-  await expect(logo).not.toHaveAttribute("src", /the-visuals-logo\.png/);
   await expect(page.getByRole("button", { name: "Go back to the text logo" })).toBeVisible();
   // The library knows the header shows it, although only in a draft.
   await page.goto("/admin/website/media?q=cyclorama");
