@@ -221,6 +221,14 @@ describe("weekday and weekend prices", () => {
       .set({ priceCents: 7200 })
       .where(and(eq(priceRules.studioId, ids.paris), eq(priceRules.dayType, "weekend"), eq(priceRules.durationMinutes, 60)));
   });
+
+  // Open question to the owner (question 107, HANDOFF): should a ticked holiday also be charged weekend prices? Until
+  // they answer, the holiday calendar only chooses a sale's days; the price is the weekday's. Their answer changes
+  // this test on purpose.
+  it("charges a ticked holiday on a weekday the weekday price, for now", async () => {
+    const thanksgiving = "2026-11-26"; // a Thursday, among the main holidays ticked as the site starts
+    expect(await book({ date: thanksgiving, durationMinutes: 60 })).toMatchObject({ ok: true, totalCents: 8800 });
+  });
 });
 
 describe("double booking is impossible", () => {

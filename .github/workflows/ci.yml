@@ -8,8 +8,11 @@
 name: CI
 
 on:
+  # A pull request from rebuild into master is checked by the push to rebuild: the same commit, whose four checks
+  # branch protection reads. Checking it again as a pull request ran the whole suites twice at the same moment (the
+  # test audit of 2026-11-30). Dependabot's pull requests into rebuild are still checked here.
   pull_request:
-    branches: [master, rebuild] # rebuild: Dependabot's update pull requests
+    branches: [rebuild]
   push:
     branches: [rebuild, master]
   workflow_dispatch:
@@ -50,7 +53,7 @@ jobs:
   browser:
     name: browser
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40 # the longest run seen is 27 minutes: a hung run fails sooner
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -59,6 +62,14 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # Playwright's browsers kept between runs, by its version: the install below then fetches only the system packages.
+      - name: Playwright's version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser tests
@@ -77,7 +88,7 @@ jobs:
     # The same browser suite in WebKit, the engine of Safari and of every browser on an iPhone.
     name: webkit
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40 # the longest run seen is 27 minutes: a hung run fails sooner
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -86,6 +97,14 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # Playwright's browsers kept between runs, by its version: the install below then fetches only the system packages.
+      - name: Playwright's version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit
       - name: Install WebKit
         run: npx playwright install --with-deps webkit
       - name: Browser tests in WebKit
@@ -108,7 +127,7 @@ jobs:
     # server has not.
     name: webkit-production
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40 # the longest run seen is 27 minutes: a hung run fails sooner
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -117,6 +136,14 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # Playwright's browsers kept between runs, by its version: the install below then fetches only the system packages.
+      - name: Playwright's version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit
       - name: Install WebKit
         run: npx playwright install --with-deps webkit
       - name: Browser tests in WebKit, against a production build

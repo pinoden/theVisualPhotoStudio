@@ -1970,8 +1970,10 @@ button { font-family: inherit; }
 .cal-more { font-size: .7rem; }
 
 /* The time grid of the week and the day */
-.cal-grid { --ppm: 1.15px; border: 1px solid var(--color-border); background: #fff; }
-.cal-head, .cal-body { display: grid; grid-template-columns: 3.25rem repeat(var(--days), minmax(0, 1fr)); }
+.cal-grid { --ppm: 1.15px; --axis: 3.25rem; border: 1px solid var(--color-border); background: #fff; }
+.cal-head, .cal-body { display: grid; grid-template-columns: var(--axis) repeat(var(--days), minmax(0, 1fr)); }
+/* The week: a busy day wider than a quiet one (`dayColumns` in the calendar's page). */
+.cal-week .cal-head, .cal-week .cal-body { grid-template-columns: var(--axis) var(--day-columns); }
 .cal-head { border-bottom: 1px solid var(--color-border); }
 .cal-head > * {
   padding: .55rem .25rem;
@@ -1988,16 +1990,15 @@ button { font-family: inherit; }
 .cal-axis, .cal-col { position: relative; height: calc(var(--len) * var(--ppm)); }
 /* The day's appointments, over the studios' columns (right of the hours), so that a bundle can cross from one to the next. */
 .cal-body { position: relative; }
-.cal-lanes { position: absolute; top: 0; bottom: 0; left: 3.25rem; right: 0; pointer-events: none; }
+.cal-lanes { position: absolute; top: 0; bottom: 0; left: var(--axis); right: 0; pointer-events: none; }
 .cal-lanes > * { pointer-events: auto; }
 .cal-count { margin: 0 0 0 .5rem; font-size: .85rem; color: var(--color-muted); }
 .cal-head-count { font-weight: 400; color: var(--color-muted); }
 .cal-zoom { display: inline-flex; align-items: center; gap: .4rem; margin: 0; }
 .cal-zoom-label { font-size: .85rem; color: var(--color-muted); }
 .cal-zoom select { width: auto; min-height: 2.5rem; padding-top: .3rem; padding-bottom: .3rem; }
-/* Small zooms (below 0.75): the client and the time on one line; the rest is in the appointment's pop-up. */
-.cal-small .cal-appt-in { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .3rem; padding: 1px 3px; }
-.cal-small .cal-appt-what, .cal-small .cal-tag { display: none; }
+/* Small zooms (below 0.75): tighter, the same words; what does not fit is a scroll away inside the block. */
+.cal-small .cal-appt-in { padding: 1px 3px; line-height: 1.15; }
 .cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; }
 .cal-key .cal-studio { display: inline-flex; align-items: center; gap: .35rem; }
 /* An appointment's page, in its studio's or bundle's colour, as on the calendar. */
@@ -2144,18 +2145,29 @@ button { font-family: inherit; }
 }
 .cal-appt:hover { outline: 2px solid var(--studio); }
 /*
- * Every appointment alike (the owner, 2026-11-29): the status box in the top right corner, then the client, the time,
- * the studio and length. The letters are as large as the box allows, from 11px (the least the phone checks read) to .8rem, by its width and its height
- * (a container query), and long words wrap rather than being cut.
+ * Every appointment alike, as Acuity draws them (the owner, 2026-11-29 and 2026-11-30): the status and the "$" in the
+ * top right corner, the client and the time, the studio and length with the session and add-ons, then the note, in
+ * small letters (11px, the least the phone checks read, up to .75rem in a wide block) that wrap rather than being
+ * cut. What does not fit scrolls inside the block, with a thin scroll bar.
  */
-.cal-appt { container-type: size; }
+.cal-appt { container-type: inline-size; }
 .cal-appt-in {
-  display: flex; flex-direction: column; gap: 1px; height: 100%; padding: 2px 3px; overflow: hidden;
-  font-size: clamp(11px, min(7.5cqw, 24cqh), .8rem); line-height: 1.2;
+  display: block; height: 100%; padding: 2px 3px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
+  font-size: clamp(11px, 7cqw, .75rem); line-height: 1.2; overflow-wrap: break-word;
 }
-.cal-appt-in > span:not(.status-mark) { overflow-wrap: anywhere; }
-.cal-appt-name { font-weight: 700; padding-right: 1.1rem; }
-.cal-appt-in > .status-mark { position: absolute; top: 2px; right: 2px; }
+.cal-appt-line { display: block; }
+.cal-appt-name { font-weight: 700; overflow-wrap: normal; }
+.cal-appt-time { color: #4a443d; white-space: nowrap; }
+.cal-appt-note { font-style: italic; color: #4a443d; }
+.cal-appt-marks { float: right; display: inline-flex; gap: 2px; margin: 0 0 1px 3px; }
+.money-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: .95rem; height: .95rem; border-radius: 3px;
+  background: #2f6b3a; color: #fff; font-size: .65rem; font-weight: 700; line-height: 1;
+}
+.money-mark.money-owes { background: #fff; color: #b3261e; border: 1px solid #b3261e; }
+/* The hours a studio is closed, in grey under everything else on the column (the owner, 2026-11-30). */
+.cal-closed { position: absolute; left: 0; right: 0; top: calc(var(--top) * var(--ppm)); height: calc(var(--len) * var(--ppm)); background: rgb(110 100 90 / .13); pointer-events: none; }
 .status-mark {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: .95rem; height: .95rem; border: 1px solid; border-radius: 3px;
@@ -2185,6 +2197,7 @@ button { font-family: inherit; }
 .cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-top: .75rem; font-size: .78rem; }
 .cal-legend-buffer, .cal-legend-block { display: inline-block; width: 1.6rem; height: .7rem; border: 1px solid var(--color-border); }
 .cal-legend-buffer { background: repeating-linear-gradient(135deg, #a89f93 0 2px, transparent 2px 5px); }
+.cal-legend-closed { display: inline-block; width: 1.6rem; height: .7rem; margin-left: .75rem; border: 1px solid var(--color-border); background: rgb(110 100 90 / .13); }
 .cal-legend-block { margin-left: .75rem; background: repeating-linear-gradient(45deg, #e6e2dc 0 6px, #f3f0ec 6px 12px); }
 
 /* The week as a list, day by day: what a phone shows in place of the grid. */
@@ -2252,8 +2265,7 @@ button { font-family: inherit; }
   }
   .cal-chip > * { display: none; }
   .cal-more { display: none; }
-  .cal-grid { --ppm: 1px; }
-  .cal-head, .cal-body { grid-template-columns: 2.6rem repeat(var(--days), minmax(0, 1fr)); }
+  .cal-grid { --ppm: 1px; --axis: 2.6rem; }
 }
 
 .admin-fieldset { margin: 0 0 1rem; padding: 0; border: 0; }

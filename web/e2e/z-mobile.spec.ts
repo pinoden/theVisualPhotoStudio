@@ -7,6 +7,7 @@ import {
   confirmAndGetRef,
   dateAhead,
   fillDetails,
+  followLink,
   latestEmail,
   next,
   onScreen,
@@ -38,7 +39,6 @@ const SIZES = [
   { name: "Android phone", width: 360, height: 800 },
   { name: "iPhone mini and iPhone SE", width: 375, height: 667 },
   { name: "iPhone", width: 390, height: 844 },
-  { name: "iPhone Plus", width: 428, height: 926 },
   { name: "iPhone Pro Max", width: 430, height: 932 },
   { name: "iPad, and a foldable opened", width: 768, height: 1024 },
 ] as const;
@@ -336,7 +336,9 @@ test("the admin calendar on an iPad: weeks from Monday, a booking of one studio 
   expect(await widthOf()).toBeGreaterThan(0.9);
   await expectFits(page, "the calendar's part of a week on an upright iPad");
   // The arrows keep the part.
-  await page.getByRole("link", { name: "Next week" }).click();
+  // Followed until the new week has come: the old week passes the checks below too, and a page asked for while it
+  // still loads is given up in WebKit (the test audit of 2026-11-30).
+  await followLink(page, page.getByRole("link", { name: "Next week" }));
   await expect(page).not.toHaveURL(new RegExp(`date=${day}`));
   await expect(page).toHaveURL(/part=/);
   await expect(week.locator(".cal-head a")).toHaveCount(weekday <= 4 ? 4 : 3);
@@ -370,8 +372,10 @@ test("the admin calendar on an iPad: weeks from Monday, a booking of one studio 
   await expect.poll(async () => Math.round((await head.boundingBox())?.y ?? -1)).toBe(72);
 });
 
-// A whole booking on four iPhones, from the smallest to the largest. Each on a day of its own.
-const BOOKING_SIZES = [SIZES[0], SIZES[3], SIZES[4], SIZES[6]];
+// A whole booking on three iPhones, from the smallest up. Each on a day of its own: 70, 77 and 84 days ahead (the
+// smallest's day is the one a later test fills). Not on the largest (430px), which no breakpoint sets apart from
+// 390px; the sweep of the public pages still loads /book at 430px (the test audit of 2026-11-30).
+const BOOKING_SIZES = [SIZES[0], SIZES[3], SIZES[4]];
 for (const [index, size] of BOOKING_SIZES.entries()) {
   test(`a whole booking can be made on ${size.name} (${size.width}px)`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });

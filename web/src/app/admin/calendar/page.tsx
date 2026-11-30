@@ -10,6 +10,7 @@ import {
   agendaLabel,
   BUFFER_SHOWN_MINUTES,
   CALENDAR_VIEWS,
+  closedSpans,
   isCalendarView,
   isWeekPart,
   monthLabel,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/domain/calendar";
 import { appointmentLook, calendarColumns, hoursText, lanesOf, overlapColumns, type AppointmentLook } from "@/lib/domain/appointment-look";
 import { LABEL_TEXT, type LabelKey } from "@/lib/domain/labels";
+import { formatCents } from "@/lib/domain/pricing";
 import { addDays, isIsoDate, isoWeekday, longDateLabel, minutesToLabel, type IsoDate } from "@/lib/domain/time";
 import { can } from "@/lib/abilities";
 import { studioCombinationError } from "@/lib/catalog-view";
@@ -79,7 +81,7 @@ type Zoom = keyof typeof ZOOMS;
 const ZOOM_ORDER: Zoom[] = ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "2"];
 const ZOOM_SIZES = ZOOM_ORDER.map((value) => ({ value, label: value === "1" ? "Normal" : `${value}×` }));
 const ppmOf = (zoom: Zoom) => ZOOMS[zoom] * NORMAL_PPM;
-/** Drawn small: an appointment's time and client on one line, the rest in its pop-up. */
+/** Drawn small: tighter, the rest of an appointment's words a scroll away inside it. */
 const small = (ppm: number) => ppm < 0.75 * NORMAL_PPM;
 const isZoom = (value: unknown): value is Zoom => typeof value === "string" && Object.hasOwn(ZOOMS, value);
 
@@ -278,6 +280,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
           <span className="cal-legend-buffer" aria-hidden="true" /> The {BUFFER_SHOWN_MINUTES} minutes kept free before and after
           each appointment.
           <span className="cal-legend-block" aria-hidden="true" /> Time the studio blocked.
+          <span className="cal-legend-closed" aria-hidden="true" /> Closed: before opening and after closing.
         </p>
       )}
       {opened && openedLook && (
@@ -412,8 +415,36 @@ function StatusMark({ label }: { label: LabelKey }) {
 /** "Dayglow · 1.5 hours": the studio or bundle, and the length (the owner's admin brief of 2026-11-22, item 4). */
 const whatAndHowLong = (entry: Entry) => `${entry.look.name} · ${hoursText(entry.endMinute - entry.startMinute)}`;
 
+/** "Extra guest ×2, Pet": an appointment's add-ons, as its block lists them. */
+const addonsText = (entry: Entry) => entry.addons.map((addon) => (addon.quantity > 1 ? `${addon.name} ×${addon.quantity}` : addon.name)).join(", ");
+
+/** Paid, or what it still owes: for a viewer who may see it (`owedCents`). */
+const moneyText = (entry: Entry) => (entry.owedCents === null ? "" : entry.owedCents > 0 ? `Owes ${formatCents(entry.owedCents)}` : "Paid");
+
 const describe = (entry: Entry) =>
-  `${minutesToLabel(entry.startMinute)} – ${minutesToLabel(entry.endMinute)}, ${entry.customerName}, ${whatAndHowLong(entry)}, ${LABEL_TEXT[entry.label]}${entry.photography ? `, ${SERVICE_WORDS[entry.photography].session}` : ""}`;
+  [
+    `${minutesToLabel(entry.startMinute)} – ${minutesToLabel(entry.endMinute)}`,
+    entry.customerName,
+    whatAndHowLong(entry),
+    entry.photography ? SERVICE_WORDS[entry.photography].session : "",
+    entry.addons.length > 0 ? `add-ons: ${addonsText(entry)}` : "",
+    LABEL_TEXT[entry.label],
+    moneyText(entry),
+    entry.notes ? `note: ${entry.notes}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+/** A "$" beside the status: paid in full, or in red while it owes (Acuity's sign, the owner, 2026-11-30). */
+function MoneyMark({ entry }: { entry: Entry }) {
+  if (entry.owedCents === null) return null;
+  const owes = entry.owedCents > 0;
+  return (
+    <span className={`money-mark${owes ? " money-owes" : ""}`} role="img" aria-label={moneyText(entry)} title={moneyText(entry)}>
+      $
+    </span>
+  );
+}
 
 /** An appointment as one line: its time and the client's name, in its studio's colour, with a dot for its status. */
 function AppointmentChip({ entry }: { entry: Entry }) {
@@ -493,19 +524,44 @@ function GridAppointment({ entry, gridStart, lane, span, lanes }: { entry: Entry
       title={describe(entry)}
     >
       {/*
-        The same for every appointment, wide or narrow: the client, the time, the studio and length, the status in the
-        corner. Long words wrap in smaller letters rather than being cut (the owner, 2026-11-29: "If there's too much
-        text ... make font smaller and keep valuable information visible"). The buffers are drawn outside, above and below.
+        Everything about the appointment, as Acuity's blocks have it (the owner, 2026-11-30: "acuity one have much more
+        information by the block ... they have a scroll option ... if all the info doesn't fit"): the client and the
+        time, the studio and length with the session and the add-ons, then the note. The status and the "$" sit in the
+        top right corner. What does not fit is a scroll away inside the block; the whole of it is also its title and
+        its pop-up. The buffers are drawn outside, above and below.
       */}
       <span className="cal-appt-in">
-        <StatusMark label={entry.label} />
-        <span className="cal-appt-name">{entry.customerName}</span>
-        <span className="cal-appt-time">{shortSpan(entry)}</span>
-        <span className="cal-appt-what">{whatAndHowLong(entry)}</span>
-        {entry.photography && <span className="cal-tag">{SERVICE_WORDS[entry.photography].name}</span>}
+        <span className="cal-appt-marks">
+          <MoneyMark entry={entry} />
+          <StatusMark label={entry.label} />
+        </span>
+        <span className="cal-appt-line">
+          <span className="cal-appt-name">{entry.customerName}</span> <span className="cal-appt-time">{shortSpan(entry)}</span>
+        </span>
+        <span className="cal-appt-line">
+          <span className="cal-appt-what">{whatAndHowLong(entry)}</span>
+          {entry.photography && (
+            <>
+              {" "}
+              <span className="cal-tag">{SERVICE_WORDS[entry.photography].name}</span>
+            </>
+          )}
+          {entry.addons.length > 0 && <span className="cal-appt-addons"> + {addonsText(entry)}</span>}
+        </span>
+        {entry.notes && <span className="cal-appt-line cal-appt-note">{entry.notes}</span>}
       </span>
     </Link>
   );
+}
+
+/**
+ * The hours a column is closed: before the first of its studios opens, between them, and after the last closes, in
+ * grey (the owner, 2026-11-30: "I like how the time before openning and after closing times is blocked with gray").
+ * A day none of them opens is grey all day.
+ */
+function ClosedHours({ day, studios, start, end }: { day: IsoDate; studios: CatalogStudio[]; start: number; end: number }) {
+  const open = studios.map((studio) => studio.hours[isoWeekday(day)]).filter((hours) => hours !== undefined);
+  return closedSpans(open, start, end).map((span) => <div key={span.from} className="cal-closed" style={place(span.from - start, span.to - span.from)} aria-hidden="true" />);
 }
 
 /** An appointment's places among the lanes: one for each run of studios side by side that it holds. */
@@ -549,12 +605,25 @@ function Week({
 }) {
   const ofDay = (day: IsoDate) => entries.filter((entry) => entry.date === day);
   const { start, end } = gridHours(days, studios, entries, blocks);
+  // Each day's appointments and blocked times, and the places they take side by side.
+  const laid = days.map((day) => {
+    const dayBlocks = blocks.filter((block) => block.date === day);
+    const dayEntries = ofDay(day);
+    const places = overlapColumns([...dayBlocks, ...dayEntries], BUFFER_SHOWN_MINUTES);
+    return { day, dayBlocks, dayEntries, places, lanes: Math.max(1, ...places.map((where) => where.columns)) };
+  });
+  // A busy day is wider (the owner, 2026-11-30, the blocks as readable as Acuity's): up to 88 pixels for each
+  // appointment side by side, the share of the week its lanes are when the screen has less, the quiet days the rest.
+  const allLanes = laid.reduce((sum, { lanes }) => sum + lanes, 0);
+  const dayColumns = laid
+    .map(({ lanes }) => (lanes < 2 ? "minmax(0, 1fr)" : `minmax(calc(${lanes} * min(88px, (100% - var(--axis)) / ${allLanes})), 1fr)`))
+    .join(" ");
   return (
     <>
       {/* The grid, for screens wide enough for the days side by side: seven on a computer, four or three on an upright iPad. */}
       <div
         className={`cal-grid cal-week${part === "all" ? "" : " cal-week-part"}${small(ppm) ? " cal-small" : ""}`}
-        style={{ "--days": days.length, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}
+        style={{ "--days": days.length, "--day-columns": dayColumns, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}
       >
         <div className="cal-head">
           <span />
@@ -567,15 +636,13 @@ function Week({
         </div>
         <div className="cal-body">
           <HourAxis start={start} end={end} />
-          {days.map((day) => {
+          {laid.map(({ day, dayBlocks, dayEntries, places }) => {
             // Each appointment and each blocked time as wide as the day, unless it overlaps another in time (the owner,
             // 2026-11-28: a booking of one studio was too narrow to read the client's name). The studio is in its colour
             // and its words.
-            const dayBlocks = blocks.filter((block) => block.date === day);
-            const dayEntries = ofDay(day);
-            const places = overlapColumns([...dayBlocks, ...dayEntries], BUFFER_SHOWN_MINUTES);
             return (
               <div key={day} className={`cal-col${visible.has(day) ? "" : " unseen"}`} style={place(0, end - start)}>
+                {visible.has(day) && <ClosedHours day={day} studios={studios} start={start} end={end} />}
                 {dayBlocks.map((block, index) => (
                   <GridBlock
                     key={index}
@@ -655,8 +722,12 @@ function AgendaList({
                       <Link href={entry.openHref} scroll={false}>
                         <span className="cal-agenda-time">{shortSpan(entry)}</span>
                         <strong>{entry.customerName}</strong>
-                        <span>{whatAndHowLong(entry)}</span>
+                        <span>
+                          {whatAndHowLong(entry)}
+                          {entry.addons.length > 0 && ` + ${addonsText(entry)}`}
+                        </span>
                       </Link>
+                      <MoneyMark entry={entry} />
                       <StatusMark label={entry.label} />
                     </li>
                   ))}
@@ -703,6 +774,7 @@ function Day({
         <HourAxis start={start} end={end} />
         {studios.map((studio) => (
           <div key={studio.id} className="cal-col" style={place(0, end - start)}>
+            <ClosedHours day={date} studios={[studio]} start={start} end={end} />
             {blocks
               .filter((block) => block.studioId === studio.id)
               .map((block, index) => (
