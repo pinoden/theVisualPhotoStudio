@@ -2,6 +2,7 @@ import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "@ca
 import { durationLabel } from "@/lib/domain/time";
 import type { Business } from "@/lib/site/frame";
 import type { AcceptedText } from "./booking-forms";
+import type { SignedRecord } from "./signed-record";
 import { RECEIPT_STATUS_TEXT, REFUND_STATE_WORDS, type Receipt, type YearStatement } from "./receipts";
 import { formatDay, formatInstant, formatRange } from "./tz";
 
@@ -297,6 +298,25 @@ export function acceptedLines(html: string): { kind: "heading" | "item" | "parag
     );
 }
 
+/** The words of one acceptance, under its title. */
+function drawAcceptedWords(sheet: Sheet, text: AcceptedText): void {
+  for (const paragraph of text.paragraphs ?? []) {
+    sheet.text(paragraph);
+    sheet.space(6);
+  }
+  for (const line of text.html === null ? [] : acceptedLines(text.html)) {
+    if (line.kind === "heading") {
+      sheet.space(8);
+      sheet.text(line.text, { size: 12, bold: true });
+    } else if (line.kind === "item") {
+      sheet.text(`•  ${line.text}`, { indent: 10 });
+    } else {
+      sheet.text(line.text);
+      sheet.space(4);
+    }
+  }
+}
+
 /** The policies or an agreement as a client accepted them, with who accepted them, for which booking and when. */
 export function acceptedPdf(text: AcceptedText, booking: { ref: string; customerName: string }, business: Business): Promise<Uint8Array> {
   return build(
@@ -307,23 +327,52 @@ export function acceptedPdf(text: AcceptedText, booking: { ref: string; customer
       if (text.note) sheet.text(text.note, { soft: true });
       sheet.space(6);
       sheet.rule();
-      for (const paragraph of text.paragraphs ?? []) {
-        sheet.text(paragraph);
-        sheet.space(6);
-      }
-      for (const line of text.html === null ? [] : acceptedLines(text.html)) {
-        if (line.kind === "heading") {
-          sheet.space(8);
-          sheet.text(line.text, { size: 12, bold: true });
-        } else if (line.kind === "item") {
-          sheet.text(`•  ${line.text}`, { indent: 10 });
-        } else {
-          sheet.text(line.text);
-          sheet.space(4);
-        }
-      }
+      drawAcceptedWords(sheet, text);
     },
     `${text.title}, version ${text.versionNumber}, ${booking.ref}`,
+    business,
+  );
+}
+
+/**
+ * Everything a booking's client signed at checkout, in one file (the owners' Website Fixes of 2026-11-30, item 9:
+ * "Include a "Download PDF" button so I can easily submit the signed agreement to Square in case of a dispute"): who,
+ * which booking and when, the statements they initialed with their initials, their answers, then each agreement and
+ * the policies in the very words they were shown, each on a page of its own.
+ */
+export function signedPdf(record: SignedRecord, business: Business): Promise<Uint8Array> {
+  return build(
+    (sheet) => {
+      letterhead(sheet, "Signed agreements", business);
+      sheet.text(`Booking ${record.ref}: ${record.what}, ${record.when}`, { size: 12, bold: true });
+      sheet.text(`Client: ${record.customerName}, ${record.customerEmail}`);
+      sheet.text(record.acceptedAt ? `Accepted online: ${formatInstant(new Date(record.acceptedAt))} (Eastern Time)` : "Booked by the studio: nothing was accepted online.");
+      sheet.space(8);
+      if (record.initialed.length > 0) {
+        sheet.text("Initialed", { size: 12, bold: true });
+        for (const item of record.initialed) sheet.text(`[${item.initials}]  ${item.words}`, { indent: 10 });
+        sheet.space(8);
+      }
+      if (record.answers.length > 0) {
+        sheet.text("Answers", { size: 12, bold: true });
+        for (const answer of record.answers) sheet.text(`${answer.label}: ${answer.answer}`, { indent: 10 });
+        sheet.space(8);
+      }
+      if (record.documents.length > 0) {
+        sheet.text("Accepted", { size: 12, bold: true });
+        for (const text of record.documents) sheet.text(`${text.title}, version ${text.versionNumber}, accepted ${formatInstant(new Date(text.acceptedAt))}`, { indent: 10 });
+      }
+      for (const text of record.documents) {
+        sheet.newPage();
+        sheet.text(text.title, { size: 14, bold: true });
+        sheet.text(`Version ${text.versionNumber}, accepted by ${record.customerName} for booking ${record.ref}, ${formatInstant(new Date(text.acceptedAt))}.`, { soft: true });
+        if (text.note) sheet.text(text.note, { soft: true });
+        sheet.space(6);
+        sheet.rule();
+        drawAcceptedWords(sheet, text);
+      }
+    },
+    `Signed agreements, ${record.ref}`,
     business,
   );
 }

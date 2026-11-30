@@ -27,6 +27,8 @@ export interface UsablePromo extends PromoDef {
   photographyOnly: boolean;
   source: PromoSource;
   rescheduleGeneration: number;
+  /** The booking it was issued for (a reschedule code's: the booking moved). */
+  originBookingId?: string | null;
 }
 
 export type PromoProblem = "not_found" | "expired" | "used_up" | "wrong_email";
@@ -79,6 +81,7 @@ export async function findUsablePromo(
       photographyOnly: row.photographyOnly,
       source: row.source,
       rescheduleGeneration: row.rescheduleGeneration,
+      originBookingId: row.originBookingId,
       days: readPromoDays(row.bookingDays),
     },
   };

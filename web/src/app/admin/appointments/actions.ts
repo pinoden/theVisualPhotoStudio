@@ -17,6 +17,7 @@ import { flushEmailsSoon, ownerNotifyEmail, payLinkDeps, siteUrl } from "@/serve
 import { requireOwner, requireStaff } from "@/server/session";
 import { recordHandRefund, recordStudioPayment, voidStudioPayment } from "@/server/studio-payments";
 import { formatInstant } from "@/server/tz";
+import { addNote, deleteNote, editNote } from "@/server/booking-notes";
 
 /**
  * What both levels of the admin can do with one appointment. Every action
@@ -445,4 +446,34 @@ export async function cancelPayLinkAction(formData: FormData): Promise<void> {
         : "The payment link was cancelled. It can no longer be paid.",
     ),
   );
+}
+
+// ── The team's internal notes (the owners' Website Fixes of 2026-11-30, item 8) ──
+
+/** Back to where the note was written, with the answer as the page's message, at the notes. */
+const notesBack = (formData: FormData, ref: string) => backTo(formData, ref);
+const toNotes = (back: string, ok: boolean, text: string) => `${withMessage(back, ok ? "notice" : "error", text)}#internal-notes`;
+
+export async function addNoteAction(formData: FormData): Promise<void> {
+  const ref = formText(formData.get("ref"));
+  const back = notesBack(formData, ref);
+  const viewer = await requireStaff(back);
+  const result = await addNote(await getDb(), viewer, ref, formText(formData.get("body")), new Date());
+  redirect(toNotes(back, result.ok, result.ok ? "Note added." : result.message));
+}
+
+export async function editNoteAction(formData: FormData): Promise<void> {
+  const ref = formText(formData.get("ref"));
+  const back = notesBack(formData, ref);
+  const viewer = await requireStaff(back);
+  const result = await editNote(await getDb(), viewer, ref, formText(formData.get("noteId")), formText(formData.get("body")), new Date());
+  redirect(toNotes(back, result.ok, result.ok ? "Note saved." : result.message));
+}
+
+export async function deleteNoteAction(formData: FormData): Promise<void> {
+  const ref = formText(formData.get("ref"));
+  const back = notesBack(formData, ref);
+  const viewer = await requireStaff(back);
+  const result = await deleteNote(await getDb(), viewer, ref, formText(formData.get("noteId")));
+  redirect(toNotes(back, result.ok, result.ok ? "Note deleted." : result.message));
 }

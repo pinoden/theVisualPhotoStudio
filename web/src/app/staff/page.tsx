@@ -163,7 +163,18 @@ async function DaySheet({ searchParams }: Pick<PageProps<"/staff">, "searchParam
                         </div>
                       ))}
                       {entry.photography && <div>{SERVICE_WORDS[entry.photography].Session}</div>}
-                      {entry.notes && <div style={{ fontStyle: "italic" }}>{entry.notes}</div>}
+                      {entry.notes && (
+                        <div style={{ fontStyle: "italic" }}>
+                          <span className="visually-hidden">The client&rsquo;s notes: </span>
+                          {entry.notes}
+                        </div>
+                      )}
+                      {/* The team's own notes, apart from the client's (item 8). */}
+                      {entry.internalNotes.map((note) => (
+                        <div key={note.id} className="day-sheet-note">
+                          <strong>Note</strong> ({note.authorName.replace(/ \(.*\)$/, "")}): {note.body}
+                        </div>
+                      ))}
                     </td>
                     <td>
                       <StatusBadge label={entry.label} />

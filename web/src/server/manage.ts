@@ -22,12 +22,10 @@ import {
 } from "@/lib/domain/policy";
 import { WEEKDAYS_ONLY } from "@/lib/domain/promo-days";
 import type { AuthUser } from "./auth";
-import { isBookingRef, tokenMatches, toBookingViews } from "./bookings";
+import { isBookingRef, tokenMatches } from "./bookings";
 import {
   cancellationEmail,
   codeRefundEmail,
-  moveRequestReceivedEmail,
-  moveRequestStudioEmail,
   ownerHandRefundNotice,
   ownerRefundNotice,
   ownerRefundWaitingNotice,
@@ -267,11 +265,16 @@ export async function getManageOptions(db: DbLike, ref: string, actor: Actor, no
 /** The same options in words, ready to show next to the buttons. */
 export interface ManageChoices {
   cancel: { allowed: boolean; text: string };
-  /** `offered` is false when the owner has switched moving off: there is then nothing to show. */
-  reschedule: { allowed: boolean; text: string; offered: boolean };
-  /** Asking the studio to move it (question 20): set by `getManageChoices`, which knows the booking. */
-  request?: { allowed: boolean; text: string };
+  /**
+   * `offered` is false when the owner has switched moving off: there is then no Reschedule button. `contact` is true
+   * when it cannot be moved online but the studio can move it: the client is asked to call, text or write (the owners'
+   * Website Fixes of 2026-11-30, item 18, in place of a request sent through the website).
+   */
+  reschedule: { allowed: boolean; text: string; offered: boolean; contact: boolean };
 }
+
+/** The reasons a booking is not moved online that the studio can still move it for: the client is asked to contact it. */
+const ASK_THE_STUDIO: ReadonlySet<RescheduleBlock> = new Set(["not_offered", "too_late", "limit_reached", "membership"]);
 
 /** `heldCents`: what the booking's card holds, not taken yet, which the words say what becomes of. */
 function describeManageOptions(options: ManageOptions, settings: Settings, heldCents = 0, place = "at the studio"): ManageChoices {
@@ -280,10 +283,11 @@ function describeManageOptions(options: ManageOptions, settings: Settings, heldC
       ? { allowed: true, text: cancelOutcomeText(options.cancel, settings, {}, heldCents, place) }
       : { allowed: false, text: cancelBlockText(options.cancel.reason) },
     reschedule: options.reschedule.allowed
-      ? { allowed: true, offered: true, text: rescheduleOfferText(options.reschedule, settings) }
+      ? { allowed: true, offered: true, contact: false, text: rescheduleOfferText(options.reschedule, settings) }
       : {
           allowed: false,
           offered: options.reschedule.reason !== "not_offered",
+          contact: ASK_THE_STUDIO.has(options.reschedule.reason),
           text: rescheduleBlockText(options.reschedule.reason, settings, heldCents),
         },
   };
@@ -321,93 +325,7 @@ export async function getManageChoices(db: DbLike, ref: string, actor: Actor, no
   return {
     ...choices,
     cancel: more.length > 0 ? { ...choices.cancel, text: [choices.cancel.text, ...more].filter(Boolean).join(" ") } : choices.cancel,
-    request: moveRequestChoice(context.booking, now),
   };
-}
-
-// ── Asking the studio to move a booking ──────────────────────────────────────
-
-/** The longest message a client can send with a request to move a booking. */
-export const MOVE_REQUEST_MAX = 1000;
-
-const ALREADY_ASKED = "You have asked the studio to move this booking. The studio will contact you to agree a new time.";
-
-/**
- * Whether the client can ask the studio to move the booking now, in words. Beside the instant reschedule code, not
- * in its place (question 20 of 2026-11-17): offered until the visit starts, whatever the booking's terms say about
- * moving online, because the studio decides.
- */
-function moveRequestChoice(booking: Pick<BookingRow, "status" | "label" | "startAt">, now: Date): { allowed: boolean; text: string } {
-  if (booking.status !== "confirmed" || now.getTime() >= booking.startAt.getTime()) return { allowed: false, text: "" };
-  if (booking.label === "reschedule_pending") return { allowed: false, text: ALREADY_ASKED };
-  return {
-    allowed: true,
-    text: "Tell the studio when would suit you instead. The studio contacts you to agree a new time, and your booking stays as it is until it is moved.",
-  };
-}
-
-export type MoveRequestResult =
-  | { ok: true }
-  | { ok: false; code: "not_found" | "not_confirmed" | "already_started" | "already_asked" | "bad_message"; message: string };
-
-/**
- * A client asks the studio to move their booking. The booking is marked Reschedule Pending, which keeps its time, keeps
- * the scheduled task from completing it and the reminder from being sent; its history says what the client wrote. The
- * studio is emailed, with a reply that reaches the client, and the client gets a copy. The studio then moves it on the
- * appointment's page (a move the client asked for), or takes the label off.
- */
-export async function askStudioToMove(
-  db: Db,
-  ref: string,
-  actor: Actor,
-  message: string,
-  deps: Pick<ManageDeps, "now" | "ownerEmail" | "baseUrl">,
-): Promise<MoveRequestResult> {
-  const notFound = { ok: false as const, code: "not_found" as const, message: "Booking not found." };
-  if (!isBookingRef(ref)) return notFound;
-  const text = message.trim();
-  if (!text) return { ok: false, code: "bad_message", message: "Say when would suit you, so that the studio can find a time." };
-  if (text.length > MOVE_REQUEST_MAX) return { ok: false, code: "bad_message", message: `Please keep it to ${MOVE_REQUEST_MAX} characters.` };
-
-  return db.transaction(async (tx): Promise<MoveRequestResult> => {
-    // Locked, so that two presses at once send one request.
-    const [booking] = await tx.select().from(bookings).where(eq(bookings.ref, ref)).for("update").limit(1);
-    if (!booking || !mayAct(booking, actor)) return notFound;
-    if (booking.status !== "confirmed") return { ok: false, code: "not_confirmed", message: endedText(booking) };
-    if (deps.now.getTime() >= booking.startAt.getTime()) {
-      return { ok: false, code: "already_started", message: "This booking has started. Please talk to the studio." };
-    }
-    if (booking.label === "reschedule_pending") return { ok: false, code: "already_asked", message: ALREADY_ASKED };
-
-    await tx.update(bookings).set({ label: "reschedule_pending" }).where(eq(bookings.id, booking.id));
-    await recordEvent(tx, {
-      bookingId: booking.id,
-      from: labelOf(booking),
-      to: "reschedule_pending",
-      actor: actor.kind === "owner" ? BY_STUDIO : BY_CUSTOMER,
-      at: deps.now,
-      note: `The client asked the studio to move it: ${text}`,
-    });
-    const [view] = await toBookingViews(tx, [booking], deps.now);
-    const when = formatInstant(booking.startAt);
-    if (deps.ownerEmail) {
-      await queueEmail(
-        tx,
-        moveRequestStudioEmail({
-          to: deps.ownerEmail,
-          client: { name: booking.customerName, email: booking.customerEmail, phone: booking.customerPhone },
-          ref: booking.ref,
-          studios: view.studios.map((studio) => studio.name).join(" + "),
-          when,
-          duration: durationLabel(booking.durationMinutes),
-          message: text,
-          appointmentUrl: `${deps.baseUrl.replace(/\/$/, "")}/admin/appointments/${booking.ref}`,
-        }),
-      );
-    }
-    await queueEmail(tx, moveRequestReceivedEmail({ to: booking.customerEmail, name: booking.customerName, ref: booking.ref, when, message: text }));
-    return { ok: true };
-  });
 }
 
 const NOT_CHANGEABLE = "This booking can no longer be changed.";
@@ -443,20 +361,20 @@ function rescheduleBlockText(
 ): string {
   switch (reason) {
     case "membership":
-      return `A booking made with membership hours is moved by cancelling it and booking the new time: its hours go back to your membership when it is cancelled at least ${hoursInWords(settings.memberReturnHours)} before it starts. Or ask the studio to move it.`;
+      return `A booking made with membership hours is moved by cancelling it and booking the new time: its hours go back to your membership when it is cancelled at least ${hoursInWords(settings.memberReturnHours)} before it starts.`;
     case "already_started":
       return "This booking has already started.";
     case "not_confirmed":
       return NOT_CHANGEABLE;
     case "not_offered":
-      return "Bookings cannot be moved online. Please call the studio.";
+      return "Bookings cannot be moved online.";
     case "too_late":
-      return `Bookings can be moved online until ${hoursInWords(settings.rescheduleCutoffHours)} before they start. Please call the studio.`;
+      return `Bookings can be moved online until ${hoursInWords(settings.rescheduleCutoffHours)} before they start.`;
     case "limit_reached":
       // The owners' decision of 2026-11-20: a client moves a booking online once, and the studio makes any later move.
       return settings.rescheduleFeeCents > 0
-        ? `This booking was already moved, so it cannot be moved again online. Ask the studio to move it: each further move costs ${formatCents(settings.rescheduleFeeCents)}.`
-        : "This booking was already moved, so it cannot be moved again online. Ask the studio to move it.";
+        ? `This booking was already moved, so it cannot be moved again online. The studio can move it for you: each further move costs ${formatCents(settings.rescheduleFeeCents)}.`
+        : "This booking was already moved, so it cannot be moved again online.";
     case "nothing_paid":
       // The card holds the amount, and taking it did not go through yet: it is not money paid.
       return heldCents > 0

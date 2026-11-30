@@ -27,6 +27,9 @@ import { formatInstant, formatRange, localDateOf } from "@/server/tz";
 import { ownerRefundAction } from "../../actions";
 import { AdminFrame, AdminLoading } from "../../frame";
 import { ChangeBooking } from "../ChangeBooking";
+import { InternalNotes } from "../InternalNotes";
+import { SignedAgreements } from "../SignedAgreements";
+import { signedRecordOf } from "@/server/signed-record";
 import { MoveToNewTime } from "../MoveToNewTime";
 import {
   addChargeAction,
@@ -80,6 +83,9 @@ async function AppointmentDetails({
   const moveTimes = moveDate ? await moveOptions(db, viewer, ref, moveDate, now, { anyTime }) : null;
   // An owner changes its studios, length, guests and add-ons (question 75); a booking that cannot be changed says why.
   const changing = await editOptions(db, viewer, ref, now);
+  // "View Signed Agreements" (item 9): a pop-up over the page, `?agreements=1`.
+  const page = `/admin/appointments/${encodeURIComponent(appointment.ref)}`;
+  const signed = query.agreements === "1" ? await signedRecordOf(db, appointment.ref, appointment.studios, now) : null;
 
   // Its studio's or bundle's colour, as on the calendar (the owner's admin brief of 2026-11-22, item 2). Studio names are unique.
   const allStudios = await db.select({ id: studiosTable.id, slug: studiosTable.slug, name: studiosTable.name, color: studiosTable.color }).from(studiosTable);
@@ -191,13 +197,20 @@ async function AppointmentDetails({
           )}
           {appointment.notes && (
             <>
-              <dt>Notes</dt>
+              {/* What the client typed at checkout: theirs, apart from the team's internal notes below (item 8). */}
+              <dt>The client&rsquo;s notes</dt>
               <dd style={{ whiteSpace: "pre-line" }}>{appointment.notes}</dd>
             </>
           )}
           <dt>Reference</dt>
           <dd>{appointment.ref}</dd>
         </dl>
+        {/* What the client signed and answered, in a pop-up rather than on the page (item 9). */}
+        <p className="view-signed">
+          <Link href={`${page}?agreements=1`} scroll={false} className="btn btn-outline btn-small">
+            View Signed Agreements
+          </Link>
+        </p>
         {/* The terms it was made under, which a cancellation and a move follow (question 10). */}
         <details className="booking-terms" style={{ marginBottom: ".75rem" }}>
           <summary style={{ cursor: "pointer" }}>
@@ -248,6 +261,10 @@ async function AppointmentDetails({
             </>
           )}
         </p>
+      </div>
+
+      <div className="admin-card">
+        <InternalNotes bookingRef={appointment.ref} notes={appointment.internalNotes} />
       </div>
 
       {appointment.may.setLabels && (
@@ -874,6 +891,9 @@ async function AppointmentDetails({
           </div>
         )}
       </div>
+      {signed && (
+        <SignedAgreements record={signed} closeHref={page} pdfHref={`${page}/agreements/pdf`} acceptedHref={(id) => `${page}/accepted/${id}`} />
+      )}
     </AdminFrame>
   );
 }

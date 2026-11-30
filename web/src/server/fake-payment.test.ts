@@ -8,7 +8,7 @@ import type { AuthUser } from "./auth";
 import { getBookingByToken, toBookingViews } from "./bookings";
 import { deliverPendingEmails, loginCodeEmail, queueEmail, type EmailTransport } from "./email";
 import { NOT_SENT_FAKE_PAYMENT, withFakePayments } from "./fake-payment";
-import { askStudioToMove, cancelBooking } from "./manage";
+import { cancelBooking } from "./manage";
 import { cancelMembership, joinMembership, listPlans } from "./memberships";
 import { fakePayLink, getPayPage, sendPayLink } from "./pay-links";
 import { mockProvider, resolvePayments, type PaymentProvider } from "./payments";
@@ -88,16 +88,12 @@ describe("a booking paid with the button", () => {
     expect(await deliver()).toEqual([expect.stringMatching(/^jane@example\.com: .*123456/)]);
   });
 
-  it("sends neither the reminder, the review request nor a notice to the studio that names it", async () => {
+  it("sends neither the reminder nor the review request", async () => {
     await fakeBooking();
-    // Another client, whose booking is asked to be moved (one waiting to be moved is not completed, so it is not Jane's).
-    const asked = await fakeBooking({ startMinute: h(14), customer: { name: "Sam Second", email: "sam@example.com", phone: "407-555-0122" } });
     await runScheduledTasks(world.db, { ...deps(hoursAfter(START, -20)), email: null });
-    expectOk(await askStudioToMove(world.db, asked.ref, { kind: "token", token: asked.manageToken }, "Could we come an hour later?", deps(hoursAfter(START, -20))));
     await runScheduledTasks(world.db, { ...deps(hoursAfter(START, 30)), email: null });
     const queued = await outbox();
-    expect(queued.map((row) => row.kind)).toEqual(expect.arrayContaining(["booking_confirmation", "booking_reminder", "review_request", "move_request_studio", "move_request_received"]));
-    expect(queued.some((row) => row.toEmail === OWNER_EMAIL)).toBe(true);
+    expect(queued.map((row) => row.kind)).toEqual(expect.arrayContaining(["booking_confirmation", "booking_reminder", "review_request"]));
     expect(await deliver(hoursAfter(START, 30))).toEqual([]);
     expect(await heldKinds()).toHaveLength(queued.length);
   });

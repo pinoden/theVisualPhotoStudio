@@ -5,6 +5,7 @@ import type { DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
 import { durationLabel, isIsoDate, type IsoDate } from "@/lib/domain/time";
+import { notesByBooking, type BookingNote } from "./booking-notes";
 import type { AuthUser } from "./auth";
 import { loadSettings } from "./settings";
 import { dayBoundsUtc, formatRange } from "./tz";
@@ -28,7 +29,10 @@ export interface DaySheetEntry {
   customerPhone: string | null;
   customerEmail: string | null;
   addons: { name: string; quantity: number }[];
+  /** What the client typed at checkout. */
   notes: string;
+  /** The team's internal notes (item 8), oldest first. */
+  internalNotes: BookingNote[];
   status: "confirmed" | "completed" | "no_show";
   /** The status label shown for it. */
   label: LabelKey;
@@ -94,6 +98,7 @@ export async function getDaySheet(db: DbLike, viewer: AuthUser, date: string): P
       .where(inArray(studioHolds.bookingId, ids)),
     db.select().from(bookingAddons).where(inArray(bookingAddons.bookingId, ids)),
   ]);
+  const internal = await notesByBooking(db, ids);
   const serviceOf = new Map((await db.select({ id: photographers.id, service: photographers.service }).from(photographers)).map((person) => [person.id, person.service] as const));
 
   return {
@@ -113,6 +118,7 @@ export async function getDaySheet(db: DbLike, viewer: AuthUser, date: string): P
       customerEmail: showContact ? b.customerEmail : null,
       addons: addonRows.filter((a) => a.bookingId === b.id).map((a) => ({ name: a.name, quantity: a.quantity })),
       notes: b.notes,
+      internalNotes: internal.get(b.id) ?? [],
       status: b.status as DaySheetEntry["status"],
       label: labelOf(b),
       photography: b.photographerId === null ? (false as const) : (serviceOf.get(b.photographerId) ?? ("photography" as const)),

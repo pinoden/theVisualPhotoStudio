@@ -338,45 +338,6 @@ export function bookingConfirmationEmail(input: {
   );
 }
 
-/**
- * A client asked the studio to move their booking (question 20 of 2026-11-17): to the studio, with what the client
- * wrote and a reply that reaches the client.
- */
-export function moveRequestStudioEmail(input: {
-  to: string;
-  client: { name: string; email: string; phone: string };
-  ref: string;
-  studios: string;
-  when: string;
-  duration: string;
-  message: string;
-  appointmentUrl: string;
-}): QueuedEmail {
-  return written(
-    "move_request_studio",
-    { to: input.to, kind: "move_request_studio", replyTo: input.client.email },
-    {
-      client_name: input.client.name,
-      reference: input.ref,
-      studios: input.studios,
-      when: input.when,
-      duration: input.duration,
-      client: `${input.client.name}, ${input.client.email}${input.client.phone ? `, ${input.client.phone}` : ""}`,
-      message: input.message,
-      appointment_link: input.appointmentUrl,
-    },
-  );
-}
-
-/** The client's copy of their request to move a booking. */
-export function moveRequestReceivedEmail(input: { to: string; name: string; ref: string; when: string; message: string }): QueuedEmail {
-  return written(
-    "move_request_received",
-    { to: input.to, kind: "move_request_received" },
-    { name: input.name, reference: input.ref, when: input.when, message: input.message },
-  );
-}
-
 /** The reminder before a visit (`queueReminders` in tasks.ts), with how to get in as it is now. */
 export function bookingReminderEmail(input: {
   to: string;

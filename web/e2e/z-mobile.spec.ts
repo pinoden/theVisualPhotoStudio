@@ -362,14 +362,17 @@ test("the admin calendar on an iPad: weeks from Monday, a booking of one studio 
   await expect(week).toBeHidden();
   await page.setViewportSize({ width: 820, height: 1180 });
 
-  // The Day view's studios stay at the top, under the site's header, while it scrolls.
-  await page.goto(`/admin/calendar?view=day&date=${day}`);
-  const head = page.locator(".cal-day .cal-head");
+  // The Day view's studios stay at the top of the grid, and its hours at its left, while the grid scrolls inside its
+  // own box (the owners' Website Fixes of 2026-11-30, item 10: "Keep the time column fixed while scrolling").
+  // At 2×, so that the day is taller than the box and scrolls in it.
+  await page.goto(`/admin/calendar?view=day&date=${day}&zoom=2`);
+  const grid = page.locator(".cal-day");
+  const head = grid.locator(".cal-head");
   await expect(head).toBeVisible();
   await expect(head).toContainText("Studio Blanche");
-  await page.mouse.move(400, 600);
-  await page.mouse.wheel(0, 900);
-  await expect.poll(async () => Math.round((await head.boundingBox())?.y ?? -1)).toBe(72);
+  await grid.evaluate((box) => box.scrollBy(0, 900));
+  await expect.poll(async () => Math.round((await head.boundingBox())?.y ?? -1) - Math.round((await grid.boundingBox())?.y ?? 0)).toBeLessThanOrEqual(1);
+  await expect.poll(() => grid.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
 });
 
 // A whole booking on three iPhones, from the smallest up. Each on a day of its own: 70, 77 and 84 days ahead (the
@@ -645,7 +648,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
 
   // The week on a phone is a list, day by day, with each appointment a row that can be tapped.
   const row = onScreen(page.locator(".cal-agenda li", { hasText: "Mia Mobile" }));
-  await expect(row).toContainText("9:15a - 10:45a");
+  await expect(row).toContainText("9:15 am - 10:45 am");
   await expect(row).toContainText("Paris · 1.5 hours");
   // A tick in a box, not the word (the owner, 2026-11-29).
   await expect(row.getByRole("img", { name: "Confirmed" })).toHaveText("✓");
@@ -677,7 +680,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   await expect(page).toHaveURL(new RegExp(`view=agenda&date=${day}`));
   // Mia's first appointment is on the day the agenda starts from; another of hers comes later in the two weeks.
   const listed = onScreen(page.locator(".cal-agenda-view li", { hasText: "Mia Mobile" })).first();
-  await expect(listed).toContainText("9:15a - 10:45a");
+  await expect(listed).toContainText("9:15 am - 10:45 am");
   await expect(onScreen(page.locator(".cal-agenda-view li", { hasText: LONG_CLIENT })).first()).toBeVisible();
   await expect(onScreen(page.locator(".cal-count"))).toHaveText(/^\d+ appointments? in these 14 days$/);
   await expectFits(page, "the calendar's agenda");

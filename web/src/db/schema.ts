@@ -671,6 +671,31 @@ export const bookingEvents = pgTable(
   (t) => [index("booking_events_booking_idx").on(t.bookingId, t.at)],
 );
 
+/**
+ * The team's own notes on an appointment (the owners' Website Fixes of 2026-11-30, item 8: "The Notes section should be
+ * for internal use only"): written, changed and deleted by owners and staff who may open the appointment, each with who
+ * wrote it and when, never shown to the client. `bookings.notes` stays what the client typed at checkout. A booking
+ * made with a reschedule code gets copies of the notes of the booking it was moved from (src/server/booking-notes.ts).
+ */
+export const bookingNotes = pgTable(
+  "booking_notes",
+  {
+    id: id(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    /** Who wrote it: their account, and their name as it was then (kept when the account goes). */
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull(),
+    createdAt: createdAt(),
+    /** The last change, and by whom; null while it is as written. */
+    editedAt: ts("edited_at"),
+    editedBy: text("edited_by"),
+  },
+  (t) => [index("booking_notes_booking_idx").on(t.bookingId, t.createdAt)],
+);
+
 /** An owner-made block of time (maintenance, private event). */
 export const blocks = pgTable(
   "blocks",
