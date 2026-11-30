@@ -8,6 +8,7 @@ import { requireOwner } from "@/server/session";
 import { ACCESS_INSTRUCTIONS_MAX, loadAccessInstructions, loadContactInbox, loadSettings, NUMBER_SETTING_RANGES } from "@/server/settings";
 import { formatInstant } from "@/server/tz";
 import { saveAccessInstructionsAction, saveContactInboxAction, saveSettingsAction } from "../actions";
+import { anchorOf } from "../admin-pages";
 import { AdminFrame, AdminLoading } from "../frame";
 import { SETTING_GROUPS } from "./fields";
 
@@ -64,7 +65,7 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
         </button>
       </form>
 
-      <form action={saveAccessInstructionsAction} className="admin-card">
+      <form action={saveAccessInstructionsAction} className="admin-card" id="getting-in">
         <h3>Getting in</h3>
         <label className="form-label" htmlFor="accessInstructions">
           How customers get into the building
@@ -89,7 +90,7 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
 
       <form action={saveSettingsAction}>
         {SETTING_GROUPS.map((group) => (
-          <div className="admin-card" key={group.title}>
+          <div className="admin-card" key={group.title} id={anchorOf(group.title)}>
             <h3>{group.title}</h3>
             {group.title.startsWith("Loyalty") && (
               <>

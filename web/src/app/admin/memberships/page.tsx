@@ -96,7 +96,7 @@ async function Memberships({ searchParams }: Pick<PageProps<"/admin/memberships"
 
   return (
     <AdminFrame active="/admin/memberships" title="Memberships" query={await searchParams}>
-      <div className="admin-card">
+      <div className="admin-card" id="members">
         <h3>Members</h3>
         {started.length === 0 ? (
           <p style={{ marginBottom: 0 }}>
@@ -154,7 +154,7 @@ async function Memberships({ searchParams }: Pick<PageProps<"/admin/memberships"
           </details>
         )}
       </div>
-      <div className="admin-card">
+      <div className="admin-card" id="plans">
         <h3>Plans</h3>
         <p style={HELP}>
           Each plan gives studio hours every month for a monthly price, in one studio or in the studios of a bundle,

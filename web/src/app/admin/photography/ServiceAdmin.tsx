@@ -85,7 +85,7 @@ export async function ServiceAdmin({ service, searchParams }: { service: Service
         </div>
       ) : (
         <>
-          <div className="admin-card">
+          <div className="admin-card" id="working-hours">
             <h3>Working hours</h3>
             <p style={{ fontSize: ".875rem" }}>
               The hours {photographer.name.startsWith("In-house ") ? `the ${words.person} is` : `${photographer.name} is`} ready to work, by day of the week.
@@ -146,7 +146,7 @@ export async function ServiceAdmin({ service, searchParams }: { service: Service
             </form>
           </div>
 
-          <div className="admin-card">
+          <div className="admin-card" id="blocked-time">
             <h3>Blocked time</h3>
             <p style={{ fontSize: ".875rem" }}>
               Time when the {words.person} cannot take a session: days off, a holiday, a job elsewhere. Clients are

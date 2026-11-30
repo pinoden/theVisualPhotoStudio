@@ -48,7 +48,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
 
   return (
     <AdminFrame active="/admin/prices" title="Prices" query={query}>
-      <div className="admin-card">
+      <div className="admin-card" id="how-prices-work">
         <h3>How prices work</h3>
         <p style={{ fontSize: ".875rem", margin: 0 }}>
           Each studio has a price for every duration it offers, once for Monday to Friday and once for Saturday and
@@ -115,7 +115,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
 
       <SalesCard sales={catalog.sales} catalog={catalog} today={today} editing={editingSale} />
 
-      <div className="admin-card">
+      <div className="admin-card" id="sales-tax-card">
         <h3>Sales tax</h3>
         <p style={{ fontSize: ".875rem" }}>
           Every price on the website is shown without tax. With a rate here, the tax is added as a line of its own on
@@ -406,7 +406,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
         ))}
       </div>
 
-      <div className="admin-card">
+      <div className="admin-card" id="special-dates">
         <h3>Holidays and special dates</h3>
         <p style={{ fontSize: ".875rem" }}>Charge weekend prices on a weekday (a holiday), or weekday prices on a weekend day.</p>
         <form action={specialDateAction} className="admin-form-row">
