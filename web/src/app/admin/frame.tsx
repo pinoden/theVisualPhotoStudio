@@ -89,7 +89,8 @@ export async function AdminFrame({
     <div id="admin-layout" className={`admin-layout${wide ? " admin-layout-wide" : ""}${menuHidden ? " admin-menu-hidden" : ""}`}>
       <aside className="admin-sidebar" id="admin-sidebar">
         <div className="admin-sidebar-logo">Studio Admin</div>
-        <nav className="admin-nav">
+        {/* One row that slides sideways on a phone on its side (globals.css). */}
+        <nav className="admin-nav" data-scrolls-sideways="">
           {links.map((link) => (
             <Link key={link.href} href={link.href} className={link.href === active ? "active" : undefined}>
               {link.label}

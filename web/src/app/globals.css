@@ -1557,10 +1557,28 @@ button { font-family: inherit; }
   padding: .15rem .5rem; background: var(--color-cream); border: 1px solid var(--color-border); font-size: .8rem;
 }
 .chip button { background: none; border: none; cursor: pointer; color: #8b2020; padding: 0; font-size: .9rem; line-height: 1; }
-@media (max-width: 800px) {
+/* A phone, upright or on its side (the owner, 2026-11-29: "Admin menu on the phone looks off, arrange it"): the menu
+   above the page, its links in even columns, two on an upright iPhone and more as the screen widens, each a whole
+   cell to press. On its side a phone is wider than 800 pixels but too short for a menu beside the page. */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   .admin-layout { flex-direction: column; }
   .admin-sidebar { width: 100%; }
-  .admin-nav { display: flex; flex-wrap: wrap; }
+  .admin-sidebar-logo { padding: .75rem 1rem; font-size: 1rem; }
+  .admin-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 45%), 1fr));
+    gap: 1px;
+    padding-bottom: .5rem;
+  }
+  .admin-nav a { min-height: 44px; padding: .5rem .85rem; font-size: .82rem; line-height: 1.25; }
+}
+/* On its side a phone is less than 400 pixels high: the menu is one row, which slides sideways, the page's own link
+   brought into view (MenuToggle), so the calendar starts on the first screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .admin-sidebar-logo { display: none; }
+  .admin-nav { display: flex; overflow-x: auto; padding-bottom: 0; scrollbar-width: thin; }
+  .admin-nav a { flex: 0 0 auto; white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
+  .admin-nav a.active { border-bottom-color: var(--color-rose); }
 }
 .data-table-wrap { overflow-x: auto; }
 
@@ -2072,6 +2090,13 @@ button { font-family: inherit; }
 @media (min-width: 700px) and (max-width: 900px) {
   .cal-week.cal-week-part { display: block; }
   .cal-week-part + .cal-agenda { display: none; }
+}
+/* A phone on its side (the owner, 2026-11-29: "you can't look into the calendar if you hold iPhone horizontally - we
+   should be able to have 3/4/7 day view"): the whole week, Mon–Thu and Fri–Sun all as a grid, from the smallest iPhone
+   on its side (667 pixels) up. Upright, a phone keeps the list. */
+@media (min-width: 600px) and (max-width: 900px) and (orientation: landscape) {
+  .cal-week { display: block; }
+  .cal-week + .cal-agenda { display: none; }
 }
 /* The days' and the studios' names stay in view under the site's header while the grid scrolls (the owner,
    2026-11-28: "freeze the studio's name once scrolling down"). The admin's main column must not be a scroll box for it. */

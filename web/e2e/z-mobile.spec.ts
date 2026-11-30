@@ -233,6 +233,26 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await page.reload();
   await expect(menu).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide menu" })).toHaveAttribute("aria-expanded", "true");
+
+  // On a phone (the owner, 2026-11-29: "Admin menu on the phone looks off, arrange it"): the menu above the page, its
+  // links in two even columns, each tall enough to press.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const links = menu.getByRole("link");
+  await expect(links.first()).toBeVisible();
+  const boxes = await links.evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map((box) => ({ left: Math.round(box.left), width: Math.round(box.width), height: box.height })));
+  expect(new Set(boxes.map((box) => box.left)).size, "columns of the phone's menu").toBe(2);
+  expect(new Set(boxes.map((box) => box.width)).size, "widths of the phone's links").toBe(1);
+  expect(Math.min(...boxes.map((box) => box.height))).toBeGreaterThanOrEqual(44);
+  await expectFits(page, "the admin's menu on a phone");
+  expect(await hardToTouch(page), "the admin's menu on a phone: hard to use by touch").toEqual([]);
+
+  // A phone on its side: one row that slides sideways, the page's own link in view, the page right under it.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/admin/settings");
+  await expect.poll(async () => (await menu.boundingBox())?.height ?? 0, "the menu's height on a phone on its side").toBeLessThan(60);
+  const active = menu.getByRole("link", { name: "Settings" });
+  await expect.poll(async () => active.evaluate((link) => { const box = link.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth; })).toBe(true);
+  await expectFits(page, "the admin's menu on a phone on its side");
 });
 
 test("the admin calendar on an iPad: weeks from Monday, a booking of one studio as wide as its day, parts of the week, and the names kept in view", async ({ page }) => {
@@ -275,6 +295,26 @@ test("the admin calendar on an iPad: weeks from Monday, a booking of one studio 
   await expect(page).not.toHaveURL(new RegExp(`date=${day}`));
   await expect(page).toHaveURL(/part=/);
   await expect(week.locator(".cal-head a")).toHaveCount(weekday <= 4 ? 4 : 3);
+
+  // An iPhone on its side (the owner, 2026-11-29: "you can't look into the calendar if you hold iPhone horizontally -
+  // we should be able to have 3/4/7 day view"): the whole week and its parts as a grid, the smallest iPhone included.
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    for (const [name, days] of [["Whole week", 7], [part, weekday <= 4 ? 4 : 3]] as const) {
+      await page.getByRole("navigation", { name: "Days of the week" }).getByRole("link", { name }).click();
+      await expect(week.locator(".cal-head a")).toHaveCount(days);
+      await expect(week).toBeVisible();
+      await expect(page.locator(".cal-week + .cal-agenda")).toBeHidden();
+      await page.getByRole("link", { name: "Previous week" }).click();
+      await expect(wanda).toBeVisible();
+      await page.getByRole("link", { name: "Next week" }).click();
+      await expectFits(page, `the calendar's ${name} on a phone on its side, ${width} pixels wide`);
+    }
+  }
+  // Upright, a phone keeps the list.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(week).toBeHidden();
+  await page.setViewportSize({ width: 820, height: 1180 });
 
   // The Day view's studios stay at the top, under the site's header, while it scrolls.
   await page.goto(`/admin/calendar?view=day&date=${day}`);
