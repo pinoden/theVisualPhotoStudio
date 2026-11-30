@@ -295,7 +295,8 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await page.goto("/admin/settings");
   await expect.poll(async () => (await menu.boundingBox())?.height ?? 0, "the menu's height on a phone on its side").toBeLessThan(60);
   const active = menu.getByRole("link", { name: "Settings" });
-  await expect.poll(async () => active.evaluate((link) => { const box = link.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth; })).toBe(true);
+  // A pixel either way: the last link ends at the screen's edge, by a fraction more in WebKit on Linux.
+  await expect.poll(async () => active.evaluate((link) => { const box = link.getBoundingClientRect(); return box.left >= -1 && box.right <= innerWidth + 1; })).toBe(true);
   await expectFits(page, "the admin's menu on a phone on its side");
 });
 
