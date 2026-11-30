@@ -1,7 +1,10 @@
 import type { MoneySettingKey, NumberSettingKey } from "@/server/settings";
 
 /** A whole number of the Settings page, or an amount of money (`money`), typed in dollars and kept in cents. */
-export type SettingField = { key: NumberSettingKey; label: string; help: string; money?: undefined } | { key: MoneySettingKey; label: string; help: string; money: true };
+export type SettingField = ({ key: NumberSettingKey; label: string; help: string; money?: undefined } | { key: MoneySettingKey; label: string; help: string; money: true }) & {
+  /** In "Cancelling and rescheduling": the part of the card it is in. */
+  part?: "cancel" | "reschedule";
+};
 
 /** The numbers of the Settings page, in its groups, with the words the page shows for each. */
 export const SETTING_GROUPS: { title: string; fields: SettingField[] }[] = [
@@ -24,29 +27,59 @@ export const SETTING_GROUPS: { title: string; fields: SettingField[] }[] = [
         label: "Most guests for two studios together",
         help: "Every guest counts, those included and the extra ones. Each studio's included and extra guests are set under Studios.",
       },
-      { key: "threeStudioGuestLimit", label: "Most guests for all three studios", help: "Every guest counts, as above." },
+      { key: "threeStudioGuestLimit", label: "Most guests for all three studios", help: "Every guest counts, those included and the extra ones." },
     ],
   },
+  // In plain words, each explanation about its own setting and in the order of the page: cancelling first, then
+  // rescheduling, each part's switches right under its numbers (the owners' Website Fixes of 2026-11-30, item 19).
+  // `part` says which. What the settings do is unchanged.
   {
     title: "Cancelling and rescheduling",
     fields: [
-      { key: "refundWindowHours", label: "Refund window (hours before start)", help: "168 is 7 days. Earlier cancellations are refunded automatically." },
-      { key: "photoRefundWindowHours", label: "Refund window for photography and content creation (hours before start)", help: "336 is 14 days." },
-      { key: "refundFeePercent", label: "Processing fee kept (%)", help: "0 refunds in full." },
+      {
+        key: "refundWindowHours",
+        label: "Refund window (hours before start)",
+        help: "A studio rental cancelled at least this long before its start is refunded to the card automatically. 168 is 7 days.",
+        part: "cancel",
+      },
+      {
+        key: "photoRefundWindowHours",
+        label: "Refund window for photography and content creation (hours before start)",
+        help: "The same for a session with a photographer or a content creator. 336 is 14 days.",
+        part: "cancel",
+      },
+      { key: "refundFeePercent", label: "Processing fee kept (%)", help: "Kept from every automatic refund. 0 refunds in full.", part: "cancel" },
       {
         key: "cancelCodeUntilHours",
         label: "Credit code for a late cancellation until (hours before start)",
-        help: "48 is two days. Cancelled inside the refund window but at least this long before, a client gets what they paid as a credit code; later, nothing. Switched on and off below.",
+        help: "Cancelled after the refund window but at least this long before the start: what was paid becomes a credit code, if the switch below is on. Later: nothing back. 48 is 2 days.",
+        part: "cancel",
       },
-      { key: "rescheduleCutoffHours", label: "Reschedule cut-off (hours before start)", help: "After this, customers must call." },
-      { key: "maxReschedules", label: "Free reschedules per booking", help: "The moves a client makes online, with a reschedule code. 0 switches them off." },
+      {
+        key: "rescheduleCutoffHours",
+        label: "Reschedule cut-off (hours before start)",
+        help: "Clients can move a booking online until this long before its start. After that, they contact the studio. 48 is 2 days.",
+        part: "reschedule",
+      },
+      {
+        key: "maxReschedules",
+        label: "Free reschedules per booking",
+        help: "How many times a client can move one booking online, for free. 0 turns online moves off.",
+        part: "reschedule",
+      },
       {
         key: "rescheduleFeeCents",
         label: "Fee for each further reschedule ($)",
-        help: "After the free ones, the studio moves the booking when the client asks, and this is added to what the booking owes. 0 asks nothing.",
+        help: "Once the free moves are used, only the studio moves the booking, and this fee is added to what the client owes. 0: no fee.",
         money: true,
+        part: "reschedule",
       },
-      { key: "creditValidDays", label: "Reschedule code valid for (days)", help: "" },
+      {
+        key: "creditValidDays",
+        label: "Reschedule code valid for (days)",
+        help: "A client moves a booking by releasing it for a code worth what they paid, then booking a new time with it. That code, and a late cancellation's credit code, can be used for this many days.",
+        part: "reschedule",
+      },
     ],
   },
   {

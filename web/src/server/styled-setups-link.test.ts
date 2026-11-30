@@ -19,10 +19,12 @@ describe("the Styled Setups link", () => {
   const migrate = async () => {
     for (const statement of statements) await world.db.execute(sql.raw(statement));
   };
-  /** The frame as it stood before: without the link. */
+  /** The frame as it stood before: without the link (and with Rates under Info, as it was until migration 0094). */
   const without = (frame: SiteFrame): SiteFrame => ({
     ...frame,
-    menu: frame.menu.map((item) => ({ ...item, children: item.children.filter((link) => link.href !== "/styled-setups") })),
+    menu: frame.menu
+      .filter((item) => item.href !== "/styled-setups")
+      .map((item) => (item.label === "Info" ? { ...item, children: [...item.children, { label: "Rates", href: "/rates" }] } : item)),
     footer: { ...frame.footer, columns: frame.footer.columns.map((column) => ({ ...column, links: column.links.filter((link) => link.href !== "/styled-setups") })) },
   });
   const hrefs = (links: { href: string }[]) => links.map((link) => link.href);
@@ -35,8 +37,9 @@ describe("the Styled Setups link", () => {
     await migrate();
     const [row] = await world.db.select().from(siteDocuments).where(eq(siteDocuments.kind, "frame"));
     const published = parseFrame(row.published);
-    expect(published.menu).toEqual(DEFAULT_FRAME.menu);
-    expect(published.footer).toEqual(DEFAULT_FRAME.footer);
+    expect(published.menu.map((item) => item.href)).toEqual(before.menu.map((item) => item.href));
+    expect(hrefs(published.footer.columns[1].links)).toEqual(["/rates", "/memberships", "/services", "/styled-setups", "/faq", "/policies", "/contact", "/book"]);
+    expect(published.footer.columns[1].links[3].label).toBe("Styled Setups");
     expect(hrefs(published.menu.find((item) => item.label === "Info")!.children)).toEqual(["/faq", "/services", "/styled-setups", "/policies", "/rates"]);
     expect(row.publishedBy).toBe("the site");
     expect(row.draft).toEqual(theirs);

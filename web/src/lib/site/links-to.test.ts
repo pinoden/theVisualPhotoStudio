@@ -11,7 +11,7 @@ describe("what links to a page", () => {
 
   it("is found in the menu, its dropdowns, the footer and the announcement", () => {
     expect(frameLinksTo(DEFAULT_FRAME, "/faq")).toEqual(["the menu (Info, Guest Information)", "the footer (Guest Information)"]);
-    expect(frameLinksTo(DEFAULT_FRAME, "/rates")).toEqual(["the menu (Rates)", "the menu (Info, Rates)", "the footer (Rates)"]);
+    expect(frameLinksTo(DEFAULT_FRAME, "/rates")).toEqual(["the menu (Rates)", "the footer (Rates)"]);
     expect(frameLinksTo(DEFAULT_FRAME, "/studios")).toEqual([
       "the menu (Our Studios)",
       "the footer (Studio Blanche)",

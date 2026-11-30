@@ -53,7 +53,7 @@ const VIEW_NAME: Record<CalendarView, string> = { month: "Month", week: "Week", 
 /** The admin's weeks start on Monday (the owner, 2026-11-28); the clients' calendar keeps Sunday. */
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** The parts of a week the Week view can show (the owner, 2026-11-28). */
-const WEEK_PART_NAME: Record<WeekPart, string> = { all: "Whole week", "mon-thu": "Mon–Thu", "fri-sun": "Fri–Sun" };
+const WEEK_PART_NAME: Record<WeekPart, string> = { all: "Whole week", "mon-thu": "Mon-Thu", "fri-sun": "Fri-Sun" };
 /** How many appointments a day of the month view lists before "+2 more". */
 const MONTH_CELL_LIMIT = 4;
 
@@ -387,8 +387,8 @@ function Month({
  * hears keep the full time (`describe`).
  */
 const shortTime = (minute: number) => minutesToLabel(minute).replace(":00", "").replace(" AM", "a").replace(" PM", "p");
-/** "10a – 12:30p". */
-const shortSpan = (entry: Pick<Entry, "startMinute" | "endMinute">) => `${shortTime(entry.startMinute)} – ${shortTime(entry.endMinute)}`;
+/** "10a - 12:30p". */
+const shortSpan = (entry: Pick<Entry, "startMinute" | "endMinute">) => `${shortTime(entry.startMinute)} - ${shortTime(entry.endMinute)}`;
 
 /**
  * An appointment's status as a small box in its corner: a tick for a confirmed booking, in place of the word (the owner,
@@ -423,7 +423,7 @@ const moneyText = (entry: Entry) => (entry.owedCents === null ? "" : entry.owedC
 
 const describe = (entry: Entry) =>
   [
-    `${minutesToLabel(entry.startMinute)} – ${minutesToLabel(entry.endMinute)}`,
+    `${minutesToLabel(entry.startMinute)} - ${minutesToLabel(entry.endMinute)}`,
     entry.customerName,
     whatAndHowLong(entry),
     entry.photography ? SERVICE_WORDS[entry.photography].session : "",

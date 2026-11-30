@@ -91,7 +91,7 @@ async function EditPage({ params, searchParams }: Pick<PageProps<"/admin/website
                     <br />
                     <span className="editor-hint">{entry.about}</span>
                   </td>
-                  <td>{entry.value || "—"}</td>
+                  <td>{entry.value || "-"}</td>
                 </tr>
               ))}
             </tbody>

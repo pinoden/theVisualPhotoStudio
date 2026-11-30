@@ -91,9 +91,9 @@ export function formatDay(instant: Date): string {
   return DateTime.fromJSDate(instant, { zone: STUDIO_TZ }).toFormat("LLL d, yyyy");
 }
 
-/** "Saturday, November 21, 2026" and "10:00 AM – 12:00 PM" in studio time. */
+/** "Saturday, November 21, 2026" and "10:00 AM - 12:00 PM" in studio time. */
 export function formatRange(start: Date, end: Date): { day: string; time: string } {
   const a = DateTime.fromJSDate(start, { zone: STUDIO_TZ });
   const b = DateTime.fromJSDate(end, { zone: STUDIO_TZ });
-  return { day: a.toFormat("cccc, LLLL d, yyyy"), time: `${a.toFormat("h:mm a")} – ${b.toFormat("h:mm a")}` };
+  return { day: a.toFormat("cccc, LLLL d, yyyy"), time: `${a.toFormat("h:mm a")} - ${b.toFormat("h:mm a")}` };
 }

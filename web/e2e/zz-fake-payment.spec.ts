@@ -88,7 +88,7 @@ test("a payment link is paid with the Fake Payment button", async ({ page }) => 
   await byLabel(page, "Date").fill(DAY);
   await byLabel(page, "Length").selectOption({ label: "1 hour" });
   await page.getByRole("button", { name: "Show free times" }).click();
-  await page.getByLabel("Free start times").selectOption({ label: "11:00 AM – 12:00 PM" });
+  await page.getByLabel("Free start times").selectOption({ label: "11:00 AM - 12:00 PM" });
   await page.getByLabel("Client’s name").fill("Lee Link");
   await page.getByLabel("Client’s email").fill("lee.link.e2e@example.com");
   await page.getByLabel("Client’s phone").fill("407-555-0143");

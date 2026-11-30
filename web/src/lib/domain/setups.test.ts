@@ -28,12 +28,12 @@ describe("seasonal setups (question 101)", () => {
   });
 
   it("say their days as the old website did, and what the booking screen tells a client", () => {
-    expect(setupDaysText(summer)).toBe("June 20 – September 29, 2026");
-    expect(setupDaysText(christmas)).toBe("October 5, 2026 – January 2, 2027");
+    expect(setupDaysText(summer)).toBe("June 20 - September 29, 2026");
+    expect(setupDaysText(christmas)).toBe("October 5, 2026 - January 2, 2027");
     expect(setupDaysText({ startsOn: "2026-02-14", endsOn: "2026-02-14" })).toBe("February 14, 2026");
     expect(setupNote(christmas, "Studio Paris")).toBe(
-      "Christmas 2026 is in Studio Paris that day (October 5, 2026 – January 2, 2027): it stays in place and cannot be moved during your booking.",
+      "Christmas 2026 is in Studio Paris that day (October 5, 2026 - January 2, 2027): it stays in place and cannot be moved during your booking.",
     );
-    expect(setupNote(valentines, "Studio Dayglow")).toBe("Valentine's Day 2026 is in Studio Dayglow that day (February 1 – February 14, 2026).");
+    expect(setupNote(valentines, "Studio Dayglow")).toBe("Valentine's Day 2026 is in Studio Dayglow that day (February 1 - February 14, 2026).");
   });
 });

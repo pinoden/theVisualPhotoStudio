@@ -64,10 +64,10 @@ describe("what is on sale", () => {
     const byStudio = (slug: string) =>
       catalog.photoPackages.filter((p) => p.studioId === world.ids[slug]).map((p) => [p.durationMinutes, p.priceCents, p.includes]);
     expect(byStudio("blanche")).toEqual([
-      [60, 37500, "1–2 outfits, 20 edited images"],
-      [120, 57500, "2–3 outfits, 30 edited images"],
-      [180, 73000, "3–4 outfits, 40 edited images"],
-      [240, 84000, "4–5 outfits, 50 edited images"],
+      [60, 37500, "1-2 outfits, 20 edited images"],
+      [120, 57500, "2-3 outfits, 30 edited images"],
+      [180, 73000, "3-4 outfits, 40 edited images"],
+      [240, 84000, "4-5 outfits, 50 edited images"],
     ]);
     expect(byStudio("dayglow").map((p) => p[1])).toEqual([31500, 51500, 67000, 77500]);
     expect(byStudio("paris").map((p) => p[1])).toEqual([31500, 51500, 67000]); // no four-hour session in Paris
@@ -88,8 +88,8 @@ describe("booking a photography session", () => {
 
     const [booking] = await world.db.select().from(bookings).where(eq(bookings.ref, booked.ref));
     const photographer = (await loadPhotographer(world.db))!;
-    expect(booking).toMatchObject({ status: "confirmed", photographerId: photographer.id, photoIncludes: "1–2 outfits, 20 edited images" });
-    expect((await toBookingViews(world.db, [booking]))[0].photography).toEqual({ includes: "1–2 outfits, 20 edited images", service: "photography" });
+    expect(booking).toMatchObject({ status: "confirmed", photographerId: photographer.id, photoIncludes: "1-2 outfits, 20 edited images" });
+    expect((await toBookingViews(world.db, [booking]))[0].photography).toEqual({ includes: "1-2 outfits, 20 edited images", service: "photography" });
 
     // Both are held from 10:00 to 11:15: the hour, and the 15 minutes kept free after it.
     const [studio] = await world.db.select(range(studioHolds.occupied)).from(studioHolds).where(eq(studioHolds.bookingId, booking.id));
@@ -102,7 +102,7 @@ describe("booking a photography session", () => {
     expect(person.photographerId).toBe(photographer.id);
 
     const mail = (await world.emails("booking_confirmation")).at(-1)!;
-    expect(mail.body).toContain("Photography session with our in-house photographer, studio included: 1–2 outfits, 20 edited images.");
+    expect(mail.body).toContain("Photography session with our in-house photographer, studio included: 1-2 outfits, 20 edited images.");
     expect(mail.body).toContain("Total: $375");
   });
 
@@ -405,7 +405,7 @@ describe("the packages", () => {
       includes: "2 outfits, 25 edited images",
     });
     const [kept] = await world.db.select().from(bookings).where(eq(bookings.ref, booked.ref));
-    expect(kept).toMatchObject({ totalCents: 37500, photoIncludes: "1–2 outfits, 20 edited images" });
+    expect(kept).toMatchObject({ totalCents: 37500, photoIncludes: "1-2 outfits, 20 edited images" });
 
     expect(await savePhotoPackage(world.db, owner, oneHour.id, { priceCents: 39900, includes: "", active: false })).toBe(true);
     expect(await session({ startMinute: h(14) })).toMatchObject({ ok: false, code: "invalid_price" });

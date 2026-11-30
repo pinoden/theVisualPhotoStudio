@@ -58,9 +58,9 @@ describe("a fully booked day (the owner's admin brief of 2026-11-22, item 13)", 
   }
 
   /**
-   * Blanche:  Ada 9–11 (all three) · Bea 11:15–1:15 (photography) · Dee 1:30–3:30 (the angel wings) · Gus 3:45–6:45
-   * Paris:    Ada 9–11             · Cy 11:15–2:15 (Paris + Dayglow) · Eve 2:30–4:30 · Hal 4:45–6:45
-   * Dayglow:  Ada 9–11             · Cy 11:15–2:15                   · Fay 2:30–6:30
+   * Blanche:  Ada 9-11 (all three) · Bea 11:15-1:15 (photography) · Dee 1:30-3:30 (the angel wings) · Gus 3:45-6:45
+   * Paris:    Ada 9-11             · Cy 11:15-2:15 (Paris + Dayglow) · Eve 2:30-4:30 · Hal 4:45-6:45
+   * Dayglow:  Ada 9-11             · Cy 11:15-2:15                   · Fay 2:30-6:30
    * Each keeps its studio's 15 minutes after it, so no hour is free anywhere from 9 AM to 7 PM.
    */
   async function fillTheDay() {
@@ -138,7 +138,7 @@ describe("a fully booked day (the owner's admin brief of 2026-11-22, item 13)", 
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.conflicts.map((conflict) => conflict.customerName)).toEqual(["Ada Ames", "Bea Bell", "Cy Cole", "Dee Dunn", "Fay Fox", "Eve Eng", "Gus Gray", "Hal Hunt"]);
-    expect(refused.conflicts[0]).toMatchObject({ ref: ada.ref, studio: "Studio Blanche + Studio Dayglow + Studio Paris", time: "9:00 AM – 11:00 AM" });
+    expect(refused.conflicts[0]).toMatchObject({ ref: ada.ref, studio: "Studio Blanche + Studio Dayglow + Studio Paris", time: "9:00 AM - 11:00 AM" });
     expect(refused.conflicts[2]).toMatchObject({ ref: cy.ref, studio: "Studio Dayglow + Studio Paris" });
     expect(refused.message).toMatch(/^Nothing was blocked\. 8 appointments hold part of that time: .*, and 3 more\. Move or cancel the appointments first, or leave that time out\.$/);
 

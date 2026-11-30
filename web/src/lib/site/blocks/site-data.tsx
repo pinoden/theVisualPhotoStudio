@@ -327,8 +327,8 @@ export const RateCards = defineBlock({
                     <thead>
                       <tr>
                         <th scope="col"><span className="visually-hidden">Duration</span></th>
-                        <th scope="col" style={{ textAlign: "right" }}>Mon–Fri</th>
-                        <th scope="col">Sat–Sun</th>
+                        <th scope="col" style={{ textAlign: "right" }}>Mon-Fri</th>
+                        <th scope="col">Sat-Sun</th>
                       </tr>
                     </thead>
                   )}
@@ -340,8 +340,8 @@ export const RateCards = defineBlock({
                       return (
                         <tr key={row.durationMinutes}>
                           <td style={{ textAlign: "left" }}>{durationLabel(row.durationMinutes)}</td>
-                          {weekend && <td style={{ textAlign: "right" }}>{row.weekdayCents === null ? "—" : <SalePrice cents={row.weekdayCents} usual={usual?.weekdayCents} />}</td>}
-                          <td>{last === null ? "—" : <SalePrice cents={last} usual={weekend ? usual?.weekendCents : usual?.weekdayCents} />}</td>
+                          {weekend && <td style={{ textAlign: "right" }}>{row.weekdayCents === null ? "-" : <SalePrice cents={row.weekdayCents} usual={usual?.weekdayCents} />}</td>}
+                          <td>{last === null ? "-" : <SalePrice cents={last} usual={weekend ? usual?.weekendCents : usual?.weekdayCents} />}</td>
                         </tr>
                       );
                     })}

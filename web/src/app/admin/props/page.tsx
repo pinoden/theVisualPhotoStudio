@@ -77,55 +77,64 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
           const picture = prop.mediaId ? pictures.get(prop.mediaId) : undefined;
           const hidden = { addonId: prop.id, slug: prop.slug };
           return (
-            <div className="admin-card" key={prop.id} id={`prop-${prop.slug}`}>
-              <h3>{prop.name}</h3>
-              <dl className="detail-list">
-                <dt>How many there are</dt>
-                <dd>{prop.stock}</dd>
-                <dt>Price</dt>
-                <dd>{formatCents(prop.priceCents)}</dd>
-                <dt>Offered with</dt>
-                <dd>{studioName(prop.studioId)}</dd>
-                <dt>Status</dt>
-                <dd>
-                  {prop.active ? "Offered" : "Taken off: not offered for now"}
-                  {prop.awayFrom && prop.awayTo && prop.awayTo >= today && `. Away ${prop.awayFrom === prop.awayTo ? "on" : "from"} ${awayText(prop.awayFrom, prop.awayTo)}`}
-                </dd>
-              </dl>
-              {prop.description && <p style={{ fontSize: ".875rem" }}>{prop.description}</p>}
-              <details className="prop-edit">
-                <summary>Edit details of {prop.name}</summary>
-                <form action={saveAddonAction}>
-                  <input type="hidden" name="back" value="/admin/props" />
-                  <input type="hidden" name="addonId" value={prop.id} />
-                  <AddonFields id={prop.slug} addon={prop} studios={catalog.studios} prop />
-                  <button type="submit" className="btn btn-dark btn-small">
-                    Save {prop.name}
-                  </button>
-                </form>
-              </details>
-
-              <h4>Picture</h4>
-              {picture ? (
-                <div className="prop-picture">
-                  <Image src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="160px" />
-                  <form action={removePropPictureAction}>
-                    <input type="hidden" name="addonId" value={prop.id} />
-                    <input type="hidden" name="slug" value={prop.slug} />
-                    <button type="submit" className="btn btn-outline btn-small">
-                      Take the picture of {prop.name} away
-                    </button>
-                  </form>
+            // Every prop in the same frame, whatever its picture and description (the owners' Website Fixes of
+            // 2026-11-30, item 14): the picture in a box of one size on the left, its buttons under it, the words and the
+            // details on the right; the days away and the reservations below, across the card.
+            <div className="admin-card prop-card" key={prop.id} id={`prop-${prop.slug}`}>
+              <div className="prop-card-main">
+                <div className="prop-card-picture">
+                  {picture ? (
+                    <Image src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="220px" />
+                  ) : (
+                    <div className="prop-card-none">No picture yet. Clients see it beside the name on the booking page.</div>
+                  )}
+                  <ChoosePictures
+                    label={picture ? `Choose another picture of ${prop.name}` : `Choose a picture of ${prop.name}`}
+                    action={setPropPictureAction}
+                    fields={hidden}
+                    multiple={false}
+                  />
+                  {picture && (
+                    <form action={removePropPictureAction}>
+                      <input type="hidden" name="addonId" value={prop.id} />
+                      <input type="hidden" name="slug" value={prop.slug} />
+                      <button type="submit" className="btn btn-outline btn-small">
+                        Take the picture of {prop.name} away
+                      </button>
+                    </form>
+                  )}
                 </div>
-              ) : (
-                <p style={{ fontSize: ".875rem" }}>None yet. Clients see it beside the name on the booking page.</p>
-              )}
-              <ChoosePictures
-                label={picture ? `Choose another picture of ${prop.name}` : `Choose a picture of ${prop.name}`}
-                action={setPropPictureAction}
-                fields={hidden}
-                multiple={false}
-              />
+                <div className="prop-card-body">
+                  <h3>{prop.name}</h3>
+                  <p className="prop-card-description" title={prop.description || undefined}>
+                    {prop.description || "No description yet."}
+                  </p>
+                  <dl className="detail-list">
+                    <dt>Price</dt>
+                    <dd>{formatCents(prop.priceCents)}</dd>
+                    <dt>How many there are</dt>
+                    <dd>{prop.stock}</dd>
+                    <dt>Offered with</dt>
+                    <dd>{studioName(prop.studioId)}</dd>
+                    <dt>Status</dt>
+                    <dd>
+                      {prop.active ? "Offered" : "Taken off: not offered for now"}
+                      {prop.awayFrom && prop.awayTo && prop.awayTo >= today && `. Away ${prop.awayFrom === prop.awayTo ? "on" : "from"} ${awayText(prop.awayFrom, prop.awayTo)}`}
+                    </dd>
+                  </dl>
+                  <details className="prop-edit">
+                    <summary>Edit details of {prop.name}</summary>
+                    <form action={saveAddonAction}>
+                      <input type="hidden" name="back" value="/admin/props" />
+                      <input type="hidden" name="addonId" value={prop.id} />
+                      <AddonFields id={prop.slug} addon={prop} studios={catalog.studios} prop />
+                      <button type="submit" className="btn btn-dark btn-small">
+                        Save {prop.name}
+                      </button>
+                    </form>
+                  </details>
+                </div>
+              </div>
 
               <h4>Away for some days</h4>
               {prop.awayFrom && prop.awayTo && prop.awayTo >= today ? (

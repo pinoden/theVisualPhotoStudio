@@ -43,7 +43,7 @@ export const ADMIN_PAGES = [
     group: "Today",
     words: "home dashboard today",
     sections: [
-      { label: "Refunds to make", href: "/admin#refunds-to-make", words: "refund money back" },
+      { label: "Refunds", href: "/admin#refunds", words: "refund money back action required processing" },
       { label: "Set-up still needed", href: "/admin", words: "setup missing test mode" },
     ],
     help: {
@@ -60,7 +60,7 @@ export const ADMIN_PAGES = [
     words: "appointments schedule week day month agenda",
     sections: [
       { label: "New booking", href: "/admin/calendar/new", words: "book for a client add appointment" },
-      { label: "Week, Mon–Thu, Fri–Sun", href: "/admin/calendar?view=week", words: "days grid" },
+      { label: "Week, Mon-Thu, Fri-Sun", href: "/admin/calendar?view=week", words: "days grid" },
       { label: "Month", href: "/admin/calendar?view=month" },
       { label: "Agenda", href: "/admin/calendar?view=agenda", words: "list" },
     ],

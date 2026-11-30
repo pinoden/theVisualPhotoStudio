@@ -50,14 +50,14 @@ export function setupsByState<T extends Pick<Setup, "startsOn" | "endsOn" | "nam
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** "June 20 – September 29, 2026", "October 5, 2026 – January 2, 2027", "February 14, 2026" for one day. */
+/** "June 20 - September 29, 2026", "October 5, 2026 - January 2, 2027", "February 14, 2026" for one day. */
 export function setupDaysText(setup: Pick<Setup, "startsOn" | "endsOn">): string {
   const a = parseIsoDate(setup.startsOn);
   const b = parseIsoDate(setup.endsOn);
-  if (!a || !b) return `${setup.startsOn} – ${setup.endsOn}`;
+  if (!a || !b) return `${setup.startsOn} - ${setup.endsOn}`;
   const day = (d: { month: number; day: number }) => `${MONTHS[d.month - 1]} ${d.day}`;
   if (setup.startsOn === setup.endsOn) return `${day(b)}, ${b.year}`;
-  return a.year === b.year ? `${day(a)} – ${day(b)}, ${b.year}` : `${day(a)}, ${a.year} – ${day(b)}, ${b.year}`;
+  return a.year === b.year ? `${day(a)} - ${day(b)}, ${b.year}` : `${day(a)}, ${a.year} - ${day(b)}, ${b.year}`;
 }
 
 /** What the booking screen tells a client who books a studio on a day with a setup in it. */

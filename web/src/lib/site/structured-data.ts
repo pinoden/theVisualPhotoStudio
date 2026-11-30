@@ -38,13 +38,13 @@ function openingHours(catalog: Pick<Catalog, "studios">): { "@type": "OpeningHou
   });
 }
 
-/** "$68–$98 an hour": the studios' prices for an hour, lowest to highest; null with none listed. */
+/** "$68-$98 an hour": the studios' prices for an hour, lowest to highest; null with none listed. */
 function priceRange(catalog: Pick<Catalog, "rules">): string | null {
   const hour = catalog.rules.filter((rule) => rule.durationMinutes === 60).map((rule) => rule.priceCents);
   if (hour.length === 0) return null;
   const dollars = (cents: number) => `$${Math.round(cents / 100)}`;
   const [low, high] = [Math.min(...hour), Math.max(...hour)];
-  return low === high ? `${dollars(low)} an hour` : `${dollars(low)}\u2013${dollars(high)} an hour`;
+  return low === high ? `${dollars(low)} an hour` : `${dollars(low)}-${dollars(high)} an hour`;
 }
 
 export function localBusiness(input: {

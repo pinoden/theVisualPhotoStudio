@@ -10,7 +10,7 @@ import { formatInstant } from "@/server/tz";
 import { saveAccessInstructionsAction, saveContactInboxAction, saveSettingsAction } from "../actions";
 import { anchorOf } from "../admin-pages";
 import { AdminFrame, AdminLoading } from "../frame";
-import { SETTING_GROUPS } from "./fields";
+import { SETTING_GROUPS, type SettingField } from "./fields";
 
 export const metadata: Metadata = { title: "Settings", robots: { index: false } };
 
@@ -38,6 +38,92 @@ function SwitchHelp({ on, off, note }: { on: string; off: string; note?: ReactNo
       </p>
       {note && <p className="switch-note">{note}</p>}
     </div>
+  );
+}
+
+type SettingsValues = Awaited<ReturnType<typeof loadSettings>>;
+
+/** The numbers of a card, each with its label above and its explanation under it. */
+function SettingsGrid({ fields, settings }: { fields: SettingField[]; settings: SettingsValues }) {
+  return (
+    <div className="settings-grid">
+      {fields.map((field) => (
+        <div className="form-group" key={field.key}>
+          <label className="form-label" htmlFor={field.key}>
+            {field.label}
+          </label>
+          {field.money ? (
+            <input
+              id={field.key}
+              name={field.key}
+              className="form-control"
+              defaultValue={centsToInput(settings[field.key])}
+              maxLength={12}
+              {...FEE_FIELD}
+              required
+            />
+          ) : (
+            <input
+              id={field.key}
+              name={field.key}
+              className="form-control"
+              type="number"
+              min={NUMBER_SETTING_RANGES[field.key][0]}
+              max={NUMBER_SETTING_RANGES[field.key][1]}
+              step={1}
+              defaultValue={settings[field.key]}
+              required
+            />
+          )}
+          {field.help ? <div className="settings-help">{field.help}</div> : <div />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Cancelling, then rescheduling, each part's switches right under its own numbers, so that every explanation speaks of
+ * what is beside it (the owners' Website Fixes of 2026-11-30, item 19: "the text says "as above," but the
+ * corresponding settings are located below").
+ */
+function CancellingAndRescheduling({ fields, settings }: { fields: SettingField[]; settings: SettingsValues }) {
+  return (
+    <>
+      <h4 className="settings-part">Cancelling</h4>
+      <SettingsGrid fields={fields.filter((field) => field.part === "cancel")} settings={settings} />
+      <label className="settings-switch">
+        <input type="checkbox" name="cancelCodeEnabled" defaultChecked={settings.cancelCodeEnabled} /> Give a credit code for a late cancellation
+      </label>
+      <SwitchHelp
+        on="a client who cancels after the refund window, but before the credit code hours above, gets what they paid as a credit code."
+        off="a late cancellation gets nothing back."
+      />
+      <label className="settings-switch">
+        <input type="checkbox" name="lateCancelKeepsCode" defaultChecked={settings.lateCancelKeepsCode} /> Give back a discount code, free hour or
+        studio credit after any cancellation
+      </label>
+      <SwitchHelp
+        on="whatever the client booked with comes back, however late they cancel."
+        off="it comes back only when they cancel within the refund window. For studio credit, they are asked to contact you."
+        note="When the studio cancels, it always comes back."
+      />
+      <h4 className="settings-part">Rescheduling</h4>
+      <SettingsGrid fields={fields.filter((field) => field.part === "reschedule")} settings={settings} />
+      <label className="settings-switch">
+        <input type="checkbox" name="weekdayCodeOnWeekdays" defaultChecked={settings.weekdayCodeOnWeekdays} /> A weekday studio rental can only be moved
+        to another weekday
+      </label>
+      <SwitchHelp
+        on="the reschedule code from a weekday rental works Monday to Friday, not on holidays (Prices, “Holidays and special dates”)."
+        off="every reschedule code works on any day."
+        note="Weekend bookings and sessions can always move to any day."
+      />
+      <p className="switch-note settings-part-note">
+        Each booking keeps the rules that were in force when it was made. You can always move, change, cancel or refund any booking yourself from the
+        calendar, whatever these settings say.
+      </p>
+    </>
   );
 }
 
@@ -105,37 +191,6 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                 />
               </>
             )}
-            {group.title === "Cancelling and rescheduling" && (
-              <>
-                <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
-                  <input type="checkbox" name="cancelCodeEnabled" defaultChecked={settings.cancelCodeEnabled} /> A late cancellation gets a credit
-                  code
-                </label>
-                <SwitchHelp
-                  on="a client who cancels inside the refund window, but before the hours above, gets what they paid as a credit code."
-                  off="they get nothing back. Useful in a busy season."
-                  note="Closer to the start, nothing comes back; you can still refund an emergency from the booking. A booking keeps the rules of this card as they were when it was made."
-                />
-                <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
-                  <input type="checkbox" name="lateCancelKeepsCode" defaultChecked={settings.lateCancelKeepsCode} /> A discount code, free
-                  hour or studio credit comes back after any cancellation
-                </label>
-                <SwitchHelp
-                  on="it comes back after every cancellation."
-                  off="it comes back only when the client cancels in time for a refund. For studio credit, the client is asked to contact you (Codes gives credit back)."
-                  note="A cancellation by the studio always gives it back."
-                />
-                <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
-                  <input type="checkbox" name="weekdayCodeOnWeekdays" defaultChecked={settings.weekdayCodeOnWeekdays} /> A studio rental booked for
-                  a weekday is moved to a weekday only
-                </label>
-                <SwitchHelp
-                  on="the reschedule code from a weekday rental works Monday to Friday, not on the dates under Prices, “Holidays and special dates”."
-                  off="every code works on any day."
-                  note="Weekend bookings and sessions always get a code for any day. You can still move any booking to any day from the calendar."
-                />
-              </>
-            )}
             {group.title === "Memberships" && (
               <>
                 <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
@@ -145,39 +200,11 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                 <SwitchHelp on="their hours cover the weekday price; they pay the rest of the weekend price." off="their hours cover weekend time in full." />
               </>
             )}
-            <div className="settings-grid">
-              {group.fields.map((field) => (
-                <div className="form-group" key={field.key}>
-                  <label className="form-label" htmlFor={field.key}>
-                    {field.label}
-                  </label>
-                  {field.money ? (
-                    <input
-                      id={field.key}
-                      name={field.key}
-                      className="form-control"
-                      defaultValue={centsToInput(settings[field.key])}
-                      maxLength={12}
-                      {...FEE_FIELD}
-                      required
-                    />
-                  ) : (
-                    <input
-                      id={field.key}
-                      name={field.key}
-                      className="form-control"
-                      type="number"
-                      min={NUMBER_SETTING_RANGES[field.key][0]}
-                      max={NUMBER_SETTING_RANGES[field.key][1]}
-                      step={1}
-                      defaultValue={settings[field.key]}
-                      required
-                    />
-                  )}
-                  {field.help ? <div className="settings-help">{field.help}</div> : <div />}
-                </div>
-              ))}
-            </div>
+            {group.title === "Cancelling and rescheduling" ? (
+              <CancellingAndRescheduling fields={group.fields} settings={settings} />
+            ) : (
+              <SettingsGrid fields={group.fields} settings={settings} />
+            )}
           </div>
         ))}
 

@@ -40,12 +40,12 @@ function studiosText(series: BlockSeries, all: CatalogStudio[]): string {
   return all.length > 1 && all.every((studio) => series.studioIds.includes(studio.id)) ? "All studios" : series.studios.map(shortStudioName).join(", ");
 }
 
-/** "December 24 – 26, 2026", "Mondays, November 16 – December 14, 2026", or one day. */
+/** "December 24 - 26, 2026", "Mondays, November 16 - December 14, 2026", or one day. */
 function daysText(series: BlockSeries): string {
   const plan = planOf(series);
   const first = longDateLabel(plan.from).replace(/^\w+, /, "");
   const last = longDateLabel(plan.to).replace(/^\w+, /, "");
-  const span = plan.from === plan.to ? longDateLabel(plan.from) : `${first} – ${last}`;
+  const span = plan.from === plan.to ? longDateLabel(plan.from) : `${first} - ${last}`;
   if (plan.weekdays.length === 0) return span;
   const names = WEEKDAYS.filter(([day]) => plan.weekdays.includes(day)).map(([, , long]) => `${long}s`);
   return `${names.join(", ")}, ${span}`;

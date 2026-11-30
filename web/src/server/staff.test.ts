@@ -60,9 +60,9 @@ describe("the day sheet", () => {
   it("shows a staff member the bookings of a day they are assigned to, in time order", async () => {
     const sheet = expectOk(await getDaySheet(world.db, sam, NEAR));
     expect(sheet.entries.map((e) => e.ref)).toEqual([morningRef, afternoonRef]);
-    expect(sheet.entries[0]).toMatchObject({ time: "9:00 AM – 10:00 AM", studios: ["Studio Dayglow"], customerName: "Bob Brown", status: "confirmed" });
+    expect(sheet.entries[0]).toMatchObject({ time: "9:00 AM - 10:00 AM", studios: ["Studio Dayglow"], customerName: "Bob Brown", status: "confirmed" });
     expect(sheet.entries[1]).toMatchObject({
-      time: "2:00 PM – 3:00 PM",
+      time: "2:00 PM - 3:00 PM",
       studios: ["Studio Blanche", "Studio Paris"],
       customerName: "Jane Smith",
       notes: "Need the white backdrop",

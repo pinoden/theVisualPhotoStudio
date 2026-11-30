@@ -276,7 +276,7 @@ export function planOf(series: BlockSeries): BlockPlan {
   };
 }
 
-/** "Entire day", or "9:00 AM – 12:00 PM". */
+/** "Entire day", or "9:00 AM - 12:00 PM". */
 export function blockTimeText(day: { startMinute: number; endMinute: number }): string {
-  return day.startMinute === 0 && day.endMinute === 1440 ? "Entire day" : `${minutesToLabel(day.startMinute)} – ${minutesToLabel(day.endMinute)}`;
+  return day.startMinute === 0 && day.endMinute === 1440 ? "Entire day" : `${minutesToLabel(day.startMinute)} - ${minutesToLabel(day.endMinute)}`;
 }

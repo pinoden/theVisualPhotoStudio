@@ -38,7 +38,7 @@ describe("the studio as a business, for search engines", () => {
       description: "Three natural-light photo studios.",
       sameAs: ["https://www.instagram.com/thevisuals", "mailto:hello@example.com"],
     });
-    expect(data).toMatchObject({ priceRange: "$68–$98 an hour", description: "Three natural-light photo studios.", sameAs: ["https://www.instagram.com/thevisuals"] });
+    expect(data).toMatchObject({ priceRange: "$68-$98 an hour", description: "Three natural-light photo studios.", sameAs: ["https://www.instagram.com/thevisuals"] });
     const bare = localBusiness({ business: DEFAULT_FRAME.business, catalog: { studios: [studio(sameHours)] }, url: null, image: null });
     expect(bare).not.toHaveProperty("priceRange");
     expect(bare).not.toHaveProperty("sameAs");

@@ -65,9 +65,9 @@ const catalog: Catalog = {
   settings: { ...DEFAULT_SETTINGS, slotIncrementMinutes: 60, multiStudioPercent: { 2: 20, 3: 22 } },
   specialDates: {},
   photoPackages: [
-    { id: "pack-b-60", service: "photography", studioId: B, durationMinutes: 60, priceCents: 37500, includes: "1–2 outfits, 20 edited images" },
-    { id: "pack-b-120", service: "photography", studioId: B, durationMinutes: 120, priceCents: 57500, includes: "2–3 outfits, 30 edited images" },
-    { id: "pack-p-60", service: "photography", studioId: P, durationMinutes: 60, priceCents: 31500, includes: "1–2 outfits, 20 edited images" },
+    { id: "pack-b-60", service: "photography", studioId: B, durationMinutes: 60, priceCents: 37500, includes: "1-2 outfits, 20 edited images" },
+    { id: "pack-b-120", service: "photography", studioId: B, durationMinutes: 120, priceCents: 57500, includes: "2-3 outfits, 30 edited images" },
+    { id: "pack-p-60", service: "photography", studioId: P, durationMinutes: 60, priceCents: 31500, includes: "1-2 outfits, 20 edited images" },
   ],
   accessInfoSent: false,
   membershipPlans: [],
@@ -253,7 +253,7 @@ describe("studio-first flow", () => {
     await next();
 
     await typeDetails();
-    expect(screen.getByText("Wednesday, January 9, 2030, 10:00 AM – 11:00 AM")).toBeTruthy();
+    expect(screen.getByText("Wednesday, January 9, 2030, 10:00 AM - 11:00 AM")).toBeTruthy();
     await agreeToPolicies();
     await next();
 
@@ -305,7 +305,7 @@ describe("studio-first flow", () => {
 
   it("asks the booking form's questions, shows the policies to read to the end, and sends what was accepted and answered (the owner's brief of 2026-11-22, item 6)", async () => {
     formQuestions = [
-      { id: "q-group", label: "How many people are coming?", help: "", kind: "dropdown", options: ["1–5", "6–10"], required: true },
+      { id: "q-group", label: "How many people are coming?", help: "", kind: "dropdown", options: ["1-5", "6-10"], required: true },
       { id: "q-decor", label: "I understand the Christmas decor stays in place.", help: "", kind: "checkbox", options: [], required: true },
     ];
     formAgreements = [{ versionId: "v-equipment", number: 2, title: "Equipment terms", body: "Handle the lights with care.\n\nReturn the props." }];
@@ -335,7 +335,7 @@ describe("studio-first flow", () => {
     await next();
     expect(screen.getByRole("alert").textContent).toBe("Please answer: How many people are coming?");
 
-    await user.selectOptions(screen.getByLabelText("How many people are coming? *"), "6–10");
+    await user.selectOptions(screen.getByLabelText("How many people are coming? *"), "6-10");
     await user.click(screen.getByRole("checkbox", { name: /Christmas decor/ }));
     await next();
     expect(screen.getByRole("alert").textContent).toBe("Please read the policies to the end.");
@@ -350,7 +350,7 @@ describe("studio-first flow", () => {
     await user.click(await screen.findByRole("button", { name: /^Confirm & pay/ }));
     expect(posted[0]).toMatchObject({
       accepted: ["page:v-policies", "agreement:v-equipment"],
-      answers: { "q-group": "6–10", "q-decor": true },
+      answers: { "q-group": "6-10", "q-decor": true },
     });
     sizes.mockRestore();
     height.mockRestore();
@@ -358,7 +358,7 @@ describe("studio-first flow", () => {
 
   it("has the client initial each statement with one click, the initials taken from their full name (the owner, 2026-11-27)", async () => {
     formQuestions = [
-      { id: "q-group", label: "How many people are coming?", help: "", kind: "dropdown", options: ["1–5", "6–10"], required: false },
+      { id: "q-group", label: "How many people are coming?", help: "", kind: "dropdown", options: ["1-5", "6-10"], required: false },
       { id: "s-studio", label: "I understand that I am renting studio space only.", help: "", kind: "initials", options: [], required: true },
       { id: "s-late", label: "I understand that if I cancel less than 7 days before my start time, my payment is not refunded.", help: "", kind: "initials", options: [], required: true },
     ];
@@ -1106,7 +1106,7 @@ describe("the photography flow", () => {
     // A session in place of a duration: its length, its price and what it includes.
     pickDate(WED);
     const oneHour = screen.getByRole("button", { name: /1 hour · \$315/ });
-    expect(oneHour.textContent).toContain("Studio included. 1–2 outfits, 20 edited images.");
+    expect(oneHour.textContent).toContain("Studio included. 1-2 outfits, 20 edited images.");
     expect(screen.queryByRole("button", { name: /2 hours/ })).toBeNull(); // not sold in Paris
     await user.click(oneHour);
     await next();

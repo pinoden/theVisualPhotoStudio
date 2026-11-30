@@ -131,7 +131,10 @@ async function DaySheet({ searchParams }: Pick<PageProps<"/staff">, "searchParam
               {sheet.entries.map((entry) => {
                 return (
                   <tr key={entry.ref}>
-                    <td style={{ whiteSpace: "nowrap" }}>{entry.time}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {entry.time}
+                      <div className="day-sheet-length">{entry.length}</div>
+                    </td>
                     <td>{entry.studios.join(" + ")}</td>
                     <td>
                       <Link href={`/admin/appointments/${entry.ref}`}>

@@ -154,8 +154,9 @@ function studios(): BuiltInPage {
       blocks: [
         b("Banner", {
           eyebrow: "Our Spaces",
-          title: "The Studios",
-          text: "Three natural-light studios on the third floor at 7457 Aloma Ave. Book one, or several together.",
+          // The owners' words (Website Fixes of 2026-11-30, item 2; migration 0094 for a stored page).
+          title: "Explore Our Studios",
+          text: "Discover three unique natural-light studios, each with its own style, character, and endless possibilities. Whether you're planning a portrait session, creating content, or working on your next creative project, you can book one studio or combine multiple spaces for your shoot.",
         }),
         b("StudioDetails", { bookLabel: "Book" }),
       ],
@@ -263,10 +264,10 @@ function services(): BuiltInPage {
               second: "Outfits",
               third: "Edited pictures",
               rows: [
-                { a: "1 hour", b: "1–2", c: "20", d: "" },
-                { a: "2 hours", b: "2–3", c: "30", d: "" },
-                { a: "3 hours", b: "3–4", c: "40", d: "" },
-                { a: "4 hours", b: "4–5", c: "50", d: "" },
+                { a: "1 hour", b: "1-2", c: "20", d: "" },
+                { a: "2 hours", b: "2-3", c: "30", d: "" },
+                { a: "3 hours", b: "3-4", c: "40", d: "" },
+                { a: "4 hours", b: "4-5", c: "50", d: "" },
               ],
             }),
             b("Text", { text: "<p>Final images are delivered within 7 to 14 days.</p>", size: "small" }),

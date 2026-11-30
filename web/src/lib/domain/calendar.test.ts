@@ -21,8 +21,8 @@ describe("the calendar's weeks", () => {
     expect(weekPartDays("2026-11-22", "mon-thu")).toEqual(["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19"]);
     expect(weekPartDays("2026-11-16", "fri-sun")).toEqual(["2026-11-20", "2026-11-21", "2026-11-22"]);
     expect(weekPartDays("2026-11-18", "all")).toHaveLength(7);
-    expect(weekLabel("2026-11-18", "fri-sun")).toBe("Nov 20 – 22, 2026");
-    expect(weekLabel("2026-11-30", "mon-thu")).toBe("Nov 30 – Dec 3, 2026");
+    expect(weekLabel("2026-11-18", "fri-sun")).toBe("Nov 20 - 22, 2026");
+    expect(weekLabel("2026-11-30", "mon-thu")).toBe("Nov 30 - Dec 3, 2026");
     expect([isWeekPart("mon-thu"), isWeekPart("weekend"), isWeekPart(undefined)]).toEqual([true, false, false]);
   });
 });
@@ -62,16 +62,16 @@ describe("what a view shows and where the arrows lead", () => {
     expect(rangeOf("agenda", "2026-11-23")).toEqual({ from: "2026-11-23", to: "2026-12-07" });
     expect(shiftDate("agenda", "2026-11-23", 1)).toBe("2026-12-07");
     expect(shiftDate("agenda", "2026-11-23", -1)).toBe("2026-11-09");
-    expect(agendaLabel("2026-11-23")).toBe("Nov 23 – Dec 6, 2026");
-    expect(weekLabel("2026-11-18")).toBe("Nov 16 – 22, 2026");
+    expect(agendaLabel("2026-11-23")).toBe("Nov 23 - Dec 6, 2026");
+    expect(weekLabel("2026-11-18")).toBe("Nov 16 - 22, 2026");
   });
 
   it("names what is on screen", () => {
     expect(monthLabel("2026-11-18")).toBe("November 2026");
     expect(shortDayLabel("2026-11-18")).toBe("Wed 18");
     expect(shortDayLabel("2026-11-15")).toBe("Sun 15");
-    expect(weekLabel("2026-11-18")).toBe("Nov 16 – 22, 2026");
-    expect(weekLabel("2026-12-01")).toBe("Nov 30 – Dec 6, 2026");
+    expect(weekLabel("2026-11-18")).toBe("Nov 16 - 22, 2026");
+    expect(weekLabel("2026-12-01")).toBe("Nov 30 - Dec 6, 2026");
   });
 });
 

@@ -176,8 +176,8 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
               <thead>
                 <tr>
                   <th>Duration</th>
-                  <th>Mon–Fri ($)</th>
-                  <th>Sat–Sun ($)</th>
+                  <th>Mon-Fri ($)</th>
+                  <th>Sat-Sun ($)</th>
                 </tr>
               </thead>
               <tbody>
@@ -222,13 +222,13 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor={`weekday-${studio.id}`}>
-                Mon–Fri ($)
+                Mon-Fri ($)
               </label>
               <input id={`weekday-${studio.id}`} name="weekday" className="form-control" {...PRICE_FIELD} required />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor={`weekend-${studio.id}`}>
-                Sat–Sun ($)
+                Sat-Sun ($)
               </label>
               <input id={`weekend-${studio.id}`} name="weekend" className="form-control" {...PRICE_FIELD} placeholder="same" />
             </div>

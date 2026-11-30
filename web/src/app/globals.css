@@ -1,5 +1,5 @@
 /* ============================================================
-   The Visuals Photo Studio — site styles
+   The Visuals Photo Studio - site styles
    Carried over from the Flask prototype. Fonts are declared in
    src/app/fonts.ts and exposed as CSS variables.
    ============================================================ */
@@ -138,8 +138,9 @@ a:hover { color: var(--accent-words-hover); }
   position: fixed;
   top: 0; left: 0; right: 0;
   z-index: 100;
-  background: color-mix(in srgb, var(--color-cream) 96%, transparent);
-  backdrop-filter: blur(8px);
+  /* Opaque: the menu's words never lie over what scrolls under them, which made "Rates" too faint to read over the
+     booking calendar's tan days (the accessibility scan, 2026-11-30, once the menu had a seventh item). */
+  background: var(--color-cream);
   border-bottom: 1px solid var(--color-border);
   padding: 0 2rem;
   height: 72px;
@@ -162,8 +163,10 @@ a:hover { color: var(--accent-words-hover); }
 .site-logo span { color: var(--color-rose); }
 /* A logo that is a picture: as tall as the header allows, as wide as its shape makes it, and no wider than the text
    logo it replaces, so that the menu keeps its room beside it (at 260px, the studio's logo folded a menu of seven
-   items at 1280px in CI's fonts). 150px since the owner's "Make the logo smaller" of 2026-11-29. */
-.site-logo-picture { display: block; width: auto; height: 44px; max-width: min(150px, 60vw); object-fit: contain; }
+   items at 1280px in CI's fonts). 150px since the owner's "Make the logo smaller" of 2026-11-29; 128px (112px on a
+   phone) since the Website Fixes of 2026-11-30, item 15: "slightly smaller while maintaining its original proportions". */
+.site-logo-picture { display: block; width: auto; height: 44px; max-width: min(128px, 52vw); object-fit: contain; }
+@media (max-width: 640px) { .site-logo-picture { max-width: min(112px, 48vw); } }
 
 .nav-links {
   display: flex;
@@ -177,6 +180,12 @@ a:hover { color: var(--accent-words-hover); }
 /* Six links and the booking button since Memberships joined the menu (2026-11-24): closer together on a narrower
    screen, so that the menu still fits in one row down to a small laptop's or a tablet's width held sideways. */
 @media (max-width: 1240px) { .site-nav { padding: 0 1.5rem; } .nav-links { gap: 1.25rem; } }
+/* Seven links since "Seasonal Setups" joined (the owners' Website Fixes of 2026-11-30, item 1): a little tighter on
+   the smaller iPads held sideways (1080px), so that the menu still fits in one row there. */
+@media (max-width: 1120px) {
+  .nav-links { gap: .9rem; }
+  .nav-links a, .nav-more { font-size: .8125rem; letter-spacing: .04em; }
+}
 
 .nav-links a, .nav-more {
   font-family: var(--font-sans);
@@ -560,13 +569,19 @@ a:hover { color: var(--accent-words-hover); }
   background: none;
   border: none;
   text-align: left;
-  /* Larger, and above the answers (the owner's brief of 2026-11-24, item 5: "Make the questions more visually prominent
-     than the answers"): the heading face, bigger and bolder than the answer's body text. */
+  /* Above the answers (the owner's brief of 2026-11-24, item 5: "Make the questions more visually prominent than the
+     answers"), in the design's own subheading style: its font, weight, spacing and scale, as every other page's
+     headings (the owners' Website Fixes of 2026-11-30, item 5: "Use the global typography settings rather than
+     separate font settings for this page"). */
   padding: 1.4rem 0;
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--font-subheading);
+  /* A step under a section's heading (a small heading, 1.5rem), a step over the answers. */
+  font-size: calc(1.3rem * var(--h3-scale));
+  font-weight: var(--h3-weight);
+  letter-spacing: var(--h3-spacing);
+  line-height: var(--h3-line);
+  text-transform: var(--h3-transform);
+  font-style: var(--h3-style);
   color: var(--color-dark);
   cursor: pointer;
   display: flex;
@@ -583,11 +598,10 @@ a:hover { color: var(--accent-words-hover); }
   flex-shrink: 0;
 }
 .faq-item.open .faq-icon { transform: rotate(45deg); }
+/* The answers are the page's running text: the design's body size and line spacing (Website Fixes, item 5). */
 .faq-answer {
   display: none;
   padding: 0 0 1.6rem;
-  font-size: 1.075rem;
-  line-height: 1.85;
   max-width: 48rem;
 }
 .faq-item.open .faq-answer { display: block; }
@@ -597,14 +611,13 @@ details.faq-item > summary { list-style: none; }
 details.faq-item > summary::-webkit-details-marker { display: none; }
 details.faq-item > .faq-answer { display: block; }
 details.faq-item[open] .faq-icon { transform: rotate(45deg); }
-.faq-answer p { margin: 0 0 .9rem; }
+.faq-answer p { margin: 0 0 1em; }
 .faq-answer p:last-child { margin-bottom: 0; }
-.faq-answer ul { margin: 0 0 .9rem; padding-left: 1.3rem; }
+.faq-answer ul { margin: 0 0 1em; padding-left: 1.3rem; }
 .faq-answer ul:last-child { margin-bottom: 0; }
 .faq-answer li { margin-bottom: .5rem; }
 @media (max-width: 640px) {
-  .faq-question { padding: 1.15rem 0; font-size: 1.3rem; }
-  .faq-answer { font-size: 1.025rem; line-height: 1.75; }
+  .faq-question { padding: 1.15rem 0; font-size: calc(1.2rem * var(--h3-scale)); }
 }
 .faq-section h2 { --h2-base: 2.1rem; margin: 3rem 0 .75rem; }
 .faq-section:first-child h2 { margin-top: 0; }
@@ -1590,8 +1603,31 @@ button { font-family: inherit; }
 /* A prop's picture (Props & Resources): a small square beside its name, the picture cropped to fit. */
 .addon-picture { flex: 0 0 auto; width: 56px; height: 56px; object-fit: cover; border-radius: 3px; background: var(--color-ivory); }
 /* Props & Resources: a prop's picture with its button, and the days it is away. */
-.prop-picture { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: .75rem; }
-.prop-picture img { width: 160px; height: auto; border-radius: 3px; }
+/* A prop's card (the owners' Website Fixes of 2026-11-30, item 14: "Keep all images the same size and aspect ratio";
+   "Ensure the layout remains uniform regardless of the description length"): the picture in a 4:3 box of one width,
+   the buttons under it as wide as it, the description three lines high at most (all of it under "Edit details"). */
+.prop-card-main { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.prop-card-picture { display: flex; flex-direction: column; gap: .5rem; }
+.prop-card-picture img, .prop-card-none {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain;
+  background: var(--color-ivory); border: 1px solid var(--color-border); border-radius: 3px;
+}
+.prop-card-none { display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; font-size: .8rem; }
+.prop-card-picture form { margin: 0; }
+.prop-card-picture .btn, .prop-card-picture > button { width: 100%; white-space: normal; }
+.prop-card-body h3 { margin: 0 0 .5rem; }
+.prop-card-description {
+  margin: 0 0 1rem; font-size: .875rem; line-height: 1.6; height: 4.8em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+.prop-card .detail-list { margin: 0; }
+.prop-card h4 { margin: 1.5rem 0 .75rem; padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
+.addon-stock-hint { margin: -.5rem 0 1rem; }
+.stock-input { width: 6.5rem; }
+@media (max-width: 640px) {
+  .prop-card-main { grid-template-columns: minmax(0, 1fr); }
+  .prop-card-picture { max-width: 320px; }
+}
 .prop-away { margin: .5rem 0 1.25rem; }
 
 .notice {
@@ -2234,7 +2270,7 @@ button { font-family: inherit; }
   .cal-week-part + .cal-agenda { display: none; }
 }
 /* A phone on its side (the owner, 2026-11-29: "you can't look into the calendar if you hold iPhone horizontally - we
-   should be able to have 3/4/7 day view"): the whole week, Mon–Thu and Fri–Sun all as a grid, from the smallest iPhone
+   should be able to have 3/4/7 day view"): the whole week, Mon-Thu and Fri-Sun all as a grid, from the smallest iPhone
    on its side (667 pixels) up. Upright, a phone keeps the list. */
 @media (min-width: 600px) and (max-width: 900px) and (orientation: landscape) {
   .cal-week { display: block; }
@@ -3116,3 +3152,11 @@ fieldset { min-inline-size: 0; }
 /* The booking screen's list of the lengths between the buttons'. */
 /* "More": the lengths besides the first six (the owner, 2026-11-25). */
 .duration-btn.duration-more { border-style: dashed; }
+
+/* The Day Sheet: each booking's length under its time (the owners' Website Fixes of 2026-11-30, item 11). */
+.day-sheet-length { font-weight: 600; font-size: .85rem; color: var(--color-muted, #6b6259); }
+/* Settings → Cancelling and rescheduling, in two parts (the owners' Website Fixes of 2026-11-30, item 19). */
+.settings-part { margin: 1.5rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--color-border); font-family: var(--font-sans); font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.settings-part:first-of-type { margin-top: .5rem; padding-top: 0; border-top: none; }
+.settings-switch { display: block; margin: 1rem 0 .4rem; font-size: .9rem; }
+.settings-part-note { font-size: .8rem; margin: 1rem 0 0; }
