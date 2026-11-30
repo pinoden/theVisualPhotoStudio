@@ -59,39 +59,44 @@ export function AddonFields({ id, addon, studios, prop = false }: { id: string; 
             ))}
           </select>
         </div>
+        {/* In the same row as the others, of their height (the owners' Website Fixes of 2026-11-30, item 14: "make the
+            text boxes consistent in width and height"). */}
+        <div className="form-group">
+          <label className="form-label" htmlFor={`addon-${id}-stock`}>
+            How many there are
+          </label>
+          <input
+            id={`addon-${id}-stock`}
+            name="stock"
+            type="number"
+            min={1}
+            max={100}
+            step={1}
+            className="form-control stock-input"
+            defaultValue={addon?.stock ?? (prop ? 1 : "")}
+            required={prop}
+            aria-describedby={`addon-${id}-stock-hint`}
+          />
+        </div>
       </div>
-      <div className="form-group" style={{ maxWidth: "22rem" }}>
-        <label className="form-label" htmlFor={`addon-${id}-stock`}>
-          How many there are
-        </label>
-        <input
-          id={`addon-${id}-stock`}
-          name="stock"
-          type="number"
-          min={1}
-          max={100}
-          step={1}
-          className="form-control"
-          defaultValue={addon?.stock ?? (prop ? 1 : "")}
-          required={prop}
-        />
-        <p className="avail-hint">
-          {prop
-            ? "Bookings at the same time share them: none can add it once all are reserved."
-            : "For a prop in a limited number, such as one pair of angel wings: bookings at the same time share them. Empty: no limit."}
-        </p>
-      </div>
-      <div className="form-group">
-        <label className="form-label" htmlFor={`addon-${id}-description`}>
-          Description
-        </label>
-        <input
-          id={`addon-${id}-description`}
-          name="description"
-          className="form-control"
-          maxLength={300}
-          defaultValue={addon?.description ?? ""}
-        />
+      <p className="avail-hint addon-stock-hint" id={`addon-${id}-stock-hint`}>
+        {prop
+          ? "How many there are: bookings at the same time share them, and none can add it once all are reserved."
+          : "How many there are: for a prop in a limited number, such as one pair of angel wings, bookings at the same time share them. Empty: no limit."}
+      </p>
+      <div className="admin-form-row">
+        <div className="form-group" style={{ flex: "1 1 100%" }}>
+          <label className="form-label" htmlFor={`addon-${id}-description`}>
+            Description
+          </label>
+          <input
+            id={`addon-${id}-description`}
+            name="description"
+            className="form-control"
+            maxLength={300}
+            defaultValue={addon?.description ?? ""}
+          />
+        </div>
       </div>
     </>
   );

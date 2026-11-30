@@ -42,8 +42,8 @@ const catalog: Catalog = {
   settings: DEFAULT_SETTINGS,
   specialDates: {},
   photoPackages: [
-    { id: "p-120", service: "photography", studioId: P, durationMinutes: 120, priceCents: 51500, includes: "2–3 outfits, 30 edited images" },
-    { id: "p-60", service: "photography", studioId: P, durationMinutes: 60, priceCents: 31500, includes: "1–2 outfits, 20 edited images" },
+    { id: "p-120", service: "photography", studioId: P, durationMinutes: 120, priceCents: 51500, includes: "2-3 outfits, 30 edited images" },
+    { id: "p-60", service: "photography", studioId: P, durationMinutes: 60, priceCents: 31500, includes: "1-2 outfits, 20 edited images" },
     { id: "b-60", service: "photography", studioId: B, durationMinutes: 60, priceCents: 37500, includes: "" },
     { id: "c-60", service: "content", studioId: D, durationMinutes: 60, priceCents: 20000, includes: "Reels" },
   ],
@@ -88,7 +88,7 @@ describe("the website fixes of 2026-11-24", () => {
     expect(html).not.toContain("Studio Dayglow"); // its only session is content creation's
     const paris = html.slice(html.indexOf("Photography in Studio Paris"));
     expect(paris.indexOf("1 hour")).toBeLessThan(paris.indexOf("2 hours"));
-    expect(paris).toContain('<span class="session-includes">1–2 outfits, 20 edited images</span>');
+    expect(paris).toContain('<span class="session-includes">1-2 outfits, 20 edited images</span>');
     expect(paris).toContain("$315");
     expect(paris).toContain('href="/book/photography?studio=paris"');
     expect(drawn([block("SessionPrices", { service: "content" })])).toContain('href="/book/content?studio=dayglow"');

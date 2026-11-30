@@ -4,7 +4,7 @@ import { bookingAddons, bookings, photographers, staffShifts, studioHolds, studi
 import type { DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
-import { isIsoDate, type IsoDate } from "@/lib/domain/time";
+import { durationLabel, isIsoDate, type IsoDate } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
 import { loadSettings } from "./settings";
 import { dayBoundsUtc, formatRange } from "./tz";
@@ -19,6 +19,8 @@ import { dayBoundsUtc, formatRange } from "./tz";
 export interface DaySheetEntry {
   ref: string;
   time: string;
+  /** "1 hour", "1.5 hours": shown beside the time (the owners' Website Fixes of 2026-11-30, item 11). */
+  length: string;
   startAt: string;
   studios: string[];
   customerName: string;
@@ -100,6 +102,7 @@ export async function getDaySheet(db: DbLike, viewer: AuthUser, date: string): P
     entries: rows.map((b) => ({
       ref: b.ref,
       time: formatRange(b.startAt, b.endAt).time,
+      length: durationLabel(Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60_000)),
       startAt: b.startAt.toISOString(),
       studios: studioRows
         .filter((s) => s.bookingId === b.id)

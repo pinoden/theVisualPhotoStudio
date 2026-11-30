@@ -32,12 +32,12 @@ function bookingsText(item: Applies): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** "Every studio · Rentals and photography sessions · Dec 1, 2026 – Jan 2, 2027". */
+/** "Every studio · Rentals and photography sessions · Dec 1, 2026 - Jan 2, 2027". */
 function appliesText(item: Applies & { startsOn?: string | null; endsOn?: string | null }, studios: CatalogStudio[]): string {
   const where = item.studioIds.length === 0 ? "Every studio" : studios.filter((studio) => item.studioIds.includes(studio.id)).map((studio) => shortStudioName(studio.name)).join(", ");
   const what = bookingsText(item);
   const day = (date: string) => longDateLabel(date).replace(/^\w+, /, "");
-  const when = item.startsOn || item.endsOn ? ` · ${item.startsOn ? day(item.startsOn) : "Until"}${item.endsOn ? ` – ${day(item.endsOn)}` : " on"}` : "";
+  const when = item.startsOn || item.endsOn ? ` · ${item.startsOn ? day(item.startsOn) : "Until"}${item.endsOn ? ` - ${day(item.endsOn)}` : " on"}` : "";
   return `${where} · ${what}${when}`;
 }
 

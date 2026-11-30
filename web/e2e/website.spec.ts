@@ -149,6 +149,8 @@ test("the owner changes the menu, the phone number and the announcement, and bri
   // The phone number, a new menu item and an announcement.
   await byLabel(page, "Phone number").fill("(407) 555-0142");
   const menu = group(page, "Menu");
+  // One out and one in: the menu has as many items as fit beside the logo on the editor's preview.
+  await menu.getByRole("button", { name: "Remove Seasonal Setups" }).click();
   await menu.getByRole("button", { name: "Add a menu item" }).click();
   const added = menu.locator(".editor-menu-item").last();
   await expect(added).toContainText("Needs a name.");

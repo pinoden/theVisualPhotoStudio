@@ -106,13 +106,13 @@ export function shortDayLabel(date: IsoDate): string {
   return p ? `${SHORT_DAYS[isoWeekday(date) % 7]} ${p.day}` : date;
 }
 
-/** "Nov 16 – 22, 2026", or "Nov 30 – Dec 6, 2026" across two months; of the days `part` shows. */
+/** "Nov 16 - 22, 2026", or "Nov 30 - Dec 6, 2026" across two months; of the days `part` shows. */
 export function weekLabel(date: IsoDate, part: WeekPart = "all"): string {
   const days = weekPartDays(date, part);
   return spanLabel(days[0], days.at(-1)!);
 }
 
-/** The agenda's two weeks from `date`: "Nov 23 – Dec 6, 2026". */
+/** The agenda's two weeks from `date`: "Nov 23 - Dec 6, 2026". */
 export function agendaLabel(date: IsoDate): string {
   return spanLabel(date, addDays(date, AGENDA_DAYS - 1));
 }
@@ -122,7 +122,7 @@ function spanLabel(first: IsoDate, last: IsoDate): string {
   const b = parseIsoDate(last)!;
   const month = (m: number) => MONTHS[m - 1].slice(0, 3);
   const end = a.month === b.month ? `${b.day}` : `${month(b.month)} ${b.day}`;
-  return `${month(a.month)} ${a.day} – ${end}, ${b.year}`;
+  return `${month(a.month)} ${a.day} - ${end}, ${b.year}`;
 }
 
 /**

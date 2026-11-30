@@ -168,7 +168,7 @@ export async function savePricesAction(formData: FormData): Promise<void> {
     if (change.priceCents !== null && change.priceCents > PRICE_MAX_CENTS) {
       failed(
         "/admin/prices",
-        `Not saved: the price for ${durationLabel(change.durationMinutes)} ${change.dayType === "weekday" ? "Mon–Fri" : "Sat–Sun"} is more than ${formatCents(PRICE_MAX_CENTS)}, the most a price can be. Nothing was changed.`,
+        `Not saved: the price for ${durationLabel(change.durationMinutes)} ${change.dayType === "weekday" ? "Mon-Fri" : "Sat-Sun"} is more than ${formatCents(PRICE_MAX_CENTS)}, the most a price can be. Nothing was changed.`,
       );
     }
   }

@@ -27,7 +27,7 @@ A studio booking site. Customers pick studios, a date and a time and pay by card
     Wait until `http://localhost:3213/api/booking-config` answers. Stop it when you finish (`pkill -f "next dev -p 3213"`) and wait for the process to be gone before you start anything else.
   - For a known starting state, delete your own database and build folder while no server of yours is running: `rm -rf .data/e2e-tester .next-e2e-tester`.
   - Before you start a server or the browser tests, check that nothing of yours is still running: `pgrep -fl "next dev -p 3213"`. Never stop a process you did not start.
-- **No real money and no real people.** Your server uses the pretend card processor. Never copy keys into `web/.env.local`, never use production keys, and never print the contents of an `.env` file. Run `npm run check:square` (Square's sandbox) only when the task asks for it. Use invented names and `@example.com` addresses.
+- **No real money and no real people.** Your server uses the pretend card processor. Never copy keys into `web/.env.local`, never use production keys, and never print the contents of an `.env` file. Run `npm run check:square` (Square's sandbox) only when the task asks for it. Use invented names and `@example.com` addresses. Write test data in English, notes included (the owners, 2026-11-30: "Please use English for all test data"): a name may carry accents to check that they are kept, but the words around it are English.
 - Node.js is installed with nvm. A shell that did not load the login profile needs `. ~/.nvm/nvm.sh` first.
 
 ## How to test

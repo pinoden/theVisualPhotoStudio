@@ -76,13 +76,12 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
             Upcoming bookings · <Link href="/admin/bookings">list</Link>
           </div>
         </div>
+        {/* One "Refunds" card with its two states (the owners' Website Fixes of 2026-11-30, item 20). */}
         <div className="stat-card">
-          <div className="stat-value">{problems.length}</div>
-          <div className="stat-label">Refunds not yet through</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{owed.length}</div>
-          <div className="stat-label">Refunds to make</div>
+          <div className="stat-value">{owed.length + problems.length}</div>
+          <div className="stat-label">
+            Refunds{owed.length + problems.length > 0 && <> · <Link href="/admin#refunds">{owed.length} action required, {problems.length} processing</Link></>}
+          </div>
         </div>
       </div>
 
@@ -114,89 +113,91 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
         </div>
       )}
 
-      {owed.length > 0 && (
-        <div className="admin-card" id="refunds-to-make">
-          <h3>Refunds to make</h3>
-          <p style={{ fontSize: ".875rem" }}>
-            Each of these bookings was paid for more than it costs now, after the studio moved or changed it, and the client was told by email
-            that the difference will be refunded. Nothing refunds it by itself: open the appointment and refund it under Payment,
-            &ldquo;Refund the remaining credit&rdquo;. It leaves this list once it is refunded.
-          </p>
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Booking</th>
-                  <th>Customer</th>
-                  <th>Appointment</th>
-                  <th>To refund</th>
-                </tr>
-              </thead>
-              <tbody>
-                {owed.map((row) => (
-                  <tr key={row.ref}>
-                    <td>
-                      <Link href={`/admin/appointments/${row.ref}#payment`}>{row.ref}</Link>
-                    </td>
-                    <td>{row.customerName}</td>
-                    <td>{formatInstant(row.startAt)}</td>
-                    <td>{formatCents(row.cents)}</td>
+      {(owed.length > 0 || problems.length > 0) && (
+        <div className="admin-card" id="refunds">
+          <h3>Refunds</h3>
+          {owed.length > 0 && (
+            <section id="refunds-action-required" aria-labelledby="refunds-action-required-title">
+              <h4 id="refunds-action-required-title">Action required</h4>
+              <p style={{ fontSize: ".875rem" }}>
+                Bookings paid for more than they cost now, after the studio moved or changed them. The client was told the difference
+                will be refunded. Nothing sends it by itself: open the booking and press &ldquo;Refund the remaining credit&rdquo;
+                under Payment.
+              </p>
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Booking</th>
+                      <th>Customer</th>
+                      <th>Appointment</th>
+                      <th>To refund</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {owed.map((row) => (
+                      <tr key={row.ref}>
+                        <td>
+                          <Link href={`/admin/appointments/${row.ref}#payment`}>{row.ref}</Link>
+                        </td>
+                        <td>{row.customerName}</td>
+                        <td>{formatInstant(row.startAt)}</td>
+                        <td>{formatCents(row.cents)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+          {problems.length > 0 && (
+            <section id="refunds-processing" aria-labelledby="refunds-processing-title">
+              <h4 id="refunds-processing-title">Processing</h4>
+              <p style={{ fontSize: ".875rem" }}>
+                Refunds the site sends by itself that have not gone through yet. A failed one is tried again automatically. If one keeps
+                failing, refund it in Square, then press &ldquo;Refunded it in Square&rdquo; so the site stops trying.
+              </p>
+              <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Booking</th>
+                    <th>Customer</th>
+                    <th>Amount</th>
+                    <th>State</th>
+                    <th>Reason</th>
+                    <th>Made in Square?</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {problems.length > 0 && (
-        <div className="admin-card">
-          <h3>Refunds that need attention</h3>
-          <p style={{ fontSize: ".875rem" }}>
-            One that failed, or was never sent, is tried again automatically. One whose reason says it waits for a card
-            processor cannot be sent with the one set up now: it is sent once that processor is set up. If one keeps
-            failing, refund the payment in Square, then record it here: the site then stops trying, and the
-            client&rsquo;s receipt shows the refund.
-          </p>
-          <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Booking</th>
-                <th>Customer</th>
-                <th>Amount</th>
-                <th>State</th>
-                <th>Reason</th>
-                <th>Made in Square?</th>
-              </tr>
-            </thead>
-            <tbody>
-              {problems.map((p) => (
-                <tr key={p.refundId}>
-                  <td>{p.ref}</td>
-                  <td>{p.customerName}</td>
-                  <td>{formatCents(p.amountCents)}</td>
-                  <td>{p.status === "failed" ? "Failed" : "Waiting"}</td>
-                  <td>{p.error ?? ""}</td>
-                  <td>
-                    {p.status === "failed" && (
-                      <details>
-                        <summary style={{ cursor: "pointer" }}>Refunded it in Square</summary>
-                        <form action={recordRefundMadeInSquareAction} style={{ marginTop: ".5rem" }}>
-                          <input type="hidden" name="refundId" value={p.refundId} />
-                          <p style={{ fontSize: ".8rem", margin: "0 0 .4rem" }}>Only once the money was sent back in Square.</p>
-                          <button type="submit" className="btn btn-dark btn-small">
-                            Yes, I refunded {formatCents(p.amountCents)} in Square
-                          </button>
-                        </form>
-                      </details>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+                </thead>
+                <tbody>
+                  {problems.map((p) => (
+                    <tr key={p.refundId}>
+                      <td>{p.ref}</td>
+                      <td>{p.customerName}</td>
+                      <td>{formatCents(p.amountCents)}</td>
+                      <td>{p.status === "failed" ? "Failed" : "Waiting"}</td>
+                      <td>{p.error ?? ""}</td>
+                      <td>
+                        {p.status === "failed" && (
+                          <details>
+                            <summary style={{ cursor: "pointer" }}>Refunded it in Square</summary>
+                            <form action={recordRefundMadeInSquareAction} style={{ marginTop: ".5rem" }}>
+                              <input type="hidden" name="refundId" value={p.refundId} />
+                              <p style={{ fontSize: ".8rem", margin: "0 0 .4rem" }}>Only once the money was sent back in Square.</p>
+                              <button type="submit" className="btn btn-dark btn-small">
+                                Yes, I refunded {formatCents(p.amountCents)} in Square
+                              </button>
+                            </form>
+                          </details>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            </section>
+          )}
         </div>
       )}
     </AdminFrame>

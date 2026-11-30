@@ -58,6 +58,6 @@ describe("studio time zone (America/New_York)", () => {
     const start = new Date("2026-11-21T15:00:00Z");
     const end = new Date("2026-11-21T17:00:00Z");
     expect(formatInstant(start)).toBe("Sat, Nov 21, 2026, 10:00 AM");
-    expect(formatRange(start, end)).toEqual({ day: "Saturday, November 21, 2026", time: "10:00 AM – 12:00 PM" });
+    expect(formatRange(start, end)).toEqual({ day: "Saturday, November 21, 2026", time: "10:00 AM - 12:00 PM" });
   });
 });

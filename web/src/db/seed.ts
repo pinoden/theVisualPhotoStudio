@@ -73,10 +73,10 @@ export const STARTING_PLANS: readonly { studios: readonly ("blanche" | "dayglow"
 
 /** What a photography session includes, by its length in hours. The same in every studio. */
 const SESSION_INCLUDES: Record<number, string> = {
-  1: "1–2 outfits, 20 edited images",
-  2: "2–3 outfits, 30 edited images",
-  3: "3–4 outfits, 40 edited images",
-  4: "4–5 outfits, 50 edited images",
+  1: "1-2 outfits, 20 edited images",
+  2: "2-3 outfits, 30 edited images",
+  3: "3-4 outfits, 40 edited images",
+  4: "4-5 outfits, 50 edited images",
 };
 
 const STUDIOS = [
@@ -86,7 +86,8 @@ const STUDIOS = [
     name: "Studio Blanche",
     tagline: "A modern, all-white space with sleek design.",
     description:
-      "A bright, modern canvas for creative work. Featuring a white cyclorama wall, natural light, and a minimalist aesthetic designed for portraits, branding sessions, and editorial work.",
+      // The owners' words (Website Fixes of 2026-11-30, item 3; migration 0094).
+      "Studio Blanche is a bright, all-white space featuring a large cyclorama wall, beautiful natural light, and modern custom-designed furniture. Its clean, minimalist interior gives you the freedom to get creative and make the space your own.",
     // The original website's studio page, in its words (the owner's brief of 2026-11-24, item 1; migration 0069).
     sections: [
       { title: "Furniture", text: "- Brown leather statement couch\n- Modern console with props\n- Black fabric chair\n- Black TOGO chair\n- White boucle chair\n- Metal side table\n- Large arched mirror\n- Irregular shape wall mirror\n- White side table" },

@@ -27,11 +27,14 @@ async function EmailList({ searchParams }: Pick<PageProps<"/admin/emails">, "sea
 
   return (
     <AdminFrame active="/admin/emails" title="Emails" query={await searchParams}>
+      {/* The owners' words (Website Fixes of 2026-11-30, item 16). */}
       <p className="admin-intro">
-        The emails the site sends by itself, to clients and, at the end, to the studio. Each is sent in the site&apos;s own
-        wording until you change it, and in yours from then on: a change reaches the emails sent after you save it. The
-        site fills in each booking&apos;s details, such as the client&apos;s name, the time and what was paid, wherever you
-        put them.
+        Manage the automated emails sent to clients and the studio. Each email comes with a default template that you can
+        customize at any time. Changes apply to all future emails once saved.
+      </p>
+      <p className="admin-intro">
+        Booking details, such as the client&apos;s name, appointment date, time, and payment amount, are automatically
+        inserted into each email.
       </p>
       {TEMPLATE_GROUPS.map((group) => (
         <div className="admin-card" key={group} id={anchorOf(group)}>

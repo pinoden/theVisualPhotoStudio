@@ -56,9 +56,9 @@ describe("Availability & Blocked Time (the owner's admin brief of 2026-11-22, it
     const refused = await createBlocks(world.db, plan({ studioIds: [world.ids.blanche, world.ids.paris], from: NEAR, to: NEAR, reason: "maintenance" }), NOW);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
-    expect(refused.conflicts).toEqual([{ ref: booked.ref, customerName: "Jane Smith", studio: "Studio Blanche", day: "Wednesday, November 18, 2026", time: "10:00 AM – 12:00 PM" }]);
+    expect(refused.conflicts).toEqual([{ ref: booked.ref, customerName: "Jane Smith", studio: "Studio Blanche", day: "Wednesday, November 18, 2026", time: "10:00 AM - 12:00 PM" }]);
     expect(refused.message).toBe(
-      `Nothing was blocked. An appointment holds part of that time: ${booked.ref} (Jane Smith, Studio Blanche, Wednesday, November 18, 2026, 10:00 AM – 12:00 PM). Move or cancel the appointments first, or leave that time out.`,
+      `Nothing was blocked. An appointment holds part of that time: ${booked.ref} (Jane Smith, Studio Blanche, Wednesday, November 18, 2026, 10:00 AM - 12:00 PM). Move or cancel the appointments first, or leave that time out.`,
     );
     expect(await world.db.select().from(blocks)).toEqual([]);
     // The afternoon after the booking and its clean-up gap is free to block.
@@ -74,7 +74,7 @@ describe("Availability & Blocked Time (the owner's admin brief of 2026-11-22, it
     expect(weekly).toMatchObject({ ok: true, days: 5 });
     let [series] = await listBlockSeries(world.db, NOW);
     expect(series.days.map((day) => day.date)).toEqual(["2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"]);
-    expect(blockTimeText(series.days[0])).toBe("9:00 AM – 11:00 AM");
+    expect(blockTimeText(series.days[0])).toBe("9:00 AM - 11:00 AM");
     expect(planOf(series)).toMatchObject({ weekdays: [1], wholeDay: false, startMinute: h(9), endMinute: h(11) });
 
     // Changed: the same Mondays, an hour later, with Blanche too. It does not stand in its own way.
@@ -82,7 +82,7 @@ describe("Availability & Blocked Time (the owner's admin brief of 2026-11-22, it
     expect(changed).toMatchObject({ ok: true, key: series.key, days: 5 });
     [series] = await listBlockSeries(world.db, NOW);
     expect(series.studios).toEqual(["Studio Blanche", "Studio Paris"]);
-    expect(blockTimeText(series.days[0])).toBe("10:00 AM – 12:00 PM");
+    expect(blockTimeText(series.days[0])).toBe("10:00 AM - 12:00 PM");
     expect(await removeBlocks(world.db, series.key)).toBe(5);
     expect(await listBlockSeries(world.db, NOW)).toEqual([]);
   });

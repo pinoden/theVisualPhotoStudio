@@ -169,7 +169,7 @@ export async function loadOverrideDay(
   return { date, studios, person };
 }
 
-const span = (start: number, end: number) => `${minutesToLabel(start)}–${minutesToLabel(Math.min(end, 1440))}`;
+const span = (start: number, end: number) => `${minutesToLabel(start)}-${minutesToLabel(Math.min(end, 1440))}`;
 
 function heldText(where: string, hold: HeldSpan): string {
   if (hold.booking) {

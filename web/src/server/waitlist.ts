@@ -190,7 +190,7 @@ export async function listWaitlist(db: DbLike, catalog: Catalog, since: IsoDate)
     what: whatText(catalog, row),
     duration: durationLabel(row.durationMinutes),
     day: row.day,
-    timeRange: `${minutesToLabel(row.fromMinute)} – ${minutesToLabel(row.toMinute)}`,
+    timeRange: `${minutesToLabel(row.fromMinute)} - ${minutesToLabel(row.toMinute)}`,
     name: `${row.firstName} ${row.lastName}`,
     email: row.email,
     createdAt: row.createdAt.toISOString(),

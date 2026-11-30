@@ -54,7 +54,7 @@ describe("Join Waitlist (the owner's brief of 2026-11-22, item 4)", () => {
     expect(mail.body).toContain(`https://studio.test/book?studio=paris&date=${NEAR}&duration=120`);
     expect(mail.body).toContain("It is not held for you: the first to book it has it.");
     const [listed] = await listWaitlist(world.db, await loadCatalog(world.db), "2026-11-14");
-    expect(listed).toMatchObject({ id: joined.id, what: "Studio Paris", duration: "2 hours", timeRange: "10:00 AM – 12:00 PM", name: "Wren Waiting", email: "wren@example.com" });
+    expect(listed).toMatchObject({ id: joined.id, what: "Studio Paris", duration: "2 hours", timeRange: "10:00 AM - 12:00 PM", name: "Wren Waiting", email: "wren@example.com" });
     expect(listed.notifiedAt).not.toBeNull();
   });
 

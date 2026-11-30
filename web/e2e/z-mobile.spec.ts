@@ -305,13 +305,13 @@ test("the admin calendar on an iPad: weeks from Monday, a booking of one studio 
   // read even guest's name", "the whole week mode as well as mon-thu / fri-sun", "freeze the studio's name".
   const day = dateAhead(160);
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay(); // 1 to 5: dateAhead gives a weekday
-  const part = weekday <= 4 ? "Mon–Thu" : "Fri–Sun";
+  const part = weekday <= 4 ? "Mon-Thu" : "Fri-Sun";
   await page.setViewportSize({ width: 1180, height: 820 });
   await signIn(page, CALENDAR_OWNER, `/admin/calendar/new?date=${day}`);
   await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
   await byLabel(page, "Length").selectOption({ label: "1 hour" });
   await page.getByRole("button", { name: "Show free times" }).click();
-  await page.getByLabel("Free start times").selectOption({ label: "10:00 AM – 11:00 AM" });
+  await page.getByLabel("Free start times").selectOption({ label: "10:00 AM - 11:00 AM" });
   await page.getByLabel("Client’s name").fill("Wanda Wide");
   await page.getByLabel("Client’s email").fill("wanda.wide@example.com");
   await page.getByLabel("Client’s phone").fill("407-555-0161");
@@ -635,7 +635,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
   await byLabel(page, "Length").selectOption({ label: "1 hour" });
   await page.getByRole("button", { name: "Show free times" }).click();
-  await page.getByLabel("Free start times").selectOption({ label: "3:00 PM – 4:00 PM" });
+  await page.getByLabel("Free start times").selectOption({ label: "3:00 PM - 4:00 PM" });
   await page.getByLabel("Client’s name").fill(LONG_CLIENT);
   await page.getByLabel("Client’s email").fill("long.name@example.com");
   await page.getByLabel("Client’s phone").fill("407-555-0199");
@@ -645,7 +645,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
 
   // The week on a phone is a list, day by day, with each appointment a row that can be tapped.
   const row = onScreen(page.locator(".cal-agenda li", { hasText: "Mia Mobile" }));
-  await expect(row).toContainText("9:15a – 10:45a");
+  await expect(row).toContainText("9:15a - 10:45a");
   await expect(row).toContainText("Paris · 1.5 hours");
   // A tick in a box, not the word (the owner, 2026-11-29).
   await expect(row.getByRole("img", { name: "Confirmed" })).toHaveText("✓");
@@ -677,7 +677,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   await expect(page).toHaveURL(new RegExp(`view=agenda&date=${day}`));
   // Mia's first appointment is on the day the agenda starts from; another of hers comes later in the two weeks.
   const listed = onScreen(page.locator(".cal-agenda-view li", { hasText: "Mia Mobile" })).first();
-  await expect(listed).toContainText("9:15a – 10:45a");
+  await expect(listed).toContainText("9:15a - 10:45a");
   await expect(onScreen(page.locator(".cal-agenda-view li", { hasText: LONG_CLIENT })).first()).toBeVisible();
   await expect(onScreen(page.locator(".cal-count"))).toHaveText(/^\d+ appointments? in these 14 days$/);
   await expectFits(page, "the calendar's agenda");
@@ -710,7 +710,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   await byLabel(page, "Date").fill(dateAhead(115));
   await byLabel(page, "Length").selectOption({ label: "1 hour" });
   await page.getByRole("button", { name: "Show free times" }).click();
-  await page.getByLabel("Free start times").selectOption({ label: "11:00 AM – 12:00 PM" });
+  await page.getByLabel("Free start times").selectOption({ label: "11:00 AM - 12:00 PM" });
   await page.getByLabel("Client’s name").fill("Pat Phone");
   await page.getByLabel("Client’s email").fill("pat.phone@example.com");
   await page.getByLabel("Client’s phone").fill("407-555-0188");

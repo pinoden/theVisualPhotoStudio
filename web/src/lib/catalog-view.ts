@@ -261,8 +261,8 @@ export function hoursLines(studio: CatalogStudio): string[] {
     const days =
       runStart === weekday
         ? weekdayName(runStart).slice(0, 3)
-        : `${weekdayName(runStart).slice(0, 3)}–${weekdayName(weekday).slice(0, 3)}`;
-    lines.push(h ? `${days}: ${minutesToLabel(h.openMinute)} – ${minutesToLabel(h.closeMinute)}` : `${days}: closed`);
+        : `${weekdayName(runStart).slice(0, 3)}-${weekdayName(weekday).slice(0, 3)}`;
+    lines.push(h ? `${days}: ${minutesToLabel(h.openMinute)} - ${minutesToLabel(h.closeMinute)}` : `${days}: closed`);
     runStart = weekday + 1;
   }
   return lines;

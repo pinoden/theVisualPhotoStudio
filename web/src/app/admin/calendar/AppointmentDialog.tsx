@@ -124,7 +124,7 @@ export function AppointmentDialog({
             <dt>First name</dt>
             <dd>{first}</dd>
             <dt>Last name</dt>
-            <dd>{last || "—"}</dd>
+            <dd>{last || "-"}</dd>
             {appointment.customerEmail !== null && (
               <>
                 <dt>Email</dt>
@@ -132,7 +132,7 @@ export function AppointmentDialog({
                   <a href={`mailto:${appointment.customerEmail}`}>{appointment.customerEmail}</a>
                 </dd>
                 <dt>Phone</dt>
-                <dd>{appointment.customerPhone ? <a href={`tel:${appointment.customerPhone}`}>{appointment.customerPhone}</a> : "—"}</dd>
+                <dd>{appointment.customerPhone ? <a href={`tel:${appointment.customerPhone}`}>{appointment.customerPhone}</a> : "-"}</dd>
               </>
             )}
           </dl>
@@ -161,7 +161,7 @@ export function AppointmentDialog({
               <StatusBadge label={appointment.label} /> {appointment.label === "cancelled" ? "Cancelled." : LABEL_MEANING[appointment.label]}
             </dd>
             <dt>Booked</dt>
-            <dd>{made ? `${formatInstant(new Date(made.at))}, by ${who(made.actor)}` : "—"}</dd>
+            <dd>{made ? `${formatInstant(new Date(made.at))}, by ${who(made.actor)}` : "-"}</dd>
           </dl>
         </section>
 

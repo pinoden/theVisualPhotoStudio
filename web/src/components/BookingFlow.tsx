@@ -1141,7 +1141,7 @@ function BookingWizard({
       <div className="price-row">
         <span>When</span>
         <span>
-          {longDateLabel(date)}, {minutesToLabel(start)} – {minutesToLabel(start + duration)}
+          {longDateLabel(date)}, {minutesToLabel(start)} - {minutesToLabel(start + duration)}
         </span>
       </div>
       {studioLines.map((line, index) => (
@@ -1471,7 +1471,7 @@ function BookingWizard({
             {photography
               ? "Your session takes place in one studio. The price of a session includes the studio."
               : mode === "time" && start !== null
-                ? `${longDateLabel(date)}, ${minutesToLabel(start)} – ${minutesToLabel(start + duration)}. Choose one or more.`
+                ? `${longDateLabel(date)}, ${minutesToLabel(start)} - ${minutesToLabel(start + duration)}. Choose one or more.`
                 : "Choose one studio or a bundle for the same time."}
           </p>
           {mode === "time" && loadingSlots && <p>Checking availability…</p>}
