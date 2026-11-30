@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Service } from "@/lib/domain/services";
-import { blocks, bookings, photographers, staffShifts, studioHolds } from "@/db/schema";
+import { blocks, bookingAddons, bookings, photographers, staffShifts, studioHolds } from "@/db/schema";
 import { queryRows, type DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
@@ -8,6 +8,7 @@ import { addDays, type IsoDate } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
 import type { Catalog } from "./catalog";
 import { BLOCK_REASONS, type BlockReason } from "./blocked-time";
+import { owedCentsByBooking } from "./money";
 import { loadSettings } from "./settings";
 import { dayBoundsUtc, localDateOf, localMinuteOn, localMinuteOnFloor } from "./tz";
 
@@ -31,6 +32,15 @@ export interface CalendarAppointment {
   label: LabelKey;
   /** A session: its person is held for it too. "photography" or "content", or false for a studio rental (question 69). */
   photography: false | Service;
+  /** Its add-ons, as on its page: what the calendar's block lists after the studio (the owner, 2026-11-30, as in Acuity). */
+  addons: { name: string; quantity: number }[];
+  /** The note on the booking: the client's, or the studio's when it was made in the admin. */
+  notes: string;
+  /**
+   * What it still owes, for a viewer who may see prices or record payments (as its page shows them); null for one who
+   * may not. The block marks it paid ("$") or owing.
+   */
+  owedCents: number | null;
 }
 
 export interface CalendarBlock {
@@ -58,9 +68,10 @@ export async function loadCalendar(
   for (let day = span.from; day < span.to; day = addDays(day, 1)) all.push(day);
 
   let days = all;
+  const settings = await loadSettings(db);
   if (viewer.role !== "owner") {
     if (viewer.role !== "staff" && viewer.role !== "manager") return { appointments: [], blocks: [], days: [] };
-    if (!can(viewer, "seeAllDays", await loadSettings(db))) {
+    if (!can(viewer, "seeAllDays", settings)) {
       const shifts = await db
         .select({ day: staffShifts.day })
         .from(staffShifts)
@@ -97,6 +108,18 @@ export async function loadCalendar(
             ),
           );
 
+  const ids = shown.map((row) => row.id);
+  const addonRows =
+    ids.length === 0
+      ? []
+      : await db
+          .select({ bookingId: bookingAddons.bookingId, name: bookingAddons.name, quantity: bookingAddons.quantity })
+          .from(bookingAddons)
+          .where(inArray(bookingAddons.bookingId, ids))
+          .orderBy(asc(bookingAddons.name));
+  const seesMoney = can(viewer, "seePrices", settings) || can(viewer, "recordPayments", settings);
+  const owed = seesMoney ? await owedCentsByBooking(db, shown, new Date()) : null;
+
   // Whose session each one is, by the person it holds.
   const people = await db.select({ id: photographers.id, service: photographers.service }).from(photographers);
   const serviceOf = new Map(people.map((person) => [person.id, person.service] as const));
@@ -111,6 +134,9 @@ export async function loadCalendar(
       customerName: row.customerName,
       label: labelOf(row),
       photography: row.photographerId === null ? (false as const) : (serviceOf.get(row.photographerId) ?? ("photography" as const)),
+      addons: addonRows.filter((addon) => addon.bookingId === row.id).map(({ name, quantity }) => ({ name, quantity })),
+      notes: row.notes,
+      owedCents: owed ? (owed.get(row.id) ?? 0) : null,
     };
   });
 
