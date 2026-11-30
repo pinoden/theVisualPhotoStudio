@@ -2,12 +2,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { addons, bookingAddons, bookings, settings, staffShifts, studioHolds } from "@/db/schema";
 import { createAdminBooking, getAppointment, moveBooking, moveOptions, setLabel } from "./appointments";
-import { voidCharge } from "./charges";
+import { addRescheduleFee, voidCharge } from "./charges";
 import type { AuthUser } from "./auth";
 import { loadCalendar } from "./calendar";
 import { loadCatalog } from "./catalog";
 import { cancelBooking, getManageChoices, getManageOptions } from "./manage";
 import { getDaySheet } from "./staff";
+import { recordStudioPayment } from "./studio-payments";
 import { completeVisits } from "./tasks";
 import { DEFAULT_SETTINGS } from "./settings";
 import { termsAtBooking } from "./terms";
@@ -564,5 +565,58 @@ describe("the calendar's appointments", () => {
 
     await allow("staffSeesAllDays");
     expect((await loadCalendar(world.db, riley, catalog, WEEK)).appointments).toHaveLength(2);
+  });
+
+  // The owner, 2026-11-30: "acuity one have much more information by the block". Each appointment carries its add-ons,
+  // its note and what it still owes, for the "$" beside its status.
+  it("carries each appointment's add-ons, note and what it still owes", async () => {
+    const offered = await world.db.select().from(addons);
+    const people = offered.find((addon) => addon.kind === "people" && addon.studioId === null)!;
+    const pet = offered.find((addon) => addon.kind === "pet")!;
+    const made = expectOk(
+      await createAdminBooking(
+        world.db,
+        owner,
+        {
+          studioIds: [world.ids.dayglow],
+          date: NEAR,
+          startMinute: h(14),
+          durationMinutes: 60,
+          notes: "First time at the studio",
+          addons: [{ addonId: pet.id, quantity: 1 }, { addonId: people.id, quantity: 2 }],
+          customer: { name: "Dana Diaz", email: "dana@example.com", phone: "407-555-0142" },
+        },
+        { now: NOW, baseUrl: BASE_URL },
+      ),
+    );
+    const total = (await row(made.ref)).totalCents;
+    const catalog = await loadCatalog(world.db);
+    const of = async (viewer: AuthUser, ref = made.ref) => (await loadCalendar(world.db, viewer, catalog, WEEK)).appointments.find((entry) => entry.ref === ref)!;
+
+    expect(await of(owner)).toMatchObject({
+      notes: "First time at the studio",
+      // In name order, each with its quantity.
+      addons: [people, pet].sort((a, b) => a.name.localeCompare(b.name)).map((addon) => ({ name: addon.name, quantity: addon === people ? 2 : 1 })),
+      owedCents: total, // made in the admin: nothing was charged online
+    });
+    // Paid online by card: nothing owed, no add-ons, the client's note.
+    expect(await of(owner, morningRef)).toMatchObject({ addons: [], notes: "Bringing a dog", owedCents: 0 });
+
+    expectOk(await recordStudioPayment(world.db, owner, made.ref, { amountCents: 5000, method: "cash", note: "" }, NOW));
+    expect((await of(owner)).owedCents).toBe(total - 5000);
+    expectOk(await recordStudioPayment(world.db, owner, made.ref, { amountCents: total - 5000, method: "cash", note: "" }, NOW));
+    expect((await of(owner)).owedCents).toBe(0);
+    // A fee added afterwards is owed again.
+    await addRescheduleFee(world.db, (await row(made.ref)).id, 2500, "owner@studio.test", NOW);
+    expect((await of(owner)).owedCents).toBe(2500);
+
+    // Staff see what is owed only with the switch to see prices or to record payments, as on the booking's page.
+    expect((await of(sam)).owedCents).toBeNull();
+    expect((await of(sam)).addons).toHaveLength(2);
+    await allow("staffRecordsPayments");
+    expect((await of(sam)).owedCents).toBe(2500);
+    await allow("staffRecordsPayments", false);
+    await allow("staffSeesPrices");
+    expect((await of(sam)).owedCents).toBe(2500);
   });
 });

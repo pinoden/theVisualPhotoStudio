@@ -124,3 +124,19 @@ function spanLabel(first: IsoDate, last: IsoDate): string {
   const end = a.month === b.month ? `${b.day}` : `${month(b.month)} ${b.day}`;
   return `${month(a.month)} ${a.day} – ${end}, ${b.year}`;
 }
+
+/**
+ * The parts of a grid from `start` to `end` (minutes from midnight) when none of `hours` is open: before the first
+ * opens, between them, and after the last closes. Drawn grey on the calendar (the owner, 2026-11-30: "I like how the
+ * time before openning and after closing times is blocked with gray"). No hours: the whole grid is closed.
+ */
+export function closedSpans(hours: { openMinute: number; closeMinute: number }[], start: number, end: number): { from: number; to: number }[] {
+  const closed: { from: number; to: number }[] = [];
+  let at = start;
+  for (const open of [...hours].sort((a, b) => a.openMinute - b.openMinute)) {
+    if (open.openMinute > at) closed.push({ from: at, to: Math.min(open.openMinute, end) });
+    at = Math.max(at, open.closeMinute);
+  }
+  if (at < end) closed.push({ from: at, to: end });
+  return closed.filter((span) => span.to > span.from);
+}

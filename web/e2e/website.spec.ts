@@ -936,6 +936,9 @@ test("a page shows a picture shaped differently on a phone, and its address can 
   // Taken off the website, then deleted and brought back: a draft again, with everything on it.
   await page.goto("/admin/website/pages");
   await page.getByRole("link", { name: "Edit Gift Cards" }).click();
+  // The editor started before its buttons are pressed, as everywhere else in this file: in WebKit a press before
+  // it was lost (PR #61; the test audit of 2026-11-30).
+  await expect(canvasOf(page).locator("h1")).toHaveText("Gift cards for every occasion");
   await page.getByRole("button", { name: "Take Gift Cards off the website" }).click();
   await expect(byText(page, "Taken off the website. It is kept here as a draft.")).toBeVisible();
   expect(await isNotFoundPage(await guest.request.get("/gift-vouchers")), "a page taken off the website").toBe(true);
@@ -1023,6 +1026,7 @@ test("a page shows the studios, prices, contact details and form from the studio
   await byLabel(page, "Refund window (hours before start)").fill("240");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, /saved/i).first()).toBeVisible();
+  await requestsSettled(page);
   await guest.reload();
   await expect(guest.getByRole("heading", { name: "Cancel 10 days ahead", level: 1 })).toBeVisible();
   // Back as it was, for the tests that follow.
@@ -1030,6 +1034,7 @@ test("a page shows the studios, prices, contact details and form from the studio
   await byLabel(page, "Refund window (hours before start)").fill("168");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, /saved/i).first()).toBeVisible();
+  await requestsSettled(page);
   await guest.context().close();
 });
 

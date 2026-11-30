@@ -46,7 +46,7 @@ const byToken = (token: string): Actor => ({ kind: "token", token });
 const NEAR_START = new Date("2026-11-18T15:00:00Z"); // NEAR at 10:00 local
 
 describe("cancelling", () => {
-  it("14 or more days ahead: refunds the card automatically, less the 5% fee, and frees the slot", async () => {
+  it("7 or more days ahead: refunds the card automatically, less the 5% fee, and frees the slot", async () => {
     const booked = expectOk(await world.book({ date: FAR })); // $176
     const row = await bookingRow(booked.ref);
 

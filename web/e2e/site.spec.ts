@@ -873,6 +873,11 @@ test("staff see the day sheet of their assigned day and nothing else", async ({ 
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/calendar$/);
   await expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+  // On the calendar, Bob's appointment says what it is, but no "$": paid or owing is for those who may see prices or
+  // record payments (the owner, 2026-11-30).
+  await page.goto("/admin/calendar?view=agenda");
+  await expect(onScreen(page.locator(".cal-agenda-view")).getByRole("link", { name: /Bob Brown/ })).toBeVisible();
+  await expect(page.locator(".money-mark")).toHaveCount(0);
   // A customer's payments are not for staff to see, as a page or as a file.
   expect((await page.request.get(`${bobsPage}/receipts/year/${todayInStudio().slice(0, 4)}/pdf`)).status()).toBe(404);
 });
@@ -943,8 +948,8 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   expect(await onScreen(page.locator(".admin-main")).innerText()).not.toContain(bob.email);
 
   // Their calendar shows the days they may see, and says so for the others.
-  await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
-  await expect(page.getByRole("link", { name: /Bob Brown/ })).toBeVisible();
+  await page.goto("/admin/calendar?view=agenda");
+  await expect(onScreen(page.locator(".cal-agenda-view")).getByRole("link", { name: /Bob Brown/ })).toBeVisible();
   await page.goto(`/admin/calendar?view=day&date=${FAR}`);
   await expect(byText(page, /None of these days is assigned to you/)).toBeVisible();
   await expect(page.getByRole("link", { name: "New booking" })).toHaveCount(0); // not switched on for staff
@@ -1141,6 +1146,11 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await page.goto(`/admin/calendar?view=day&date=${NEAR}&studio=dayglow`);
   await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("4p – 5p");
   await expect(page.getByRole("link", { name: /Bob Brown/ })).toHaveCount(0);
+  // As full as Acuity's (the owner, 2026-11-30): its add-on, and a "$" that says it is paid; the hours before
+  // Dayglow opens in grey.
+  await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("+ Pet fee");
+  await expect(page.getByRole("link", { name: /Dana Diaz/ }).getByRole("img", { name: "Paid" })).toBeVisible();
+  expect(await onScreen(page.locator(".cal-day")).locator(".cal-closed").count(), "the closed hours in grey").toBeGreaterThan(0);
 
   // Jane booked this day with her dog, and the dog is not coming: the owner returns the pet fee as studio credit.
   await page.getByRole("link", { name: /Jane Smith/ }).click();
@@ -1392,8 +1402,10 @@ test("a sale on weekends only lowers the weekend prices; the holidays are the ma
   // Back as it was.
   await weekendRow.getByRole("button", { name: "Delete: Weekend deal" }).click();
   await expect(byText(page, "Sale deleted. The bookings made under it keep their prices.")).toBeVisible();
+  await requestsSettled(page);
   await page.locator("#holidays .chip").getByRole("button", { name: /^Take off Studio birthday/ }).click();
   await expect(byText(page, "The day is no longer a holiday.")).toBeVisible();
+  await requestsSettled(page);
   await client.context().close();
 });
 
@@ -1447,6 +1459,9 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await card.getByRole("button", { name: "Add", exact: true }).click();
   await expect(byText(page, "Duration added.")).toBeVisible();
   await expect(card.getByLabel("Paris + Dayglow 6 hours price")).toHaveValue("560");
+  // Let the redraw's prefetches of the public pages finish before the next save: one drawn between two saves can be
+  // kept after the second (the bundles' "2.5 hr" flake; "Conventions and gotchas", the test audit of 2026-11-30).
+  await requestsSettled(page);
   await byLabel(page, "Lengths besides the listed ones").selectOption({ label: "Cannot be booked: only the durations listed" });
   await page.locator("form", { has: page.getByLabel("Lengths besides the listed ones") }).getByRole("button", { name: "Save", exact: true }).click();
   await expect(byText(page, "Only the listed lengths can be booked now.")).toBeVisible();
@@ -1470,6 +1485,7 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await card.getByRole("button", { name: "Save Paris + Dayglow prices" }).click();
   await expect(byText(page, "Bundle prices saved.")).toBeVisible();
   await expect(card.getByLabel("Paris + Dayglow 6 hours price")).toHaveCount(0);
+  await requestsSettled(page);
   await byLabel(page, "Lengths besides the listed ones").selectOption({ label: "Can be booked, every half hour" });
   await expect(byLabel(page, "Every studio and bundle up to")).toHaveValue("600");
   await expect(byLabel(page, "Shown before “More” (hours)")).toHaveValue("1, 2, 3, 4, 6");
@@ -2117,18 +2133,22 @@ test("the owners change a membership plan, and stop offering it and offer it aga
   await plan().getByRole("button", { name: `Save ${NAME}` }).click();
   await expect(byText(page, "Plan saved. A new price or number of hours applies to members who join after it.")).toBeVisible();
   await expect(plan()).toContainText("Studio Paris: $310 a month for 5.5 hours");
+  await requestsSettled(page);
 
   await plan().getByRole("button", { name: `Stop offering ${NAME}` }).click();
   await expect(byText(page, "The plan is no longer offered. Its members keep it.")).toBeVisible();
   await expect(plan()).toContainText("Not offered");
+  await requestsSettled(page);
   await plan().getByRole("button", { name: `Offer ${NAME} again` }).click();
   await expect(byText(page, "The plan is offered again.")).toBeVisible();
+  await requestsSettled(page);
 
   // Back as it was, for the tests after this one.
   await byLabel(plan(), "Hours a month").fill("5");
   await byLabel(plan(), "Price a month ($)").fill("300");
   await plan().getByRole("button", { name: `Save ${NAME}` }).click();
   await expect(plan()).toContainText("Studio Paris: $300 a month for 5 hours");
+  await requestsSettled(page);
 });
 
 test("a client buys a membership, gets its code, sees it in their account and cancels it", async ({ page }) => {
@@ -2619,6 +2639,9 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await expect(byLabel(page, "Keep email copies and sign-in records for (years)")).toHaveValue("5");
   const loyaltySwitch = page.getByRole("checkbox", { name: /Email a free hour to customers/ });
   await expect(loyaltySwitch).toBeChecked();
+  // The page settled before the box is changed: a press on a form not yet started, or one the development server
+  // reloads while compiling, loses the save's message ("Settings saved." not shown once on master, 2026-11-30).
+  await requestsSettled(page);
   await loyaltySwitch.uncheck();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, "Settings saved.")).toBeVisible();
@@ -2627,11 +2650,15 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await page.goto("/admin/settings");
   await expect(loyaltySwitch).not.toBeChecked();
   await expect(byText(page, /Stamps are counted from/)).toHaveCount(0);
+  await requestsSettled(page);
   await loyaltySwitch.check();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, "Settings saved.")).toBeVisible();
   await expect(byText(page, /Free hours already\s+sent stay valid\. Stamps are counted from \w+, \w+ \d+, \d{4}, \d+:\d\d [AP]M\./)).toBeVisible();
   await expect(byLabel(page, "Fee for each further reschedule ($)")).toHaveValue("20");
+  // Saved, not only said: the box is still ticked when the page is read again.
+  await page.reload();
+  await expect(loyaltySwitch).toBeChecked();
   await page.goto(janesPage);
   const loyalty = onScreen(page.locator("#loyalty"));
   await expect(loyalty).toContainText("when loyalty was switched on again");

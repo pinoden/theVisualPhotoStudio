@@ -47,7 +47,8 @@ export default defineConfig({
   retries: 0,
   // A `test.only` left in a file would make CI run that one test, and pass.
   forbidOnly: Boolean(process.env.CI),
-  reporter: [["list"]],
+  // On CI, also GitHub's notes on the failed lines of a run.
+  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],
   outputDir: `test-results${SUFFIX}`,
   use: {
     baseURL: ORIGIN,
@@ -71,6 +72,9 @@ export default defineConfig({
     // Set E2E_REUSE_SERVER=1 to run against a server you started yourself
     // (same port and environment). Its database must be fresh.
     reuseExistingServer: Boolean(process.env.E2E_REUSE_SERVER),
+    // The server's own output in CI's log, to read after a failure such as a save whose message never came while the
+    // development server was compiling (the test audit of 2026-11-30). Not locally, where the suite's log stays short.
+    stdout: process.env.CI ? "pipe" : "ignore",
     // A production build is made first, in a few minutes.
     timeout: BUILD ? 600_000 : 180_000,
     env: {

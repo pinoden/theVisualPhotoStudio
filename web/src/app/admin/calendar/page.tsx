@@ -10,6 +10,7 @@ import {
   agendaLabel,
   BUFFER_SHOWN_MINUTES,
   CALENDAR_VIEWS,
+  closedSpans,
   isCalendarView,
   isWeekPart,
   monthLabel,
@@ -559,20 +560,8 @@ function GridAppointment({ entry, gridStart, lane, span, lanes }: { entry: Entry
  * A day none of them opens is grey all day.
  */
 function ClosedHours({ day, studios, start, end }: { day: IsoDate; studios: CatalogStudio[]; start: number; end: number }) {
-  const open = studios
-    .map((studio) => studio.hours[isoWeekday(day)])
-    .filter((hours) => hours !== undefined)
-    .sort((a, b) => a.openMinute - b.openMinute);
-  const closed: { from: number; to: number }[] = [];
-  let at = start;
-  for (const hours of open) {
-    if (hours.openMinute > at) closed.push({ from: at, to: Math.min(hours.openMinute, end) });
-    at = Math.max(at, hours.closeMinute);
-  }
-  if (at < end) closed.push({ from: at, to: end });
-  return closed
-    .filter((span) => span.to > span.from)
-    .map((span) => <div key={span.from} className="cal-closed" style={place(span.from - start, span.to - span.from)} aria-hidden="true" />);
+  const open = studios.map((studio) => studio.hours[isoWeekday(day)]).filter((hours) => hours !== undefined);
+  return closedSpans(open, start, end).map((span) => <div key={span.from} className="cal-closed" style={place(span.from - start, span.to - span.from)} aria-hidden="true" />);
 }
 
 /** An appointment's places among the lanes: one for each run of studios side by side that it holds. */
