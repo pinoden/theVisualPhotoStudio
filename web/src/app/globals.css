@@ -1198,7 +1198,7 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   display: flex;
   align-items: center;
   gap: .75rem;
-  padding: .875rem 1.5rem;
+  padding: .6rem 1.5rem;
   color: rgba(255,255,255,.65);
   font-size: .85rem;
   transition: all .2s;
@@ -1209,6 +1209,104 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   background: rgba(255,255,255,.06);
   border-left-color: var(--color-rose);
 }
+/* The menu's groups (question 111): a quiet heading over each, not a submenu to open. */
+.admin-nav-group { padding-bottom: .35rem; }
+.admin-nav-heading {
+  margin: 0;
+  padding: .9rem 1.5rem .3rem;
+  color: rgba(255,255,255,.62);
+  font-size: .72rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+/* The menu's search: what it finds takes the menu's place while it holds words. */
+.admin-search { padding: .75rem 1rem .25rem; }
+.admin-search-input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .45rem .75rem;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 4px;
+  background: rgba(255,255,255,.08);
+  color: #fff;
+  font-size: .85rem;
+}
+.admin-search-input::placeholder { color: rgba(255,255,255,.62); }
+.admin-search-input:focus { outline: 2px solid var(--color-rose); outline-offset: 1px; }
+.admin-searching .admin-nav { display: none; }
+.admin-search-results { margin: .5rem 0 0; padding: 0 0 .75rem; list-style: none; }
+.admin-search-results a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: .4rem .5rem;
+  color: #fff;
+  font-size: .85rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.admin-search-results li + li { border-top: 1px solid rgba(255,255,255,.08); }
+.admin-search-results a:hover, .admin-search-results a:focus-visible { background: rgba(255,255,255,.08); }
+.admin-search-page { color: rgba(255,255,255,.62); font-size: .72rem; }
+.admin-search-none { margin: .5rem .5rem .75rem; color: rgba(255,255,255,.75); font-size: .8rem; }
+/* A page's "i" (question 111), at the top right, and the pop-up it opens. */
+.admin-header-end { display: flex; align-items: center; gap: .75rem; margin-left: auto; }
+/* A page's "i" and each section's: a small circle in a box large enough to press. */
+.page-help-button, .section-help-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-dark);
+  cursor: pointer;
+}
+.page-help-button > span, .section-help-button > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #fff;
+  font-family: var(--font-serif);
+  font-size: .9rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+}
+.section-help-button > span { width: 20px; height: 20px; font-size: .8rem; color: var(--color-muted); }
+.page-help-button:hover > span, .page-help-button:focus-visible > span,
+.section-help-button:hover > span, .section-help-button:focus-visible > span { background: var(--color-dark); border-color: var(--color-dark); color: #fff; }
+.admin-card.has-section-help { position: relative; }
+/* A section opened by its anchor (the menu's search) stops below the site's fixed header, not under it. */
+.admin-main [id] { scroll-margin-top: 90px; }
+.section-help-button { position: absolute; top: .35rem; right: .35rem; z-index: 1; }
+.has-section-help > :is(h2, h3):first-of-type { padding-right: 1.75rem; }
+.page-help {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--color-dark);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .25);
+}
+.page-help::backdrop { background: rgba(44, 36, 32, .45); }
+.page-help-in { padding: 1.25rem 1.5rem; }
+.page-help h2 { margin: 0 0 .75rem; font-size: 1.5rem; }
+.page-help dl { margin: 0 0 1rem; }
+.page-help dt { margin-top: .75rem; font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.page-help dd { margin: .2rem 0 0; font-size: .9rem; line-height: 1.5; }
+.page-help a { text-decoration: underline; }
 /* The menu hidden on this device (MenuToggle): the page takes the whole width. */
 .admin-menu-hidden .admin-sidebar { display: none; }
 .admin-title { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
@@ -1564,18 +1662,49 @@ button { font-family: inherit; }
   .admin-layout { flex-direction: column; }
   .admin-sidebar { width: 100%; }
   .admin-sidebar-logo { padding: .75rem 1rem; font-size: 1rem; }
-  .admin-nav {
+  .admin-nav { padding-bottom: .5rem; }
+  .admin-nav-group {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 45%), 1fr));
     gap: 1px;
-    padding-bottom: .5rem;
+    padding-bottom: 0;
   }
+  .admin-nav-heading { grid-column: 1 / -1; padding: .6rem .85rem .2rem; }
+  .admin-search { padding: .5rem .85rem 0; }
   .admin-nav a { min-height: 44px; padding: .5rem .85rem; font-size: .82rem; line-height: 1.25; }
+}
+/* A phone held upright: the menu folds into one bar above the page (MenuOpener), which opens the search and the groups.
+   "Hide menu" is not needed there: the bar is the menu, folded. */
+.admin-menu-opener { display: none; }
+@media (max-width: 800px) and (orientation: portrait) {
+  .admin-menu-hidden .admin-sidebar { display: block; }
+  .admin-title .admin-menu-toggle { display: none; }
+  .admin-sidebar-logo { display: none; }
+  .admin-menu-opener {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    min-height: 48px;
+    padding: .5rem 1rem;
+    border: 0;
+    background: none;
+    color: #fff;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .admin-menu-opener-page { color: rgba(255,255,255,.75); }
+  .admin-menu-opener-sign { flex: none; font-family: var(--font-sans, inherit); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
+  .admin-sidebar:not(.admin-menu-open) .admin-menu-panel { display: none; }
 }
 /* On its side a phone is less than 400 pixels high: the menu is one row, which slides sideways, the page's own link
    brought into view (MenuToggle), so the calendar starts on the first screen. */
 @media (max-height: 500px) and (orientation: landscape) {
-  .admin-sidebar-logo { display: none; }
+  .admin-sidebar-logo, .admin-search, .admin-nav-heading { display: none; }
+  .admin-nav-group { display: contents; }
   .admin-nav { display: flex; overflow-x: auto; padding-bottom: 0; scrollbar-width: thin; }
   .admin-nav a { flex: 0 0 auto; white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
   .admin-nav a.active { border-bottom-color: var(--color-rose); }

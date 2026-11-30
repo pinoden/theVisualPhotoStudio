@@ -93,7 +93,7 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
         </button>
       </form>
 
-      <div className="admin-card">
+      <div className="admin-card" id="add-staff">
         <h3>Add a staff member</h3>
         <form action={addStaffAction} className="admin-form-row">
           <div className="form-group">

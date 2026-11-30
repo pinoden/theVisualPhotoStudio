@@ -854,7 +854,7 @@ test("staff see the day sheet of their assigned day and nothing else", async ({ 
   expect(appointment).not.toContain("$");
   expect(appointment).toContain(bob.email);
   // The second level of the admin has its own short menu.
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("CalendarDay sheet");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheet");
   await shot(page, "16b-staff-appointment");
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await expect(byText(page, "Marked Confirmed.")).toBeVisible();
@@ -2670,7 +2670,7 @@ test("a Studio Manager runs the calendar and looks clients up, and sees no price
   await signIn(page, MANAGER);
   await page.getByRole("link", { name: "Studio calendar" }).click();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("CalendarAvailability & Blocked TimeWaitlistCustomersDay sheetPhotographyContent Creation");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked TimeWhat you offerPhotographyContent Creation");
 
   // She sees a day nobody assigned to her, with the client's contact details, and no price.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);

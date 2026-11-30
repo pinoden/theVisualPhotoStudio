@@ -94,7 +94,7 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
         )}
       </div>
 
-      <div className="admin-card">
+      <div className="admin-card" id="create-code">
         <h3>Create a code</h3>
         <form action={createCodeAction} className="admin-form-row" style={{ marginBottom: 0 }}>
           <CodeKindAndValue />

@@ -221,6 +221,38 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await signIn(page, MENU_OWNER, "/admin/calendar");
   const menu = page.locator("#admin-sidebar");
   await expect(menu).toBeVisible();
+
+  // The menu's search (the owner, 2026-11-29: "Can we add a search bar to the menu?"): a part of a page found by a word
+  // it is known by, opened with Enter; the menu comes back once the search is empty.
+  // The page left behind stays in the document, hidden, with its own menu: only the one on screen is looked at.
+  const shown = page.locator("#admin-sidebar").filter({ visible: true });
+  const search = shown.getByRole("searchbox", { name: "Search the admin" });
+  await search.fill("door code");
+  const result = shown.getByRole("link", { name: /Getting in/ });
+  await expect(result).toContainText("Settings");
+  await expect(shown.getByRole("navigation", { name: "Admin" })).toBeHidden();
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/admin\/settings/);
+  await expect(search).toHaveValue("");
+  await search.fill("zzzz");
+  await expect(shown).toContainText("Nothing found.");
+  await search.fill("");
+  await expect(shown.getByRole("navigation", { name: "Admin" })).toBeVisible();
+  // Each page's "i": what, where, when, and how to check.
+  await page.getByRole("button", { name: "About Settings: what, where and when" }).click();
+  const help = page.getByRole("dialog", { name: "Settings" });
+  await expect(help).toContainText("Where it shows");
+  await expect(help).toContainText("How to check");
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  // And each section's own "i" (the owner: "for each section individually").
+  await shown.page().locator(".admin-main").filter({ visible: true }).getByRole("button", { name: "About “Getting in”" }).click();
+  const section = page.getByRole("dialog", { name: "Getting in" });
+  await expect(section).toContainText("Confirmation emails");
+  await expect(section.getByRole("button", { name: "Close" })).toBeFocused();
+  await section.getByRole("button", { name: "Close" }).click();
+  await expect(section).toBeHidden();
+  await page.goto("/admin/calendar");
   await page.getByRole("button", { name: "Hide menu" }).click();
   await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "Show menu" })).toHaveAttribute("aria-expanded", "false");
@@ -234,17 +266,29 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await expect(menu).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide menu" })).toHaveAttribute("aria-expanded", "true");
 
-  // On a phone (the owner, 2026-11-29: "Admin menu on the phone looks off, arrange it"): the menu above the page, its
-  // links in two even columns, each tall enough to press.
+  // On a phone (the owner, 2026-11-29: "Admin menu on the phone looks off, arrange it"): the menu folded into one bar
+  // above the page, which starts on the first screen; opened, its links in two even columns, each tall enough to press.
   await page.setViewportSize({ width: 390, height: 844 });
   const links = menu.getByRole("link");
+  const opener = menu.getByRole("button", { name: /Studio Admin · Bookings/ });
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await expect(links.first()).toBeHidden();
+  await expect(page.getByRole("button", { name: "Hide menu" })).toBeHidden();
+  expect((await page.getByRole("heading", { level: 1, name: "Bookings" }).boundingBox())?.y ?? 999, "the page's title on the first screen").toBeLessThan(260);
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
   await expect(links.first()).toBeVisible();
+  await expect(menu.getByRole("searchbox", { name: "Search the admin" })).toBeVisible();
   const boxes = await links.evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map((box) => ({ left: Math.round(box.left), width: Math.round(box.width), height: box.height })));
   expect(new Set(boxes.map((box) => box.left)).size, "columns of the phone's menu").toBe(2);
   expect(new Set(boxes.map((box) => box.width)).size, "widths of the phone's links").toBe(1);
   expect(Math.min(...boxes.map((box) => box.height))).toBeGreaterThanOrEqual(44);
   await expectFits(page, "the admin's menu on a phone");
   expect(await hardToTouch(page), "the admin's menu on a phone: hard to use by touch").toEqual([]);
+  // A page opened from it starts with the menu folded again.
+  await menu.getByRole("link", { name: "Prices" }).click();
+  await expect(page).toHaveURL(/\/admin\/prices/);
+  await expect(page.locator("#admin-sidebar").filter({ visible: true }).getByRole("button", { name: /Studio Admin · Prices/ })).toHaveAttribute("aria-expanded", "false");
 
   // A phone on its side: one row that slides sideways, the page's own link in view, the page right under it.
   await page.setViewportSize({ width: 844, height: 390 });
@@ -300,14 +344,13 @@ test("the admin calendar on an iPad: weeks from Monday, a booking of one studio 
   // we should be able to have 3/4/7 day view"): the whole week and its parts as a grid, the smallest iPhone included.
   for (const [width, height] of [[844, 390], [667, 375]]) {
     await page.setViewportSize({ width, height });
-    for (const [name, days] of [["Whole week", 7], [part, weekday <= 4 ? 4 : 3]] as const) {
-      await page.getByRole("navigation", { name: "Days of the week" }).getByRole("link", { name }).click();
+    // Opened by address, each page whole before the next: WebKit gives up a page asked for while another still loads.
+    for (const [name, days] of [["all", 7], [weekday <= 4 ? "mon-thu" : "fri-sun", weekday <= 4 ? 4 : 3]] as const) {
+      await page.goto(`/admin/calendar?view=week&date=${day}${name === "all" ? "" : `&part=${name}`}`);
       await expect(week.locator(".cal-head a")).toHaveCount(days);
       await expect(week).toBeVisible();
       await expect(page.locator(".cal-week + .cal-agenda")).toBeHidden();
-      await page.getByRole("link", { name: "Previous week" }).click();
       await expect(wanda).toBeVisible();
-      await page.getByRole("link", { name: "Next week" }).click();
       await expectFits(page, `the calendar's ${name} on a phone on its side, ${width} pixels wide`);
     }
   }

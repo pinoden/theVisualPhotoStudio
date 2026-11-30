@@ -3,31 +3,13 @@ import type { ReactNode } from "react";
 import { can, type AbilitySettings } from "@/lib/abilities";
 import { cookies } from "next/headers";
 import { MENU_COOKIE } from "./menu-cookie";
-import { MenuToggle } from "./MenuToggle";
+import { ADMIN_GROUPS, ADMIN_PAGES, pageOf } from "./admin-pages";
+import { AdminSearch, type SearchEntry } from "./AdminSearch";
+import { MenuOpener, MenuToggle } from "./MenuToggle";
+import { PageHelp } from "./PageHelp";
 
-const LINKS = [
-  { href: "/admin", label: "Overview" },
-  { href: "/admin/calendar", label: "Calendar" },
-  { href: "/admin/availability", label: "Availability & Blocked Time" },
-  { href: "/admin/bookings", label: "Bookings" },
-  { href: "/admin/waitlist", label: "Waitlist" },
-  { href: "/admin/customers", label: "Customers" },
-  { href: "/staff", label: "Day sheet" },
-  { href: "/admin/staff", label: "Staff" },
-  { href: "/admin/prices", label: "Prices" },
-  { href: "/admin/studios", label: "Studios & add-ons" },
-  { href: "/admin/props", label: "Props & Resources" },
-  { href: "/admin/setups", label: "Seasonal setups" },
-  { href: "/admin/hours", label: "Hours" },
-  { href: "/admin/photography", label: "Photography" },
-  { href: "/admin/content", label: "Content Creation" },
-  { href: "/admin/codes", label: "Codes" },
-  { href: "/admin/memberships", label: "Memberships" },
-  { href: "/admin/website", label: "Website" },
-  { href: "/admin/forms", label: "Booking Forms & Agreements" },
-  { href: "/admin/emails", label: "Emails" },
-  { href: "/admin/settings", label: "Settings" },
-] as const;
+/** The menu's pages, in its order: `admin-pages.ts`, which also holds what the search finds and each page's "i". */
+const LINKS = ADMIN_PAGES;
 
 export type AdminQuery = Record<string, string | string[] | undefined>;
 
@@ -36,7 +18,7 @@ export type AdminQuery = Record<string, string | string[] | undefined>;
  * the owners have set the switches. Every other admin page answers "not
  * found" for them. The order is the owners' menu's.
  */
-function linksFor(viewer: { role: string }, settings: AbilitySettings): { href: (typeof LINKS)[number]["href"]; label: string }[] {
+function linksFor(viewer: { role: string }, settings: AbilitySettings): (typeof LINKS)[number][] {
   const pages: Partial<Record<(typeof LINKS)[number]["href"], boolean>> = {
     "/admin/calendar": true,
     "/staff": true,
@@ -83,20 +65,35 @@ export async function AdminFrame({
   const links = viewer && viewer.role !== "owner" && settings ? linksFor(viewer, settings) : viewer && viewer.role !== "owner" ? [] : LINKS;
   const notice = typeof query.notice === "string" ? query.notice : "";
   const error = typeof query.error === "string" ? query.error : "";
+  // What the page's "i" explains: the menu's page it belongs to.
+  const help = links.length > 0 ? pageOf(active) : undefined;
   // The menu hidden on this device (`MenuToggle`). The page editor's wide layout folds it away by itself.
   const menuHidden = !wide && (await cookies()).get(MENU_COOKIE)?.value === "hidden";
   return (
     <div id="admin-layout" className={`admin-layout${wide ? " admin-layout-wide" : ""}${menuHidden ? " admin-menu-hidden" : ""}`}>
       <aside className="admin-sidebar" id="admin-sidebar">
         <div className="admin-sidebar-logo">Studio Admin</div>
+        {links.length > 0 && <MenuOpener current={links.find((link) => link.href === active)?.label ?? title} />}
+        <div className="admin-menu-panel" id="admin-menu-panel">
+        {links.length > 0 && <AdminSearch entries={searchEntries(links)} />}
         {/* One row that slides sideways on a phone on its side (globals.css). */}
-        <nav className="admin-nav" data-scrolls-sideways="">
-          {links.map((link) => (
-            <Link key={link.href} href={link.href} className={link.href === active ? "active" : undefined}>
-              {link.label}
-            </Link>
-          ))}
+        <nav className="admin-nav" data-scrolls-sideways="" aria-label="Admin">
+          {ADMIN_GROUPS.map((group) => {
+            const inGroup = links.filter((link) => link.group === group);
+            if (inGroup.length === 0) return null;
+            return (
+              <div className="admin-nav-group" key={group}>
+                <p className="admin-nav-heading">{group}</p>
+                {inGroup.map((link) => (
+                  <Link key={link.href} href={link.href} className={link.href === active ? "active" : undefined}>
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
         </nav>
+        </div>
       </aside>
       <div className="admin-main">
         <div className="admin-header">
@@ -104,11 +101,14 @@ export async function AdminFrame({
             {!wide && links.length > 0 && <MenuToggle initiallyHidden={menuHidden} />}
             <h1>{title}</h1>
           </div>
-          {wide && links.length > 0 && (
-            <Link href={links[0].href} className="admin-wide-menu">
-              Admin menu
-            </Link>
-          )}
+          <div className="admin-header-end">
+            {wide && links.length > 0 && (
+              <Link href={links[0].href} className="admin-wide-menu">
+                Admin menu
+              </Link>
+            )}
+            {help && <PageHelp page={help.label} help={help.help} />}
+          </div>
         </div>
         {notice && (
           <div className="flash flash-success" role="status">
@@ -124,6 +124,19 @@ export async function AdminFrame({
       </div>
     </div>
   );
+}
+
+/** What the menu's search looks through: the pages this person can open, and the parts of each. */
+function searchEntries(links: readonly (typeof LINKS)[number][]): SearchEntry[] {
+  return links.flatMap((link) => [
+    { label: link.label, href: link.href, words: `${link.group} ${"words" in link ? link.words : ""}` },
+    ...("sections" in link ? link.sections : []).map((section: { label: string; href: string; words?: string }) => ({
+      label: section.label,
+      page: link.label,
+      href: section.href,
+      words: section.words ?? "",
+    })),
+  ]);
 }
 
 export function AdminLoading() {

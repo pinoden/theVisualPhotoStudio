@@ -31,7 +31,7 @@ async function Hours({ searchParams }: Pick<PageProps<"/admin/hours">, "searchPa
   const owner = viewer.role === "owner";
 
   return (
-    <AdminFrame active="/admin/hours" title={owner ? "Hours" : "Blocked time"} query={await searchParams} viewer={viewer} settings={catalog.settings}>
+    <AdminFrame active="/admin/hours" title={owner ? "Opening hours" : "Blocked time"} query={await searchParams} viewer={viewer} settings={catalog.settings}>
       <div className="admin-card">
         <h3>Blocked time</h3>
         <p style={{ fontSize: ".875rem", marginBottom: 0 }}>
@@ -41,7 +41,7 @@ async function Hours({ searchParams }: Pick<PageProps<"/admin/hours">, "searchPa
       </div>
 
       {(owner ? catalog.studios : []).map((studio) => (
-        <div className="admin-card" key={studio.id}>
+        <div className="admin-card" key={studio.id} id={`hours-${studio.slug}`}>
           <h3>{studio.name}: opening hours</h3>
           <form action={saveHoursAction}>
             <input type="hidden" name="studioId" value={studio.id} />

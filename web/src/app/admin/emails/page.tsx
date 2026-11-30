@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import { TEMPLATE_GROUPS } from "@/lib/email-templates";
 import { listEmailTemplates } from "@/server/email-templates";
 import { requireOwner } from "@/server/session";
+import { anchorOf } from "../admin-pages";
 import { AdminFrame, AdminLoading } from "../frame";
 import { WordingNote } from "./wording-note";
 
@@ -33,7 +34,7 @@ async function EmailList({ searchParams }: Pick<PageProps<"/admin/emails">, "sea
         put them.
       </p>
       {TEMPLATE_GROUPS.map((group) => (
-        <div className="admin-card" key={group}>
+        <div className="admin-card" key={group} id={anchorOf(group)}>
           <h3>{group}</h3>
           <div className="data-table-wrap">
             <table className="data-table email-list">
