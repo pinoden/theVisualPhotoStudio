@@ -47,10 +47,10 @@ const holdsOf = async (ref: string) => {
 describe("an owner's override", () => {
   it("lists the opening hours a time passes over, and books it once they were read", async () => {
     const listed = await conflictsFor(world.db, owner, at(h(7)));
-    expect(listed).toEqual([{ key: `hours:${world.ids.paris}`, text: expect.stringContaining("is open 9:00 AM-7:00 PM on Wednesdays"), overlaps: null }]);
+    expect(listed).toEqual([{ key: `hours:${world.ids.paris}`, text: "Studio Paris is open from 9:00 AM to 7:00 PM on Wednesdays. The selected time falls outside regular operating hours.", overlaps: null }]);
     // Not read: refused, with what it passes over. Nothing listed for anyone but an owner.
     expect(await createAdminBooking(world.db, owner, at(h(7)), deps)).toMatchObject({ ok: false, code: "slot_taken" });
-    expect(await createAdminBooking(world.db, owner, at(h(7)), { ...deps, override: [] })).toMatchObject({ ok: false, message: expect.stringContaining("is open 9:00 AM") });
+    expect(await createAdminBooking(world.db, owner, at(h(7)), { ...deps, override: [] })).toMatchObject({ ok: false, message: expect.stringContaining("is open from 9:00 AM to 7:00 PM") });
     expect(await conflictsFor(world.db, manager, at(h(7)))).toEqual([]);
     expect(await createAdminBooking(world.db, manager, at(h(7)), { ...deps, override: keys(listed) })).toMatchObject({ ok: false, code: "slot_taken" });
 
@@ -106,7 +106,7 @@ describe("an owner's override", () => {
     const four = { studioIds: [world.ids.paris], durationMinutes: 240, addons: [] };
     expect(await editBooking(world.db, owner, booked.ref, four, NOW)).toMatchObject({ ok: false, message: expect.stringContaining("inside the opening hours") });
     const listed = await changeConflicts(world.db, owner, booked.ref, four);
-    expect(listed.map((conflict) => conflict.text)).toEqual([expect.stringContaining("is open 9:00 AM-7:00 PM"), expect.stringContaining(next.ref)]);
+    expect(listed.map((conflict) => conflict.text)).toEqual([expect.stringContaining("is open from 9:00 AM to 7:00 PM"), expect.stringContaining(next.ref)]);
     expect(await editBooking(world.db, owner, booked.ref, { ...four, override: keys(listed) }, NOW)).toMatchObject({ ok: true });
   });
 

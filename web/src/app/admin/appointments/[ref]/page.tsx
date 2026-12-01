@@ -278,7 +278,7 @@ async function AppointmentDetails({
                 type="submit"
                 name="label"
                 value={choice.key}
-                className={`btn btn-small ${choice.key === appointment.label ? "btn-dark" : "btn-outline"}`}
+                className={`btn btn-small status-choice status-${choice.key}${choice.key === appointment.label ? " current" : ""}`}
                 disabled={!choice.allowed}
                 aria-pressed={choice.key === appointment.label}
               >

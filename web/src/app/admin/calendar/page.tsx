@@ -292,6 +292,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
           rescheduleHref={`${openedHref}&move=${localDateOf(new Date(opened.startAt))}`}
           move={move}
           today={today}
+          selfHref={openedHref}
         />
       )}
       {bundles.length > 0 && (

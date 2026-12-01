@@ -169,6 +169,8 @@ export async function loadOverrideDay(
   return { date, studios, person };
 }
 
+const OUTSIDE_HOURS = "The selected time falls outside regular operating hours.";
+
 const span = (start: number, end: number) => `${minutesToLabel(start)}-${minutesToLabel(Math.min(end, 1440))}`;
 
 function heldText(where: string, hold: HeldSpan): string {
@@ -184,9 +186,15 @@ export function conflictsAt(day: OverrideDay, startMinute: number, durationMinut
   const weekday = weekdayName(isoWeekday(day.date));
   const found: Conflict[] = [];
   for (const studio of day.studios) {
-    if (!studio.hours) found.push({ key: `hours:${studio.id}`, text: `${studio.name} is closed on ${weekday}s`, overlaps: null });
+    // In the owners' words (Website Fixes of 2026-11-30, item 23): "Studio Paris is open from 9:00 AM to 7:00 PM on
+    // Thursdays. The selected time falls outside regular operating hours."
+    if (!studio.hours) found.push({ key: `hours:${studio.id}`, text: `${studio.name} is closed on ${weekday}s. ${OUTSIDE_HOURS}`, overlaps: null });
     else if (startMinute < studio.hours.openMinute || end > studio.hours.closeMinute) {
-      found.push({ key: `hours:${studio.id}`, text: `${studio.name} is open ${span(studio.hours.openMinute, studio.hours.closeMinute)} on ${weekday}s`, overlaps: null });
+      found.push({
+        key: `hours:${studio.id}`,
+        text: `${studio.name} is open from ${minutesToLabel(studio.hours.openMinute)} to ${minutesToLabel(Math.min(studio.hours.closeMinute, 1440))} on ${weekday}s. ${OUTSIDE_HOURS}`,
+        overlaps: null,
+      });
     }
     const occupiedEnd = end + studio.bufferMinutes;
     for (const hold of studio.held) {

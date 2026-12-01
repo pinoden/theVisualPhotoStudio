@@ -1053,7 +1053,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await popup.getByRole("button", { name: "Show free times" }).click();
   await popup.getByLabel(/Free start times on/).selectOption({ label: "2:00 PM - 3:00 PM" });
   expect(await accessibilityProblems(page), "rescheduling in the pop-up").toEqual([]);
-  await popup.getByRole("radio", { name: /The studio\./ }).check();
+  await popup.getByRole("checkbox", { name: /^Don’t count this move/ }).check();
   await popup.getByRole("button", { name: "Move booking" }).click();
   await expect(byText(page, /Moved to .* The client has been emailed\./)).toBeVisible();
   // Back on the calendar's day, the appointment open at its new time; its page keeps the move in its history.
@@ -1103,8 +1103,10 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await page.getByLabel("Client’s email").fill("dana.e2e@example.com");
   await page.getByLabel("Client’s phone").fill("407-555-0142");
   await page.getByRole("button", { name: "Book for the client" }).click();
-  const passesOver = page.getByRole("dialog", { name: "This time passes over" });
-  await expect(passesOver).toContainText("Studio Dayglow is open");
+  // Only the hours in the way: the owners' words (Website Fixes of 2026-11-30, item 23).
+  const passesOver = page.getByRole("dialog", { name: "Outside Regular Studio Hours" });
+  await expect(passesOver).toContainText(/Studio Dayglow is open from \d{1,2}:\d{2} [AP]M to \d{1,2}:\d{2} [AP]M on [A-Z][a-z]+days\. The selected time falls outside regular operating hours\./);
+  await expect(passesOver).toContainText("Click OK to save anyway. Regular studio hours will remain unchanged.");
   expect(await accessibilityProblems(page), "the owner's pop-up of what a time passes over").toEqual([]);
   await passesOver.getByRole("button", { name: "Cancel" }).click();
   await expect(passesOver).toBeHidden();
@@ -1210,8 +1212,8 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await page.getByLabel("Client’s email").fill("ed.e2e@example.com");
   await page.getByLabel("Client’s phone").fill("407-555-0145");
   await page.getByRole("button", { name: "Book for the client" }).click();
-  const early = page.getByRole("dialog", { name: "This time passes over" });
-  await expect(early).toContainText("Studio Paris is open");
+  const early = page.getByRole("dialog", { name: "Outside Regular Studio Hours" });
+  await expect(early).toContainText("Studio Paris is open from");
   await early.getByRole("button", { name: "OK" }).click();
   await expect(page.getByRole("heading", { name: "Ed Early" })).toBeVisible();
   await expect(page.getByRole("row", { name: /over: Studio Paris is open/ })).toBeVisible();
@@ -3045,15 +3047,12 @@ test("the studio moves a Saturday booking to a weekday, which costs less, and th
     byText(page, /is priced as a weekday: the booking’s total becomes \$68 instead of \$72\. The client will then have paid \$4 more than its price: it is theirs, to refund\./),
   ).toBeVisible();
   await page.getByLabel(/Free start times on/).selectOption({ label: "10:00 AM - 11:00 AM" });
-  // Who asked has to be said, and neither is chosen to begin with (the owners' decision of 2026-11-27): the form does
-  // not go without it.
-  const asked = page.getByRole("group", { name: "Who asked for this move?" });
-  await expect(asked.getByRole("radio", { name: /The client\./ })).not.toBeChecked();
-  await expect(asked.getByRole("radio", { name: /The studio\./ })).not.toBeChecked();
-  expect(await asked.getByRole("radio", { name: /The studio\./ }).evaluate((radio: HTMLInputElement) => radio.form!.checkValidity())).toBe(false);
-  await expect(asked).toContainText("It counts as a reschedule of theirs, their free one");
-  expect(await accessibilityProblems(page), "the move form, with who asked").toEqual([]);
-  await asked.getByRole("radio", { name: /The studio\./ }).check();
+  // One way to move (the owners' Website Fixes of 2026-11-30, item 24): no "Who asked for this move?"; the form says
+  // what the move does by the terms, and an administrator can let it off.
+  await expect(page.getByRole("group", { name: "Who asked for this move?" })).toHaveCount(0);
+  await expect(onScreen(page.locator(".move-terms"))).toContainText("It counts as the client's reschedule, their free one");
+  expect(await accessibilityProblems(page), "the move form").toEqual([]);
+  await page.getByRole("checkbox", { name: /^Don’t count this move/ }).check();
   await page.getByRole("button", { name: "Move booking" }).click();
   await expect(byText(page, /Moved to .* The client has been emailed\./)).toBeVisible();
 
@@ -3118,7 +3117,7 @@ test("the studio moves a Saturday booking to a weekday, which costs less, and th
   await page.getByRole("button", { name: "Show free times" }).click();
   await expect(byText(page, /is priced as a weekend day: the booking’s total becomes \$72 instead of \$68\. The client will then owe \$4\./)).toBeVisible();
   await page.getByLabel(/Free start times on/).selectOption({ label: "10:00 AM - 11:00 AM" });
-  await page.getByRole("radio", { name: /The studio\./ }).check();
+  await page.getByRole("checkbox", { name: /^Don’t count this move/ }).check();
   await page.getByRole("button", { name: "Move booking" }).click();
   await expect(byText(page, /Moved to .* The client has been emailed\./)).toBeVisible();
   await expect(onScreen(page.locator(".payment-facts")).locator("div", { hasText: "Outstanding balance" })).toContainText("$4");
@@ -3127,20 +3126,19 @@ test("the studio moves a Saturday booking to a weekday, which costs less, and th
 
   // The studio's moves cost the client nothing and used up nothing. Now he asks for another time himself: his free move,
   // made for him (the owners' decision of 2026-11-27).
-  const moveTo = async (time: string, who: RegExp) => {
+  const moveTo = async (time: string) => {
     await byLabel(page, "New date").fill(REPRICE_SATURDAY);
     await page.getByRole("button", { name: "Show free times" }).click();
     await page.getByLabel(/Free start times on/).selectOption({ label: time });
-    await page.getByRole("radio", { name: who }).check();
   };
-  await moveTo("12:00 PM - 1:00 PM", /The client\./);
+  await moveTo("12:00 PM - 1:00 PM");
   await expect(page.getByRole("checkbox", { name: /No fee this time/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Move booking" }).click();
   await expect(byText(page, /Moved to .* The client has been emailed\.$/)).toBeVisible();
   expect((await latestEmail(page, "booking_moved", wes.email)).body).toContain("To move it again, ask the studio: each further move costs $20.");
   // And once more: it costs him $20, which the form says before it is moved, and an owner could let go.
-  await moveTo("2:00 PM - 3:00 PM", /The client\./);
-  await expect(page.getByRole("group", { name: "Who asked for this move?" })).toContainText(
+  await moveTo("2:00 PM - 3:00 PM");
+  await expect(onScreen(page.locator(".move-terms"))).toContainText(
     "They have used their free move, so this one costs them $20: it is added to what the booking owes, to take at the studio or through a payment link.",
   );
   await expect(page.getByRole("checkbox", { name: /No fee this time/ })).not.toBeChecked();

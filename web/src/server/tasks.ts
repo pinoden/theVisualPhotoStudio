@@ -188,7 +188,8 @@ export async function completeVisits(db: Db, now: Date, baseUrl: string): Promis
         and(
           eq(bookings.status, "confirmed"),
           lte(bookings.endAt, cutoff),
-          or(isNull(bookings.label), ne(bookings.label, "reschedule_pending")),
+          // Nor one marked Rescheduled after its time (an owner's label, item 22 of the Website Fixes): it did not happen there.
+          or(isNull(bookings.label), and(ne(bookings.label, "reschedule_pending"), ne(bookings.label, "rescheduled"))),
           isNull(bookings.endRequestedAt),
         ),
       )

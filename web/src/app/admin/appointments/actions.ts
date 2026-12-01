@@ -77,7 +77,6 @@ export async function moveBookingAction(formData: FormData): Promise<void> {
   const retry = !isIsoDate(date) ? (fromCalendar ?? page) : fromCalendar ? calendarAt(fromCalendar, { move: date }) : `${page}?move=${date}`;
   const startMinute = intInRange(formText(formData.get("startMinute")), 0, 1439);
   if (startMinute === null) redirect(withMessage(retry, "error", "Choose a start time."));
-  const asked = formText(formData.get("asked"));
 
   const result = await moveBooking(
     await getDb(),
@@ -86,8 +85,8 @@ export async function moveBookingAction(formData: FormData): Promise<void> {
     {
       date,
       startMinute,
-      // "Who asked for this move?": one of the two must be chosen, and `moveBooking` refuses a form that does not say.
-      countsAsClientMove: asked === "client" ? true : asked === "studio" ? false : null,
+      // A move counts as the client's unless it is let off ("Don't count this move": item 24 of the Website Fixes).
+      countsAsClientMove: formData.get("dontCount") === null,
       waiveFee: formData.get("waiveFee") !== null,
       override: confirmedKeys(formData.get("overrideConfirmed")),
     },

@@ -211,7 +211,7 @@ export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, 
     // The notes of a refund, a payment or a credit name their amounts: those are for viewers who may see prices.
     history: (await listEvents(db, booking.id)).map((event) => (may("seePrices") ? event : { ...event, note: withoutAmounts(event.note) })),
     labelChoices: SETTABLE_LABELS.map((key) => {
-      const change = labelChange(booking, key, now);
+      const change = labelChange(booking, key, now, viewer.role !== "staff");
       if (change.ok) return { key, allowed: true, why: "" };
       // Beside each button, the reason in a few words. The full sentence is for the message after a refusal.
       const why =
@@ -291,7 +291,8 @@ export async function setLabel(db: Db, viewer: AuthUser, ref: string, target: Se
     if (!booking) return { ok: false, reason: viewer.role === "owner" ? "not_found" : "forbidden" };
     if (!(await maySee(tx, viewer, booking.startAt))) return { ok: false, reason: "forbidden" };
 
-    const change = labelChange(booking, target, now);
+    // Owners and managers set any label at any time (item 22 of the Website Fixes of 2026-11-30); attendants as before.
+    const change = labelChange(booking, target, now, viewer.role !== "staff");
     if (!change.ok) return change;
 
     await tx.update(bookings).set({ status: change.status, label: change.label }).where(eq(bookings.id, booking.id));
