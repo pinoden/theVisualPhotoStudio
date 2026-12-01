@@ -64,8 +64,8 @@ describe("taxed visits, as the days pass", () => {
       sent.push((await completeVisits(world.db, evening(date), BASE_URL)).codes);
     }
     expect(sent).toEqual([0, 0, 0, 0, 1]);
-    // The first four visits each say where the client stands; the fifth sends the free hour instead.
-    expect(await world.emails("loyalty_progress")).toHaveLength(4);
+    // The fifth sends the free hour (where the client stands is said in the email after each visit since 2026-11-30).
+    expect(await world.emails("loyalty_code")).toHaveLength(1);
     const [code] = await world.db.select().from(promoCodes).orderBy(asc(promoCodes.createdAt));
     expect(code).toMatchObject({ kind: "free_hour", source: "loyalty", email: JANE });
 

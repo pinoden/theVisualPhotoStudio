@@ -258,7 +258,7 @@ export type QuoteResult =
   | {
       ok: true;
       quote: Quote;
-      promo: (Pick<UsablePromo, "code" | "kind" | "value" | "source" | "photographyOnly"> & { days: PromoDays | null }) | null;
+      promo: (Pick<UsablePromo, "code" | "kind" | "value" | "source" | "photographyOnly"> & { days: PromoDays | null; forStudios: string[][] | null; forLengths: number[] | null }) | null;
       /**
        * A membership's code: what is left on it, whether weekends pay the difference, and the studios its plan is for,
        * for the screen's own price (which drops the hours when other studios are chosen afterwards).
@@ -340,7 +340,7 @@ export async function quoteSelection(db: DbLike, rawInput: unknown, now: Date, p
     return {
       ok: true,
       quote: price,
-      promo: promo ? { code: promo.code, kind: promo.kind, value: promo.value, source: promo.source, photographyOnly: promo.photographyOnly, days: promo.days ?? null } : null,
+      promo: promo ? { code: promo.code, kind: promo.kind, value: promo.value, source: promo.source, photographyOnly: promo.photographyOnly, days: promo.days ?? null, forStudios: promo.forStudios ?? null, forLengths: promo.forLengths ?? null } : null,
       membership: member && membership ? { code: member.code, ...membership, studioIds: member.studioIds, studioNames: member.studioNames } : null,
     };
   } catch (error) {

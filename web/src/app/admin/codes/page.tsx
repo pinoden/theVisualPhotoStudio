@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { formatCents } from "@/lib/domain/pricing";
-import { durationLabel } from "@/lib/domain/time";
+import { durationLabel, studioToday } from "@/lib/domain/time";
 import { EMAIL_FIELD, PROMO_CODE_FIELD } from "@/lib/parse";
 import { BalanceCard } from "@/components/CodeBalanceCheck";
 import { listCodes } from "@/server/admin";
@@ -13,6 +13,8 @@ import { normalizeCode } from "@/server/promos";
 import { studioCodeCheck, type StudioCodeCheck } from "@/server/code-balance";
 import { requireOwner } from "@/server/session";
 import { formatInstant } from "@/server/tz";
+import { loadCatalog } from "@/server/catalog";
+import { bundleKey } from "@/lib/domain/pricing";
 import { createCodeAction, voidCodeAction } from "../actions";
 import { petCreditAction } from "../appointments/actions";
 import { CodeKindAndValue } from "./CodeKindAndValue";
@@ -57,6 +59,24 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
   const bookingRef = typeof query.booking === "string" && isBookingRef(query.booking) ? query.booking : "";
   const asked = typeof query.check === "string" ? normalizeCode(query.check) : "";
   const checked = asked ? await studioCodeCheck(await getDb(), asked, now) : null;
+  // What a code can be for (item 21): each studio, each bundle the owners priced, each length on sale.
+  const catalog = await loadCatalog(await getDb());
+  const nameOf = new Map(catalog.studios.map((studio) => [studio.id, studio.name] as const));
+  const bundles = new Map<string, string[]>();
+  for (const price of catalog.bundlePrices) if (!price.hidden) bundles.set(bundleKey(price.studioIds), price.studioIds);
+  const studioChoices = [
+    ...catalog.studios.map((studio) => ({ key: studio.id, name: studio.name })),
+    ...[...bundles.entries()].map(([key, ids]) => ({ key, name: ids.map((id) => nameOf.get(id) ?? "A studio taken off").join(" + ") })),
+  ];
+  const lengthChoices = [...new Set([...catalog.rules, ...catalog.bundlePrices].filter((price) => !price.hidden).map((price) => price.durationMinutes))].sort((a, b) => a - b);
+  const forWords = (code: { forStudios: string[][] | null; forLengths: number[] | null }) =>
+    [
+      code.forStudios ? code.forStudios.map((ids) => ids.map((id) => nameOf.get(id) ?? "a studio taken off").join(" + ")).join(", ") : "",
+      code.forLengths ? code.forLengths.map((minutes) => durationLabel(minutes)).join(", ") : "",
+    ]
+      .filter(Boolean)
+      .join("; ");
+  const today = studioToday(now);
 
   return (
     <AdminFrame active="/admin/codes" title="Codes" query={query}>
@@ -110,12 +130,32 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
             </label>
             <input id="code-email" name="email" className="form-control" {...EMAIL_FIELD} />
           </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="code-days">
-              Valid for (days)
+          {/* When it stops working (the owners' Website Fixes of 2026-11-30, item 21). */}
+          <fieldset className="admin-fieldset code-expiry">
+            <legend className="form-label">Expires</legend>
+            <label className="admin-check">
+              <input type="radio" name="expiry" value="days" defaultChecked /> After
+              <input
+                id="code-days"
+                name="validDays"
+                className="form-control code-expiry-days"
+                type="number"
+                min={1}
+                max={730}
+                step={1}
+                defaultValue="30"
+                aria-label="Days the code works"
+              />
+              days
             </label>
-            <input id="code-days" name="validDays" className="form-control" type="number" min={1} max={730} step={1} defaultValue="30" required />
-          </div>
+            <label className="admin-check">
+              <input type="radio" name="expiry" value="date" /> On
+              <input name="expiresOn" type="date" className="form-control code-expiry-date" min={today} aria-label="Last day the code works" />
+            </label>
+            <label className="admin-check">
+              <input type="radio" name="expiry" value="never" /> Never
+            </label>
+          </fieldset>
           <div className="form-group">
             <label className="form-label" htmlFor="code-uses">
               Uses (discount codes only)
@@ -159,6 +199,24 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
               <input type="checkbox" name="notOnSpecialDates" value="1" /> Not on holidays and special dates (the dates under{" "}
               <Link href="/admin/prices">Prices</Link>)
             </label>
+          </fieldset>
+          {/* The studios, bundles and lengths it is for (item 21). Nothing ticked: any. */}
+          <fieldset className="admin-fieldset code-for">
+            <legend className="form-label">For (optional: nothing ticked is any)</legend>
+            <div role="group" aria-label="Studios and bundles the code is for" className="code-for-list">
+              {studioChoices.map((choice) => (
+                <label key={choice.key} className="admin-check">
+                  <input type="checkbox" name="forStudios" value={choice.key} /> {choice.name}
+                </label>
+              ))}
+            </div>
+            <div role="group" aria-label="Lengths the code is for" className="code-for-list">
+              {lengthChoices.map((minutes) => (
+                <label key={minutes} className="admin-check">
+                  <input type="checkbox" name="forLengths" value={minutes} /> {durationLabel(minutes)}
+                </label>
+              ))}
+            </div>
           </fieldset>
           <button type="submit" className="btn btn-dark btn-small">
             Create
@@ -211,9 +269,13 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
                 return (
                   <tr key={code.id}>
                     <td>
-                      <strong style={{ color: "var(--color-dark)" }}>{code.code}</strong>
+                      {/* Its page: every booking made with it (item 21). */}
+                      <Link href={`/admin/codes/${code.id}`}>
+                        <strong>{code.code}</strong>
+                      </Link>
                       <div style={{ fontSize: ".8rem" }}>{code.photographyOnly ? "Photography and content creation sessions" : "Studio rentals"}</div>
                       {code.days && <div style={{ fontSize: ".8rem" }}>For {code.days}</div>}
+                      {forWords(code) && <div style={{ fontSize: ".8rem" }}>Only {forWords(code)}</div>}
                       {code.note && <div style={{ fontSize: ".8rem" }}>{code.note}</div>}
                     </td>
                     <td>

@@ -426,6 +426,9 @@ export interface CodeView {
   note: string;
   /** The days a booking with it may be on, in words ("bookings from …"); null for any day. */
   days: string | null;
+  /** The studios and bundles (sets of studio ids), and the lengths in minutes, it is for; null for any (item 21). */
+  forStudios: string[][] | null;
+  forLengths: number[] | null;
 }
 
 export async function listCodes(db: DbLike, limit = 200): Promise<CodeView[]> {
@@ -444,6 +447,8 @@ export async function listCodes(db: DbLike, limit = 200): Promise<CodeView[]> {
     voided: r.voidedAt !== null,
     note: r.note,
     days: promoDaysInWords(readPromoDays(r.bookingDays)),
+    forStudios: r.forStudios ?? null,
+    forLengths: r.forLengths ?? null,
   }));
 }
 
@@ -493,6 +498,16 @@ export async function createManualCode(
     code?: string;
     /** The days a booking with it may be on (question 80); left out, any day. */
     bookingDays?: PromoDays | null;
+    /**
+     * When it stops working (the owners' Website Fixes of 2026-11-30, item 21: "after a specified number of days; on a
+     * specific calendar date; no expiration date"): `validDays` from now, unless `expiresOn` (the end of that day, studio
+     * time) or `neverExpires`.
+     */
+    expiresOn?: IsoDate | null;
+    neverExpires?: boolean;
+    /** The studios and bundles (each a set of studio ids), and the lengths in minutes, it is for; left out or empty, any. */
+    forStudios?: string[][] | null;
+    forLengths?: number[] | null;
   },
   now: Date,
 ): Promise<CreateCodeResult> {
@@ -504,9 +519,20 @@ export async function createManualCode(
   }
   if (!Number.isInteger(input.value) || input.value <= 0) return { ok: false, message: "Enter a value above zero." };
   if (input.kind === "percent" && input.value > 100) return { ok: false, message: "A discount cannot exceed 100%." };
-  if (!Number.isInteger(input.validDays) || input.validDays < 1 || input.validDays > 730) {
-    return { ok: false, message: "Validity must be between 1 and 730 days." };
+  let expiresAt: Date | null;
+  if (input.neverExpires) expiresAt = null;
+  else if (input.expiresOn) {
+    if (!isIsoDate(input.expiresOn)) return { ok: false, message: "Choose the last day the code works." };
+    expiresAt = dayBoundsUtc(input.expiresOn).end;
+    if (expiresAt.getTime() <= now.getTime()) return { ok: false, message: "The last day the code works must be today or later." };
+  } else {
+    if (!Number.isInteger(input.validDays) || input.validDays < 1 || input.validDays > 730) {
+      return { ok: false, message: "Validity must be between 1 and 730 days." };
+    }
+    expiresAt = new Date(now.getTime() + input.validDays * 86_400_000);
   }
+  const forStudios = (input.forStudios ?? []).filter((set) => Array.isArray(set) && set.length > 0 && set.every((id) => /^[0-9a-f-]{36}$/i.test(id)));
+  const forLengths = [...new Set((input.forLengths ?? []).filter((minutes) => Number.isInteger(minutes) && minutes >= 15 && minutes <= 24 * 60))].sort((a, b) => a - b);
   if (!Number.isInteger(input.maxUses) || input.maxUses < 1 || input.maxUses > 100_000) {
     return { ok: false, message: "Uses must be between 1 and 100,000." };
   }
@@ -533,12 +559,14 @@ export async function createManualCode(
     source: "manual",
     photographyOnly: input.photographyOnly,
     email,
-    expiresAt: new Date(now.getTime() + input.validDays * 86_400_000),
+    expiresAt,
     // Credit is limited by the money left on it. A free hour is a reward, and a reward is used once.
     maxUses: input.kind === "amount" ? 1_000_000 : input.kind === "free_hour" ? 1 : input.maxUses,
     note: input.note.slice(0, 200),
     issuedAt: now,
     bookingDays: input.bookingDays ?? null,
+    forStudios: forStudios.length > 0 ? forStudios : null,
+    forLengths: forLengths.length > 0 ? forLengths : null,
   });
   if (issued) return { ok: true, code: issued.code };
   // Cancelled and expired codes keep their text, so a name used once is taken for good.

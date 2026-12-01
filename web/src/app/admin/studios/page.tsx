@@ -8,14 +8,11 @@ import { listAddons, listInactiveStudios, STUDIO_NAME_MAX } from "@/server/admin
 import { loadCatalog, type CatalogStudio } from "@/server/catalog";
 import { requireOwner } from "@/server/session";
 import { STUDIO_PHOTO_LIMIT } from "@/server/studio-photos";
+import { StudioPhotoManager } from "./StudioPhotoManager";
 import { STUDIO_FACT_LIMITS } from "@/lib/studio-facts";
 import {
-  addStudioPhotosAction,
-  moveStudioPhotoEarlierAction,
-  moveStudioPhotoLaterAction,
   offerAddonAgainAction,
   removeStudioFloorPlanAction,
-  removeStudioPhotoAction,
   saveAddonAction,
   saveStudioDetailsAction,
   setStudioActiveAction,
@@ -67,50 +64,22 @@ function StudioFloorPlan({ studio }: { studio: CatalogStudio }) {
 
 /** A studio's photos: pictures of the media library in the owners' order, with the buttons to reorder and remove them. */
 function StudioPhotos({ studio }: { studio: CatalogStudio }) {
-  const last = studio.photos.length - 1;
   return (
     <div className="studio-photos">
       <h4 className="editor-subtitle">Photos of {studio.name}</h4>
       <p style={HELP}>
-        From the media library. The first is the one on the studio&rsquo;s card; all of them are on the studios page.
-        A change shows to customers at once. Up to {STUDIO_PHOTO_LIMIT}.
+        The first is the cover, on the studio&rsquo;s card and first on the studios page. Drag a photo to its place (or
+        use its arrows), make another the cover, replace or take one off. Upload new photos from this device, see them,
+        say what each shows, then publish them; or add pictures already in the media library. A change shows to customers
+        at once. Up to {STUDIO_PHOTO_LIMIT}.
       </p>
-      {studio.photos.length > 0 && (
-        <ol className="media-ordered">
-          {studio.photos.map((photo, index) => (
-            <li key={photo.id}>
-              <Image src={photo.url} width={photo.width} height={photo.height} alt={photo.alt} sizes="160px" />
-              <span className="media-facts">{photo.alt}</span>
-              <span className="editor-row-buttons">
-                <form action={moveStudioPhotoEarlierAction}>
-                  <input type="hidden" name="studioId" value={studio.id} />
-                  <input type="hidden" name="mediaId" value={photo.id} />
-                  <button type="submit" className="btn btn-outline btn-small" disabled={index === 0} aria-label={`Move photo ${index + 1} of ${studio.name} earlier`}>
-                    ↑
-                  </button>
-                </form>
-                <form action={moveStudioPhotoLaterAction}>
-                  <input type="hidden" name="studioId" value={studio.id} />
-                  <input type="hidden" name="mediaId" value={photo.id} />
-                  <button type="submit" className="btn btn-outline btn-small" disabled={index === last} aria-label={`Move photo ${index + 1} of ${studio.name} later`}>
-                    ↓
-                  </button>
-                </form>
-                <form action={removeStudioPhotoAction}>
-                  <input type="hidden" name="studioId" value={studio.id} />
-                  <input type="hidden" name="mediaId" value={photo.id} />
-                  <button type="submit" className="btn btn-outline btn-small" aria-label={`Take off photo ${index + 1} of ${studio.name}`}>
-                    Take off
-                  </button>
-                </form>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {studio.photos.length < STUDIO_PHOTO_LIMIT && (
-        <ChoosePictures label={`Add photos of ${studio.name}`} action={addStudioPhotosAction} fields={{ studioId: studio.id }} />
-      )}
+      <StudioPhotoManager
+        key={studio.photos.map((photo) => photo.id).join(",")}
+        studioId={studio.id}
+        studioName={studio.name}
+        photos={studio.photos.map(({ id, url, width, height, alt }) => ({ id, url, width, height, alt }))}
+        limit={STUDIO_PHOTO_LIMIT}
+      />
     </div>
   );
 }

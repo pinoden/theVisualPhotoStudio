@@ -455,6 +455,13 @@ export const promoCodes = pgTable("promo_codes", {
    */
   bookingDays: jsonb("booking_days"),
   /**
+   * The studios and bundles a booking with this code may be for (the owners' Website Fixes of 2026-11-30, item 21): each
+   * a set of studio ids, which must be exactly the booking's. Null: any studio or bundle.
+   */
+  forStudios: jsonb("for_studios").$type<string[][] | null>(),
+  /** The lengths (minutes) a booking with this code may be. Null: any length. */
+  forLengths: jsonb("for_lengths").$type<number[] | null>(),
+  /**
    * For reschedule credits: how many times the money behind this code has
    * already been moved. A booking paid with the code inherits this count.
    */

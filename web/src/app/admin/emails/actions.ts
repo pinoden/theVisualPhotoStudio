@@ -2,7 +2,9 @@
 
 import { refresh } from "next/cache";
 import { getDb } from "@/db/client";
+import { isTemplateKey, SWITCHABLE_EMAILS } from "@/lib/email-templates";
 import { saveEmailTemplate } from "@/server/email-templates";
+import { saveEmailSwitch } from "@/server/settings";
 import { requireOwner } from "@/server/session";
 
 export interface TemplateFormState {
@@ -37,4 +39,16 @@ export async function saveEmailTemplateAction(previous: TemplateFormState, formD
     own: result.wording === "owners",
     wording: { subject: result.subject, body: result.body },
   };
+}
+
+/**
+ * Switch an email that is not essential on or off (the owners' Website Fixes of 2026-11-30, item 17). Only those of
+ * `SWITCHABLE_EMAILS`: a booking's confirmation, a code or a sign-in code always goes.
+ */
+export async function setEmailSwitchAction(formData: FormData): Promise<void> {
+  await requireOwner("/admin/emails");
+  const key = String(formData.get("key") ?? "");
+  if (!isTemplateKey(key) || !SWITCHABLE_EMAILS.has(key)) return;
+  await saveEmailSwitch(await getDb(), key, formData.get("on") === "1");
+  refresh();
 }

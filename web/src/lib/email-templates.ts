@@ -47,7 +47,6 @@ export const TEMPLATE_KEYS = [
   "late_payment_due",
   "pet_credit",
   "loyalty_code",
-  "loyalty_progress",
   "login_code",
   "email_change_code",
   "email_changed",
@@ -71,6 +70,30 @@ export const TEMPLATE_KEYS = [
 ] as const;
 
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
+
+/**
+ * The emails the owners can switch off (the owners' Website Fixes of 2026-11-30, item 17: "allow the owner to enable or
+ * disable nonessential automated emails"; "simplify internal studio notifications"): a client's notices that tell of
+ * something already done or still on its way, and every notice to the studio but a visitor's message, whose news the
+ * Overview shows too. The rest are what a client needs to keep their booking, to pay, to sign in, or the owners' list of
+ * essentials, and always go.
+ */
+export const SWITCHABLE_EMAILS: ReadonlySet<TemplateKey> = new Set<TemplateKey>([
+  "refund_not_yet",
+  "reservation_lapsed",
+  "reschedule_code_refund",
+  "owner_hand_refund",
+  "owner_refund_owed",
+  "owner_refund_sent",
+  "owner_refund_failed",
+  "owner_refund_waiting",
+  "owner_capture_failed",
+  "owner_reservation_lapsed",
+  "owner_unseen_link",
+  "owner_membership_refund",
+  "owner_membership_problem",
+  "owner_membership_unfinished",
+]);
 
 export function isTemplateKey(value: string): value is TemplateKey {
   return (TEMPLATE_KEYS as readonly string[]).includes(value);
@@ -222,10 +245,13 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     ],
   },
   {
+    // One email after a visit, the review request and the stamp the visit earned together (the owners' Website Fixes of
+    // 2026-11-30, item 17: "Post-appointment follow-up, including a review request and loyalty stamp progress"; "combine
+    // related notifications into one email"). It replaced the email "A stamp earned".
     key: "review_request",
-    title: "Review request",
+    title: "After a visit: review request and stamps",
     group: "Bookings",
-    when: "24 hours after a visit ends, once the visit is marked completed.",
+    when: "24 hours after a visit ends, once the visit is marked completed. It says the client's stamps when the visit earned one (Settings → Loyalty).",
     subject: "How was your visit to {{studio_name}}?",
     body: lines(
       "Hi {{name}},",
@@ -234,11 +260,21 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       "",
       "Leave a Google review: https://g.page/r/CTQ9ea1fatgnEBM/review",
       "",
+      "{{stamps_line}}",
+      "",
       "Booking reference: {{reference}}",
       "",
       ...SIGN_OFF,
     ),
-    parts: CLIENT,
+    parts: [
+      ...CLIENT,
+      {
+        key: "stamps_line",
+        label: "Where the client stands toward a free hour, with the link to book",
+        only: "Only when the visit earned a stamp that did not complete a free hour (a free hour has an email of its own)",
+        sample: "Your visit earned a stamp: you're at 3 of 5 stamps toward a free studio hour. Book your next visit at /book.",
+      },
+    ],
   },
   {
     key: "booking_moved",
@@ -656,32 +692,6 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       { key: "visits", label: "How many visits earn a free hour", sample: "10" },
       { key: "code", label: "The free hour's code", required: true, sample: "FREE-6T2W9K" },
       VALID_UNTIL,
-      BOOK_LINK,
-    ],
-  },
-  {
-    // The owners' decision of 2026-11-20: "You're at 3 of 5 stamps toward a free studio hour."
-    key: "loyalty_progress",
-    title: "A stamp earned",
-    group: "Codes and signing in",
-    when: "When a client's completed visit earns a stamp that does not complete a free hour (Settings → Loyalty). Once for each visit.",
-    subject: "You're at {{stamps}} of {{visits}} stamps",
-    body: lines(
-      "Hi {{first_name}},",
-      "",
-      "Thank you for shooting with us. Your visit earned a stamp: you're at {{stamps}} of {{visits}} stamps toward a free studio hour.",
-      "",
-      "Every {{visits}} visits, on separate days, earn a free hour. A visit made with a free hour does not count, and neither does a photography session with our photographer.",
-      "",
-      "Book your next visit at {{book_link}}.",
-      "",
-      ...SIGN_OFF,
-    ),
-    parts: [
-      NAME,
-      FIRST_NAME,
-      { key: "stamps", label: "The client's stamps toward their next free hour", required: true, sample: "3" },
-      { key: "visits", label: "How many visits earn a free hour", required: true, sample: "5" },
       BOOK_LINK,
     ],
   },

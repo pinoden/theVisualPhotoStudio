@@ -54,7 +54,8 @@ import {
   type NumberSettingKey,
 } from "@/server/settings";
 import { settingLabel } from "./settings/fields";
-import { addStudioPhotos, moveStudioPhoto, removeStudioPhoto, setStudioFloorPlan } from "@/server/studio-photos";
+import { addStudioPhotos, makeStudioCover, moveStudioPhoto, removeStudioPhoto, replaceStudioPhoto, setStudioFloorPlan, setStudioPhotoOrder } from "@/server/studio-photos";
+import { describeMedia } from "@/server/media";
 import { includedList, sectionList } from "@/lib/studio-facts";
 
 /**
@@ -529,11 +530,17 @@ export async function createCodeAction(formData: FormData): Promise<void> {
       : kind === "amount"
         ? dollarsToCents(text(formData, "value"))
         : intInRange(text(formData, "value"), 1, 100);
-  const validDays = intInRange(text(formData, "validDays"), 1, 730);
+  // When it stops working (item 21 of the Website Fixes of 2026-11-30): after some days, on a date, or never.
+  const expiry = text(formData, "expiry");
+  const validDays = expiry === "date" || expiry === "never" ? 30 : intInRange(text(formData, "validDays"), 1, 730);
   const maxUses = kind === "amount" ? 1 : intInRange(text(formData, "maxUses") || "1", 1, 100000);
   if (value === null || validDays === null || maxUses === null) {
     failed("/admin/codes", "Check the value, the number of days and the number of uses.");
   }
+  if (expiry === "date" && !isIsoDate(text(formData, "expiresOn"))) failed("/admin/codes", "Choose the last day the code works.");
+  // Each studio or bundle ticked is its studio ids with "+" between them (`bundleKey`).
+  const forStudios = [...new Set(formData.getAll("forStudios").filter((value): value is string => typeof value === "string"))].map((key) => key.split("+"));
+  const forLengths = formData.getAll("forLengths").map((value) => Number(value)).filter((minutes) => Number.isInteger(minutes));
   const result = await createManualCode(
     await getDb(),
     {
@@ -551,6 +558,10 @@ export async function createCodeAction(formData: FormData): Promise<void> {
         weekdays: [...new Set(formData.getAll("weekday").map((value) => Number(value)))].filter((day) => Number.isInteger(day) && day >= 1 && day <= 7),
         notOnSpecialDates: formData.get("notOnSpecialDates") === "1",
       },
+      expiresOn: expiry === "date" ? text(formData, "expiresOn") : null,
+      neverExpires: expiry === "never",
+      forStudios,
+      forLengths,
     },
     new Date(),
   );
@@ -723,6 +734,59 @@ async function moveStudioPhotoBy(formData: FormData, by: -1 | 1): Promise<void> 
   if (!result.ok) failed("/admin/studios", result.message);
   updateTag(CATALOG_TAG);
   redirect("/admin/studios");
+}
+
+/** The studio's photos in the order they were dragged into (the owners' Website Fixes of 2026-11-30, item 13). */
+export async function reorderStudioPhotosAction(formData: FormData): Promise<void> {
+  const viewer = await requireOwner("/admin/studios");
+  const result = await setStudioPhotoOrder(await getDb(), viewer, text(formData, "studioId"), text(formData, "order").split(",").filter(Boolean));
+  if (!result.ok) failed("/admin/studios", result.message);
+  updateTag(CATALOG_TAG);
+  done("/admin/studios", "Photos put in their new order. Customers see it now.");
+}
+
+/** A photo first: the studio's cover (item 13). */
+export async function makeStudioCoverAction(formData: FormData): Promise<void> {
+  const viewer = await requireOwner("/admin/studios");
+  const result = await makeStudioCover(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaId"));
+  if (!result.ok) failed("/admin/studios", result.message);
+  updateTag(CATALOG_TAG);
+  done("/admin/studios", "Cover chosen. It is the studio's first photo now.");
+}
+
+/** Another picture in a photo's place (item 13), chosen in the library: `mediaIds` is the one chosen. */
+export async function replaceStudioPhotoAction(formData: FormData): Promise<void> {
+  const viewer = await requireOwner("/admin/studios");
+  const result = await replaceStudioPhoto(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaId"), text(formData, "mediaIds").split(",")[0] ?? "");
+  if (!result.ok) failed("/admin/studios", result.message);
+  updateTag(CATALOG_TAG);
+  done("/admin/studios", "Photo replaced. Customers see the new one now.");
+}
+
+/**
+ * Pictures just uploaded and previewed on the studio's card, each with what it shows, put on the studio (item 13:
+ * "Upload multiple images at once"; "Preview images before publishing"). `photos` is JSON, `[{ id, alt }]`, in order.
+ */
+export async function publishStudioUploadsAction(formData: FormData): Promise<void> {
+  const viewer = await requireOwner("/admin/studios");
+  let photos: { id: string; alt: string }[] = [];
+  try {
+    const parsed: unknown = JSON.parse(text(formData, "photos"));
+    if (Array.isArray(parsed)) photos = parsed.filter((item): item is { id: string; alt: string } => typeof item?.id === "string" && typeof item?.alt === "string").slice(0, 24);
+  } catch {
+    // Nothing readable: nothing is published.
+  }
+  if (photos.length === 0) failed("/admin/studios", "Choose the photos to publish first.");
+  const db = await getDb();
+  for (const photo of photos) {
+    if (photo.alt.trim() === "") failed("/admin/studios", "Say what each photo shows before publishing it.");
+    const described = await describeMedia(db, viewer, photo.id, { alt: photo.alt, caption: "" }, new Date());
+    if (!described.ok) failed("/admin/studios", described.message);
+  }
+  const result = await addStudioPhotos(db, viewer, text(formData, "studioId"), photos.map((photo) => photo.id));
+  if (!result.ok) failed("/admin/studios", result.message);
+  updateTag(CATALOG_TAG);
+  done("/admin/studios", `${photos.length === 1 ? "Photo" : `${photos.length} photos`} published. Customers see ${photos.length === 1 ? "it" : "them"} now.`);
 }
 
 export async function moveStudioPhotoEarlierAction(formData: FormData): Promise<void> {
