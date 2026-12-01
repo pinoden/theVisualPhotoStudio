@@ -199,7 +199,6 @@ describe("every email to a client", () => {
       emails.reviewRequestEmail({ email: "a@x.test", name: "Jane", ref: "VS-1" }),
       emails.bookingMovedEmail({ to: "a@x.test", name: "Jane", ref: "VS-1", studios: "Paris", was: "A", now: "B", duration: "1 hour" }),
       emails.bookingChangedEmail({ to: "a@x.test", name: "Jane", ref: "VS-1", studios: "Paris", when: "W", duration: "2 hours", addons: "None", before: "Paris, 1 hour", priceNote: "Its total is now $136 instead of $68." }),
-      emails.moveRequestReceivedEmail({ to: "a@x.test", name: "Jane", ref: "VS-1", when: "W", message: "M" }),
       emails.rescheduleCodeEmail({ to: "a@x.test", name: "Jane", ref: "VS-1", code: "C", valueCents: 100, expires: "E", bookUrl: "U" }),
       emails.cancellationEmail({ to: "a@x.test", name: "Jane", ref: "VS-1", when: "W", lines: [] }),
       emails.cancellationEmail({ to: "a@x.test", name: "Jane", ref: "VS-1", when: "W", lines: [], byStudio: true }),
@@ -221,7 +220,6 @@ describe("every email to a client", () => {
       emails.membershipMonthPaidEmail({ to: "a@x.test", name: "Jane", planName: "P", minutes: 300, priceCents: 100, code: "C", minutesLeft: 300, nextBilling: "2027-01-14", accountUrl: "A" }),
       emails.membershipProblemEmail({ to: "a@x.test", name: "Jane", planName: "P", problem: "It did not go through.", code: "C", minutesLeft: 0 }),
       // The notices to the studio (question 40, answered 2026-11-18: every email can be changed).
-      emails.moveRequestStudioEmail({ to: "o@x.test", client: { name: "Jane", email: "j@x.test", phone: "" }, ref: "VS-1", studios: "Paris", when: "W", duration: "1 hour", message: "M", appointmentUrl: "U" }),
       emails.contactMessageEmail({ to: "o@x.test", name: "N", email: "n@x.test", topic: "T", message: "M" }),
       emails.ownerHandRefundNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", paidCents: 100, feePercent: 5 }),
       emails.ownerRefundOwedNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", cents: 700, change: "C", appointmentUrl: "U" }),

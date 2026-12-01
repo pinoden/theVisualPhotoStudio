@@ -76,6 +76,34 @@ describe("one free hour for five visits", () => {
   });
 });
 
+/**
+ * The owners' cases, word for word (Website Fixes of 2026-11-30, item 7: "A customer can earn a maximum of one loyalty
+ * stamp per day"). Cancelled appointments and no-shows never reach the rule: only completed visits are read
+ * (`loyaltyStandingOf`, its tests in src/server/loyalty.test.ts). The day is the appointment's own.
+ */
+describe("one stamp a day at most, the owners' cases", () => {
+  const DAY = "2026-12-07";
+  const reward = { usedFreeHour: true };
+  const stampsOf = (visits: LoyaltyVisit[]) => loyaltyStanding(visits, 5).stamps;
+  it("one paid appointment = one stamp", () => expect(stampsOf([visit(DAY, "a")])).toBe(1));
+  it("multiple paid appointments on the same day = one stamp", () =>
+    expect(stampsOf([visit(DAY, "a", {}, 9), visit(DAY, "b", {}, 13), visit(DAY, "c", {}, 17)])).toBe(1));
+  it("one free appointment redeemed using a loyalty reward = no stamp", () => expect(stampsOf([visit(DAY, "a", reward)])).toBe(0));
+  it("one loyalty reward appointment and one separate paid appointment on the same day = one stamp", () => {
+    expect(stampsOf([visit(DAY, "free", reward, 9), visit(DAY, "paid", {}, 14)])).toBe(1);
+    expect(stampsOf([visit(DAY, "paid", {}, 9), visit(DAY, "free", reward, 14)])).toBe(1);
+  });
+  it("multiple loyalty reward appointments with no eligible paid appointments = no stamp", () =>
+    expect(stampsOf([visit(DAY, "a", reward, 9), visit(DAY, "b", reward, 13)])).toBe(0));
+  it("counts the same however the day's visits were completed, one by one or together: no duplicate stamp", () => {
+    const morning = visit(DAY, "a", {}, 9);
+    const evening = visit(DAY, "b", {}, 18);
+    expect(stampsOf([morning])).toBe(1);
+    expect(stampsOf([morning, evening])).toBe(1);
+    expect(stampsOf([evening, morning])).toBe(1);
+  });
+});
+
 describe("stamps an administrator adds or takes away", () => {
   const three = FIVE.slice(0, 3).map((day) => visit(day));
 

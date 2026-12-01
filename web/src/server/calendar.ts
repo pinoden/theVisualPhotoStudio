@@ -1,3 +1,4 @@
+import { notesByBooking } from "./booking-notes";
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Service } from "@/lib/domain/services";
 import { blocks, bookingAddons, bookings, photographers, staffShifts, studioHolds } from "@/db/schema";
@@ -34,8 +35,10 @@ export interface CalendarAppointment {
   photography: false | Service;
   /** Its add-ons, as on its page: what the calendar's block lists after the studio (the owner, 2026-11-30, as in Acuity). */
   addons: { name: string; quantity: number }[];
-  /** The note on the booking: the client's, or the studio's when it was made in the admin. */
+  /** What the client typed at checkout. */
   notes: string;
+  /** The team's internal notes (the owners' Website Fixes of 2026-11-30, item 8), oldest first: their words only. */
+  teamNotes: string[];
   /**
    * What it still owes, for a viewer who may see prices or record payments (as its page shows them); null for one who
    * may not. The block marks it paid ("$") or owing.
@@ -117,6 +120,7 @@ export async function loadCalendar(
           .from(bookingAddons)
           .where(inArray(bookingAddons.bookingId, ids))
           .orderBy(asc(bookingAddons.name));
+  const internal = await notesByBooking(db, ids);
   const seesMoney = can(viewer, "seePrices", settings) || can(viewer, "recordPayments", settings);
   const owed = seesMoney ? await owedCentsByBooking(db, shown, new Date()) : null;
 
@@ -136,6 +140,7 @@ export async function loadCalendar(
       photography: row.photographerId === null ? (false as const) : (serviceOf.get(row.photographerId) ?? ("photography" as const)),
       addons: addonRows.filter((addon) => addon.bookingId === row.id).map(({ name, quantity }) => ({ name, quantity })),
       notes: row.notes,
+      teamNotes: (internal.get(row.id) ?? []).map((note) => note.body),
       owedCents: owed ? (owed.get(row.id) ?? 0) : null,
     };
   });

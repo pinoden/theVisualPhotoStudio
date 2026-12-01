@@ -12,6 +12,7 @@ import { endRequestText, getManageChoices, noticeBookingPayments } from "@/serve
 import { finishAfterResponse, payLinkDeps } from "@/server/runtime";
 import { loadAccessInstructions } from "@/server/settings";
 import { siteFrame } from "@/server/site";
+import { studioContact } from "@/lib/studio-contact";
 
 export const metadata: Metadata = {
   title: "Your Booking",
@@ -55,7 +56,8 @@ async function BookingDetails({ params, searchParams }: Pick<PageProps<"/booking
   // processor is waited for a few seconds at most; its answer is still recorded after the response, with its mail.
   const unseenLink = await noticeBookingPayments(db, ref, { kind: "token", token }, await payLinkDeps(), finishAfterResponse);
   const booking = await getBookingByToken(db, ref, token);
-  const { business } = (await siteFrame()).frame;
+  const { frame } = await siteFrame();
+  const { business } = frame;
 
   if (!booking) {
     return (
@@ -141,7 +143,7 @@ async function BookingDetails({ params, searchParams }: Pick<PageProps<"/booking
         </div>
       )}
 
-      <ManageBooking bookingRef={booking.ref} token={token} choices={choices} waiting={waiting} />
+      <ManageBooking bookingRef={booking.ref} token={token} choices={choices} waiting={waiting} contact={studioContact(frame)} />
 
       <div style={{ display: "flex", gap: "1rem", justifyContent: "center", marginTop: "2rem", flexWrap: "wrap" }}>
         <Link href="/" className="btn btn-outline">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SERVICE_WORDS } from "@/lib/domain/services";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursText, type AppointmentLook } from "@/lib/domain/appointment-look";
 import { LABEL_MEANING } from "@/lib/domain/labels";
@@ -196,34 +196,46 @@ export function AppointmentDialog({
           )}
         </section>
 
+        {/* What the client wrote, and the team's own notes, apart (the owners' Website Fixes of 2026-11-30, item 8). */}
         <section aria-labelledby="appt-dialog-notes">
-          <h3 id="appt-dialog-notes">Notes</h3>
+          <h3 id="appt-dialog-notes">The client&rsquo;s notes</h3>
           <p className="appt-dialog-notes">{appointment.notes || "None."}</p>
         </section>
 
+        <section aria-labelledby="appt-dialog-internal">
+          <h3 id="appt-dialog-internal">Internal notes</h3>
+          {appointment.internalNotes.length === 0 ? (
+            <p>None yet.</p>
+          ) : (
+            <ol className="internal-notes-list">
+              {appointment.internalNotes.map((note) => (
+                <li key={note.id}>
+                  <p className="internal-note-body">{note.body}</p>
+                  <p className="internal-note-meta">
+                    {note.authorName} · {formatInstant(new Date(note.createdAt))}
+                    {note.editedAt && ` · edited by ${note.editedBy ?? "someone"}`}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p>
+            <Link href={`${page}#internal-notes`}>Add, change or delete notes</Link> on the appointment&rsquo;s page.
+          </p>
+        </section>
+
+        {/* Not listed here (the owners' Website Fixes of 2026-11-30, item 9: "I don't want the full signed agreements and
+            intake forms to be displayed directly in the appointment details"): a button opens them in a pop-up. */}
         <section aria-labelledby="appt-dialog-forms">
           <h3 id="appt-dialog-forms">Forms &amp; Agreements</h3>
-          {appointment.forms.acceptances.length === 0 && appointment.forms.answers.length === 0 ? (
-            <p>
-              {appointment.termsAcceptedAt
-                ? `The client ticked the studio policies on ${formatInstant(new Date(appointment.termsAcceptedAt))}, booking online.`
-                : "Booked by the studio: the client accepted nothing online."}
-            </p>
-          ) : (
-            <dl className="detail-list">
-              {appointment.forms.acceptances.map((acceptance) => (
-                <FormLine key={acceptance.id} term={acceptance.title}>
-                  Version {acceptance.versionNumber}, accepted {formatInstant(new Date(acceptance.acceptedAt))} (
-                  <Link href={`${page}/accepted/${acceptance.id}`}>read it</Link>)
-                </FormLine>
-              ))}
-              {appointment.forms.answers.map((answer, index) => (
-                <FormLine key={index} term={answer.label}>
-                  {answer.answer}
-                </FormLine>
-              ))}
-            </dl>
-          )}
+          <p>
+            {appointment.termsAcceptedAt
+              ? `Accepted online on ${formatInstant(new Date(appointment.termsAcceptedAt))}.`
+              : "Booked by the studio: the client accepted nothing online."}
+          </p>
+          <Link href={`${page}?agreements=1`} className="btn btn-outline btn-small">
+            View Signed Agreements
+          </Link>
         </section>
 
         <p className="appt-dialog-full">
@@ -254,15 +266,6 @@ function PaymentRow({ payment, receipt }: { payment: NonNullable<Appointment["pa
           </>
         )}
       </dd>
-    </>
-  );
-}
-
-function FormLine({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <>
-      <dt>{term}</dt>
-      <dd>{children}</dd>
     </>
   );
 }

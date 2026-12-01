@@ -382,12 +382,12 @@ function Month({
 }
 
 /**
- * "10a", "12:15p": the calendar's one way of writing a time, on every appointment, in the hours beside the grid and in
- * the list (the owner, 2026-11-29: "Calendar is not consistent ... "11a" but "10:00 PM""). The words a screen reader
- * hears keep the full time (`describe`).
+ * "10:00 am", "12:15 pm": the calendar's one way of writing a time, on every appointment, in the hours beside the grid
+ * and in the list (the owner, 2026-11-29: "Calendar is not consistent"; the owners' Website Fixes of 2026-11-30, item
+ * 10: "Display time using am and pm instead of abbreviated "a" and "p." For example, 10:00 am instead of 10:00a").
  */
-const shortTime = (minute: number) => minutesToLabel(minute).replace(":00", "").replace(" AM", "a").replace(" PM", "p");
-/** "10a - 12:30p". */
+const shortTime = (minute: number) => minutesToLabel(minute).replace(" AM", " am").replace(" PM", " pm");
+/** "10:00 am - 12:30 pm". */
 const shortSpan = (entry: Pick<Entry, "startMinute" | "endMinute">) => `${shortTime(entry.startMinute)} - ${shortTime(entry.endMinute)}`;
 
 /**
@@ -430,7 +430,8 @@ const describe = (entry: Entry) =>
     entry.addons.length > 0 ? `add-ons: ${addonsText(entry)}` : "",
     LABEL_TEXT[entry.label],
     moneyText(entry),
-    entry.notes ? `note: ${entry.notes}` : "",
+    entry.notes ? `client's note: ${entry.notes}` : "",
+    ...entry.teamNotes.map((note) => `team note: ${note}`),
   ]
     .filter(Boolean)
     .join(", ");
@@ -549,6 +550,12 @@ function GridAppointment({ entry, gridStart, lane, span, lanes }: { entry: Entry
           {entry.addons.length > 0 && <span className="cal-appt-addons"> + {addonsText(entry)}</span>}
         </span>
         {entry.notes && <span className="cal-appt-line cal-appt-note">{entry.notes}</span>}
+        {/* The team's notes, after the client's and marked apart (Website Fixes of 2026-11-30, item 8). */}
+        {entry.teamNotes.map((note, index) => (
+          <span key={index} className="cal-appt-line cal-appt-note cal-appt-team-note">
+            Note: {note}
+          </span>
+        ))}
       </span>
     </Link>
   );
@@ -612,18 +619,20 @@ function Week({
     const places = overlapColumns([...dayBlocks, ...dayEntries], BUFFER_SHOWN_MINUTES);
     return { day, dayBlocks, dayEntries, places, lanes: Math.max(1, ...places.map((where) => where.columns)) };
   });
-  // A busy day is wider (the owner, 2026-11-30, the blocks as readable as Acuity's): up to 88 pixels for each
-  // appointment side by side, the share of the week its lanes are when the screen has less, the quiet days the rest.
+  // Every appointment as wide as every other (the owners' Website Fixes of 2026-11-30, item 10: "Keep appointment
+  // blocks consistent in width"): a day is as many lanes wide as it has appointments side by side at once, each lane at
+  // least `--lane-min` and the week's lanes all one width; when the screen has less room, the grid scrolls sideways
+  // under fixed hours rather than squeezing a block.
   const allLanes = laid.reduce((sum, { lanes }) => sum + lanes, 0);
-  const dayColumns = laid
-    .map(({ lanes }) => (lanes < 2 ? "minmax(0, 1fr)" : `minmax(calc(${lanes} * min(88px, (100% - var(--axis)) / ${allLanes})), 1fr)`))
-    .join(" ");
+  const dayColumns = laid.map(({ lanes }) => `minmax(calc(${lanes} * var(--lane-min)), ${lanes}fr)`).join(" ");
   return (
     <>
       {/* The grid, for screens wide enough for the days side by side: seven on a computer, four or three on an upright iPad. */}
       <div
         className={`cal-grid cal-week${part === "all" ? "" : " cal-week-part"}${small(ppm) ? " cal-small" : ""}`}
-        style={{ "--days": days.length, "--day-columns": dayColumns, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}
+        // A box made to scroll sideways, under its fixed hours, when the days do not fit (item 10).
+        data-scrolls-sideways=""
+        style={{ "--days": days.length, "--day-columns": dayColumns, "--lanes-total": allLanes, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}
       >
         <div className="cal-head">
           <span />
@@ -636,7 +645,7 @@ function Week({
         </div>
         <div className="cal-body">
           <HourAxis start={start} end={end} />
-          {laid.map(({ day, dayBlocks, dayEntries, places }) => {
+          {laid.map(({ day, dayBlocks, dayEntries, places, lanes }) => {
             // Each appointment and each blocked time as wide as the day, unless it overlaps another in time (the owner,
             // 2026-11-28: a booking of one studio was too narrow to read the client's name). The studio is in its colour
             // and its words.
@@ -649,7 +658,7 @@ function Week({
                     block={block}
                     gridStart={start}
                     lane={places[index].column}
-                    lanes={places[index].columns}
+                    lanes={lanes}
                     // The week no longer gives each studio a lane: a blocked time says whose it is.
                     studio={studios.length > 1 ? studios.find((s) => s.id === block.studioId)?.name : undefined}
                   />
@@ -657,7 +666,7 @@ function Week({
                 {dayEntries.map((entry, index) => {
                   const where = places[dayBlocks.length + index];
                   return (
-                    <GridAppointment key={entry.ref} entry={entry} gridStart={start} lane={where.column} span={1} lanes={where.columns} />
+                    <GridAppointment key={entry.ref} entry={entry} gridStart={start} lane={where.column} span={1} lanes={lanes} />
                   );
                 })}
               </div>
@@ -760,7 +769,11 @@ function Day({
   if (!visible) return null;
   const { start, end } = gridHours([date], studios, entries, blocks);
   return (
-    <div className={`cal-grid cal-day${small(ppm) ? " cal-small" : ""}`} style={{ "--days": studios.length, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}>
+    <div
+      className={`cal-grid cal-day${small(ppm) ? " cal-small" : ""}`}
+      data-scrolls-sideways=""
+      style={{ "--days": studios.length, "--lanes-total": studios.length, "--buffer": BUFFER_SHOWN_MINUTES, "--ppm": `${ppm}px` } as CSSProperties}
+    >
       <div className="cal-head">
         <span />
         {studios.map((studio) => (

@@ -44,6 +44,7 @@ import { movePriceText, priceOnNewDay, repriceNote, totalBeforeCredit } from "./
 import { loadSettings, type Settings } from "./settings";
 import { canViewDay } from "./staff";
 import { moneyOf, type BookingMoney } from "./studio-payments";
+import { notesOf, type BookingNote } from "./booking-notes";
 import { formatInstant, localDateOf, localToUtc } from "./tz";
 
 /**
@@ -72,7 +73,10 @@ export interface Appointment {
   /** Null unless the viewer may see contact details. */
   customerPhone: string | null;
   customerEmail: string | null;
+  /** What the client typed at checkout ("Notes / studio items you would like to use"): the client's own words. */
   notes: string;
+  /** The team's internal notes (item 8 of the Website Fixes of 2026-11-30), oldest first: never shown to the client. */
+  internalNotes: BookingNote[];
   addons: { name: string; quantity: number }[];
   /** The booking with its amounts. Null unless the viewer may see prices. */
   money: BookingView | null;
@@ -178,6 +182,7 @@ export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, 
     customerPhone: may("seeContact") ? booking.customerPhone : null,
     customerEmail: may("seeContact") ? booking.customerEmail : null,
     notes: booking.notes,
+    internalNotes: await notesOf(db, booking.id),
     addons: view.addons.map((addon) => ({ name: addon.name, quantity: addon.quantity })),
     money: may("seePrices") ? view : null,
     payments: seesPayments ? money : null,
@@ -712,5 +717,5 @@ export async function createAdminBooking(
   if (!can(viewer, "createBookings", settings)) {
     return { ok: false, status: 403, code: "forbidden", message: "You cannot make bookings for clients." };
   }
-  return createBooking(db, { ...input, acceptTerms: true }, { ...deps, processor: deps.processor ?? null, payments: null, madeBy: viewer.email, override: viewer.role === "owner" ? (deps.override ?? null) : null });
+  return createBooking(db, { ...input, acceptTerms: true }, { ...deps, processor: deps.processor ?? null, payments: null, madeBy: viewer.email, madeByUser: viewer, override: viewer.role === "owner" ? (deps.override ?? null) : null });
 }

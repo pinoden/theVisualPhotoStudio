@@ -572,7 +572,8 @@ describe("the reschedule code", () => {
     expect((await getManageChoices(world.db, second.ref, byToken(second.manageToken), NOW))!.reschedule).toEqual({
       allowed: false,
       offered: true,
-      text: "This booking was already moved, so it cannot be moved again online. Ask the studio to move it: each further move costs $35.",
+      contact: true,
+      text: "This booking was already moved, so it cannot be moved again online. The studio can move it for you: each further move costs $35.",
     });
   });
 
@@ -660,6 +661,7 @@ describe("the reschedule code", () => {
     expect(choices?.reschedule).toEqual({
       allowed: true,
       offered: true,
+      contact: false,
       text: "This booking will be released and you will get a code worth $176, valid for 90 days, to book a new time. That is what you paid plus the $17.60 your discount code took off. The code is for a booking on a weekday (Monday to Friday, not a holiday): a booking made for a weekday is not moved to a weekend. A booking made with the code cannot be refunded. The new booking cannot be moved online again: the studio moves it for you, for $20 each time.",
     });
     const moved = expectOk(await requestRescheduleCode(world.db, first.ref, byToken(first.manageToken), world.manageDeps()));
@@ -681,7 +683,8 @@ describe("the reschedule code", () => {
     expect(choices?.reschedule).toEqual({
       allowed: false,
       offered: false,
-      text: "Bookings cannot be moved online. Please call the studio.",
+      contact: true,
+      text: "Bookings cannot be moved online.",
     });
     expect(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps())).toMatchObject({
       ok: false,
@@ -722,10 +725,9 @@ describe("the reschedule code", () => {
     expect(choices?.reschedule).toEqual({
       allowed: false,
       offered: true,
-      text: "This booking was already moved, so it cannot be moved again online. Ask the studio to move it: each further move costs $20.",
+      contact: true,
+      text: "This booking was already moved, so it cannot be moved again online. The studio can move it for you: each further move costs $20.",
     });
-    // Asking the studio is offered beside it.
-    expect(choices?.request).toMatchObject({ allowed: true });
     expect(await requestRescheduleCode(world.db, second.ref, byToken(second.manageToken), world.manageDeps())).toMatchObject({ ok: false, code: "limit_reached" });
     expect((await bookingRow(second.ref)).status).toBe("confirmed");
     expect(await world.emails("reschedule_code")).toHaveLength(1);
@@ -741,13 +743,13 @@ describe("the reschedule code", () => {
     expect((await getManageChoices(world.db, second.ref, byToken(second.manageToken), NOW))!.reschedule.text).toContain("each further move costs $20.");
   });
 
-  it("says to ask the studio, with no fee named, while the owners set none", async () => {
+  it("asks the client to contact the studio, with no fee named, while the owners set none", async () => {
     await world.db.insert(settings).values({ key: "rescheduleFeeCents", value: 0 });
     const first = expectOk(await world.book({ date: NEAR, durationMinutes: 60 }));
     const one = expectOk(await requestRescheduleCode(world.db, first.ref, byToken(first.manageToken), world.manageDeps()));
     const second = expectOk(await world.book({ date: FAR, durationMinutes: 60, promoCode: one.code, paymentToken: undefined }));
     expect(await getManageChoices(world.db, second.ref, byToken(second.manageToken), NOW)).toMatchObject({
-      reschedule: { allowed: false, offered: true, text: "This booking was already moved, so it cannot be moved again online. Ask the studio to move it." },
+      reschedule: { allowed: false, offered: true, contact: true, text: "This booking was already moved, so it cannot be moved again online." },
     });
     expect(await requestRescheduleCode(world.db, second.ref, byToken(second.manageToken), world.manageDeps())).toMatchObject({ ok: false, code: "limit_reached" });
     expect((await bookingRow(second.ref)).status).toBe("confirmed");
@@ -783,7 +785,7 @@ describe("the reschedule code", () => {
     expect(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), late)).toMatchObject({
       ok: false,
       code: "too_late",
-      message: "Bookings can be moved online until 2 days before they start. Please call the studio.",
+      message: "Bookings can be moved online until 2 days before they start.",
     });
     expect((await bookingRow(booked.ref)).status).toBe("confirmed");
 

@@ -594,7 +594,9 @@ describe("the calendar's appointments", () => {
     const of = async (viewer: AuthUser, ref = made.ref) => (await loadCalendar(world.db, viewer, catalog, WEEK)).appointments.find((entry) => entry.ref === ref)!;
 
     expect(await of(owner)).toMatchObject({
-      notes: "First time at the studio",
+      // Written by the owner booking for the client: the team's note, not the client's (Website Fixes, item 8).
+      notes: "",
+      teamNotes: ["First time at the studio"],
       // In name order, each with its quantity.
       addons: [people, pet].sort((a, b) => a.name.localeCompare(b.name)).map((addon) => ({ name: addon.name, quantity: addon === people ? 2 : 1 })),
       owedCents: total, // made in the admin: nothing was charged online

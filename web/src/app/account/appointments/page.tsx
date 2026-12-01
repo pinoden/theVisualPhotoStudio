@@ -17,6 +17,8 @@ import { endRequestText, getManageChoices } from "@/server/manage";
 import { noticePaidLinksOf } from "@/server/pay-links";
 import { finishAfterResponse, payLinkDeps } from "@/server/runtime";
 import { requireUser } from "@/server/session";
+import { siteFrame } from "@/server/site";
+import { studioContact } from "@/lib/studio-contact";
 import { loadAccessInstructions, loadSettings } from "@/server/settings";
 import { formatRange } from "@/server/tz";
 
@@ -101,6 +103,7 @@ async function Appointments({ searchParams }: Pick<PageProps<"/account/appointme
   const filter = parsePastFilter(query);
   const shown = filterPast(past, filter);
   const settings = tab === "past" ? await loadSettings(db) : null;
+  const contact = studioContact((await siteFrame()).frame);
   const standing = settings?.loyaltyEnabled ? await loyaltyStandingOf(db, user.email, settings) : null;
   const stamps = visitStamps(standing);
   const filtered = Object.keys(filter).length > 0;
@@ -152,7 +155,7 @@ async function Appointments({ searchParams }: Pick<PageProps<"/account/appointme
                   {access}
                 </div>
               )}
-              <ManageBooking bookingRef={booking.ref} choices={choices[index]} waiting={waiting[index]} keepInPlace />
+              <ManageBooking bookingRef={booking.ref} choices={choices[index]} waiting={waiting[index]} keepInPlace contact={contact} />
             </div>
           ))}
         </>

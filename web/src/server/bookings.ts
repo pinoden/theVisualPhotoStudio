@@ -3,7 +3,7 @@ import { SERVICE_WORDS, SERVICES, type Service } from "@/lib/domain/services";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { bookingAddons, bookings, payments, photographerHolds, photographers, promoCodes, studioHolds, studios } from "@/db/schema";
+import { bookingAddons, bookingNotes, bookings, payments, photographerHolds, photographers, promoCodes, studioHolds, studios } from "@/db/schema";
 import {
   PG_DEADLOCK_DETECTED,
   PG_EXCLUSION_VIOLATION,
@@ -53,7 +53,9 @@ import {
 } from "./promos";
 import { loadAccessInstructions } from "./settings";
 import { acceptancesOf, checkForms, initialedOf, recordForms, type AcceptedItem, type CheckedForms, type InitialedItem } from "./booking-forms";
+import type { AuthUser } from "./auth";
 import { propsProblem } from "./props";
+import { carryNotes, writerName } from "./booking-notes";
 import { termsAtBooking } from "./terms";
 import { moneyKindNow, moneyKindOf, moneyKindOfCode, OTHER_MONEY_CODE } from "./test-mode";
 import { formatInstant, localDateOf, localToUtc } from "./tz";
@@ -142,6 +144,8 @@ export interface BookingDeps {
    * the studio. The notice period does not apply; every other rule does.
    */
   madeBy?: string;
+  /** With `madeBy`: who it is, for the internal note made of what they wrote in "Notes" (item 8). */
+  madeByUser?: Pick<AuthUser, "id" | "name" | "email">;
   /**
    * The name of the card processor set up now, for a booking it does not charge (one made in the admin): it says
    * the kind of money the booking is (`moneyKindNow` in src/server/test-mode.ts). Left out, the name of `payments`.
@@ -556,7 +560,8 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
             customerName: input.customer.name,
             customerEmail: input.customer.email,
             customerPhone: input.customer.phone,
-            notes: input.notes,
+            // The client's own words at checkout. A staff member's are an internal note (below).
+            notes: deps.madeBy ? "" : input.notes,
             startAt,
             endAt,
             durationMinutes: input.durationMinutes,
@@ -595,6 +600,12 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
             createdAt: now,
           })
           .returning({ id: bookings.id });
+        // The team's notes stay with the appointment when the client moves it with its reschedule code (item 8).
+        if (spendsCode && promo!.source === "reschedule" && promo!.originBookingId) await carryNotes(tx, promo!.originBookingId, row.id);
+        // What the staff member wrote when booking for the client is the team's note, not the client's (item 8).
+        if (deps.madeBy && deps.madeByUser && input.notes.trim()) {
+          await tx.insert(bookingNotes).values({ bookingId: row.id, body: input.notes.trim(), authorId: deps.madeByUser.id, authorName: writerName(deps.madeByUser), createdAt: now });
+        }
         if (spendsMinutes && !(await takeBookingMinutes(tx, { membershipId: member!.id, bookingId: row.id, minutes: price.membershipMinutes, ref }))) {
           throw new MinutesGone();
         }

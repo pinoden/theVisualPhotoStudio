@@ -673,23 +673,17 @@ test("the released time is bookable again, and the code pays for a new booking w
   await expect(byText(page, "No refund is due, because this booking was made with a reschedule code.")).toBeVisible();
   await page.getByRole("button", { name: "Keep my booking" }).click();
   // Moving it again online is not offered: she has used her free move, and a further one is the studio's to make, for
-  // $20 (the owners' decision of 2026-11-20, built 2026-11-27). Until then a second code was offered, $20 less.
-  await page.getByRole("button", { name: "Reschedule" }).click();
-  await expect(byText(page, "This booking was already moved, so it cannot be moved again online. Ask the studio to move it: each further move costs $20.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Yes, release it and send my code" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  // Or she asks the studio to move it (question 20 of 2026-11-17): it keeps its time, marked Reschedule Pending.
-  await page.getByRole("button", { name: "Ask the studio to move it" }).click();
-  await byLabel(page, "When would suit you?").fill("Any weekday afternoon the week after");
-  await page.getByRole("button", { name: "Send my request" }).click();
-  await expect(byText(page, /Your request was sent\. The studio will contact you to agree a new time/)).toBeVisible();
-  expect((await latestEmail(page, "move_request_received", jane.email)).body).toContain("Any weekday afternoon the week after");
-  const toStudio = await latestEmail(page, "move_request_studio", OWNER);
-  expect(toStudio.replyTo).toBe(jane.email);
-  expect(toStudio.body).toContain("Any weekday afternoon the week after");
-  await page.reload();
-  await expect(byText(page, "You have asked the studio to move this booking. The studio will contact you to agree a new time.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ask the studio to move it" })).toHaveCount(0);
+  // $20 (the owners' decision of 2026-11-20, built 2026-11-27). Until then a second code was offered, $20 less. Nor is
+  // a request through the website (the owners' Website Fixes of 2026-11-30, item 18): she reads why, the owners'
+  // sentence, and how to call, text or write to them.
+  await expect(page.getByRole("button", { name: "Reschedule" })).toHaveCount(0);
+  const contact = onScreen(page.locator(".contact-for-changes"));
+  await expect(contact).toContainText("This booking was already moved, so it cannot be moved again online. The studio can move it for you: each further move costs $20.");
+  await expect(contact).toContainText("Need to make changes to your appointment? Please contact us by phone, text, or Instagram DM, and we'll be happy to assist you.");
+  await expect(contact.getByRole("link", { name: "Call (407) 663-6109" })).toHaveAttribute("href", "tel:+14076636109");
+  await expect(contact.getByRole("link", { name: "Text us" })).toHaveAttribute("href", "sms:+14076636109");
+  await expect(contact.getByRole("link", { name: "Instagram DM" })).toHaveAttribute("href", "https://ig.me/m/thevisuals.photostudio");
+  await expect(page.getByRole("button", { name: /Ask the studio/ })).toHaveCount(0);
 
   // The code is spent.
   await page.goto("/book");
@@ -963,7 +957,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   // each appointment to show (their admin brief of 2026-11-22): the client, the studio and length, the time and status.
   const bobs = page.getByRole("link", { name: /Bob Brown/ });
   await expect(bobs).toContainText("Blanche · 1 hour");
-  await expect(bobs).toContainText("10a - 11a");
+  await expect(bobs).toContainText("10:00 am - 11:00 am");
   // Its status a tick in a box in its corner, not the word (the owner, 2026-11-29: "just put a checkbox on the right").
   await expect(bobs.getByRole("img", { name: "Confirmed" })).toHaveText("✓");
   await expect(onScreen(page.locator(".cal-head"))).toHaveText(/Studio Blanche.*Studio Paris.*Studio Dayglow/);
@@ -980,7 +974,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await zoom().selectOption({ label: "1.5×" });
   await expect(page).toHaveURL(/zoom=1\.5/);
   await expect.poll(() => heightOf(page.getByRole("link", { name: /Bob Brown/ }))).toBeGreaterThan(before * 1.4);
-  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("10a - 11a");
+  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("10:00 am - 11:00 am");
   await page.getByRole("navigation", { name: "Calendar view" }).getByRole("link", { name: "Week" }).click();
   await expect(page).toHaveURL(/view=week.*zoom=1\.5/);
   await expect(zoom()).toHaveValue("1.5");
@@ -1028,7 +1022,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(popup).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/calendar\?.*open=VS-/);
   await expect(page.getByRole("navigation", { name: "Calendar view" })).toBeVisible();
-  for (const words of ["First name", "Brown", bob.email, bob.phone, "Studio Blanche", "Studio rental", "1 hour", "Booked", "by the client", "Payment date", "Card, online", "Forms & Agreements", "Studio Policies", "Version 1, accepted"]) {
+  for (const words of ["First name", "Brown", bob.email, bob.phone, "Studio Blanche", "Studio rental", "1 hour", "Booked", "by the client", "Payment date", "Card, online", "Forms & Agreements", "Accepted online on", "View Signed Agreements", "The client’s notes", "Internal notes"]) {
     await expect(popup).toContainText(words);
   }
   await shot(page, "17c2-calendar-popup");
@@ -1088,7 +1082,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
 
   // A booking made for a client, from the calendar, with their dog: no card, and the price is paid at the studio.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
-  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2p - 3p");
+  await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2:00 pm - 3:00 pm");
   await page.getByRole("link", { name: "New booking" }).click();
   await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
   await page.getByRole("checkbox", { name: "Studio Dayglow" }).check();
@@ -1144,7 +1138,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
 
   // It is on the calendar, in Studio Dayglow's column, like any other booking.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}&studio=dayglow`);
-  await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("4p - 5p");
+  await expect(page.getByRole("link", { name: /Dana Diaz/ })).toContainText("4:00 pm - 5:00 pm");
   await expect(page.getByRole("link", { name: /Bob Brown/ })).toHaveCount(0);
   // As full as Acuity's (the owner, 2026-11-30): its add-on, and a "$" that says it is paid; the hours before
   // Dayglow opens in grey.
@@ -1624,15 +1618,28 @@ test("the owners write a seasonal question and an agreement, a client answers an
   await expect(onScreen(client.locator(".accepted-words"))).toContainText("Tell us at once if anything breaks.");
   await client.context().close();
 
-  // The appointment keeps what was accepted and answered.
+  // The appointment keeps what was accepted and answered, behind "View Signed Agreements" (the owners' Website Fixes of
+  // 2026-11-30, item 9): the client, when, the initials beside each statement, the answers, and the words read.
   await page.goto(`/admin/calendar?view=day&date=${day}&studio=dayglow`);
   await page.getByRole("link", { name: /Cora Checkout/ }).click();
-  const forms = page.getByRole("dialog", { name: /Cora Checkout/ }).locator("section", { hasText: "Forms & Agreements" });
-  await expect(forms).toContainText(/Studio Policies\s*Version 1, accepted/);
-  await expect(forms).toContainText(/Equipment terms\s*Version 1, accepted/);
-  await expect(forms).toContainText(/I understand the Christmas decor stays in place\.\s*Yes/);
-  await expect(forms).toContainText(/and I may bring my own photographer\.\s*Initialed CC by Cora Checkout/);
-  await expect(forms).toContainText(/as the policies set out\.\s*Initialed CC by Cora Checkout/);
+  const signedOpen = async () => {
+    await page.getByRole("dialog", { name: /Cora Checkout/ }).getByRole("link", { name: "View Signed Agreements" }).click();
+    const signed = page.getByRole("dialog", { name: "Signed agreements" });
+    await expect(signed).toBeVisible();
+    return signed;
+  };
+  let signed = await signedOpen();
+  await expect(signed).toContainText("Cora Checkout");
+  await expect(signed).toContainText(/Online, [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+  await expect(signed.locator(".signed-initialed li", { hasText: "and I may bring my own photographer." })).toContainText("CC");
+  await expect(signed.locator(".signed-initialed li", { hasText: "as the policies set out." })).toContainText("CC");
+  await expect(signed).toContainText(/I understand the Christmas decor stays in place\.\s*Yes/);
+  await expect(signed.getByRole("region", { name: "Studio Policies" })).toContainText("Version 1, accepted");
+  await expect(signed.getByRole("region", { name: "Equipment terms" })).toContainText("Tell us at once if anything breaks.");
+  expect(await accessibilityProblems(page), "the signed agreements' pop-up").toEqual([]);
+  // All of it as one PDF, for a dispute.
+  const allPdf = await page.request.get((await signed.getByRole("link", { name: "Download PDF" }).getAttribute("href"))!);
+  expect([allPdf.status(), allPdf.headers()["content-type"], (await allPdf.body()).subarray(0, 5).toString("latin1")]).toEqual([200, "application/pdf", "%PDF-"]);
   // A new version later: the booking keeps the one its client read.
   await page.goto("/admin/forms");
   await page.locator("#agreements").getByRole("row", { name: /Equipment terms/ }).getByRole("link", { name: "Edit" }).click();
@@ -1644,16 +1651,17 @@ test("the owners write a seasonal question and an agreement, a client answers an
   await expect(byText(page, /^Published as version 2\./)).toBeVisible();
   await page.goto(`/admin/calendar?view=day&date=${day}&studio=dayglow`);
   await page.getByRole("link", { name: /Cora Checkout/ }).click();
-  await expect(forms).toContainText(/Equipment terms\s*Version 1, accepted/);
-  // The second "read it" is the agreement's: the policies come first, as the policies step showed them.
-  await forms.getByRole("link", { name: "read it" }).nth(1).click();
-  await expect(page.getByRole("heading", { name: "Equipment terms", level: 1 })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-card"))).toContainText("Tell us at once if anything breaks.");
-  const adminPdf = await page.request.get((await page.getByRole("link", { name: "Download as a PDF" }).getAttribute("href"))!);
+  signed = await signedOpen();
+  const equipment = signed.getByRole("region", { name: "Equipment terms" });
+  await expect(equipment).toContainText("Version 1, accepted");
+  await expect(equipment).toContainText("Tell us at once if anything breaks.");
+  await expect(equipment).not.toContainText("A damaged stand costs $40.");
+  const adminPdf = await page.request.get((await equipment.getByRole("link", { name: "Download as a PDF" }).getAttribute("href"))!);
   expect([adminPdf.status(), adminPdf.headers()["content-type"]]).toEqual([200, "application/pdf"]);
   // Nobody signed out downloads it.
   const stranger = await (await browser.newContext()).newPage();
-  expect((await stranger.request.get((await page.getByRole("link", { name: "Download as a PDF" }).getAttribute("href"))!, { maxRedirects: 0 })).status()).toBe(303);
+  expect((await stranger.request.get((await equipment.getByRole("link", { name: "Download as a PDF" }).getAttribute("href"))!, { maxRedirects: 0 })).status()).toBe(303);
+  expect((await stranger.request.get((await signed.getByRole("link", { name: "Download PDF" }).getAttribute("href"))!, { maxRedirects: 0 })).status()).toBe(303);
   await stranger.context().close();
   // Taken off again: the tests after this one book without them.
   await page.goto("/admin/forms");
@@ -1962,6 +1970,25 @@ test("a fully booked day: the calendar draws every appointment once and apart, a
   await page.setViewportSize({ width: 768, height: 1024 });
   await readable("zoom 0.25 at 768px", false);
   await page.setViewportSize({ width: 1280, height: 900 });
+
+  // The week of that day (the owners' Website Fixes of 2026-11-30, item 10): every appointment as wide as every other,
+  // at least 128 pixels, its times as "10:00 am"; when the days do not fit, the grid scrolls sideways under the hours.
+  await page.goto(`/admin/calendar?view=week&date=${day}`);
+  const week = onScreen(page.locator(".cal-week"));
+  await expect(week.getByRole("link", { name: /Ada Ames/ })).toBeVisible();
+  const widths = await week.locator(".cal-appt").evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().width)));
+  expect(widths.length).toBeGreaterThan(1);
+  expect(new Set(widths).size, `the week's appointments are one width: ${widths.join(", ")}`).toBe(1);
+  expect(widths[0]).toBeGreaterThanOrEqual(126);
+  await expect(week.locator(".cal-axis")).toContainText("9:00 am");
+  const sideways = await week.evaluate((box) => ({ scrolls: box.scrollWidth > box.clientWidth, width: box.clientWidth }));
+  if (sideways.scrolls) {
+    const axisBefore = (await week.locator(".cal-axis").boundingBox())!.x;
+    await week.evaluate((box) => box.scrollBy(400, 0));
+    await expect.poll(() => week.evaluate((box) => box.scrollLeft)).toBeGreaterThan(0);
+    expect(Math.round((await week.locator(".cal-axis").boundingBox())!.x)).toBe(Math.round(axisBefore));
+  }
+  await page.goto(`/admin/calendar?view=day&date=${day}&zoom=0.25`);
 
   // A press on the bundle opens it over the calendar.
   await page.getByRole("link", { name: /Ada Ames/ }).click();
@@ -2705,15 +2732,10 @@ test("a Studio Manager runs the calendar and looks clients up, and sees no price
   // Without prices at her level, the pop-up says so; its Edit leads to the appointment's page.
   const janes = page.getByRole("dialog", { name: /Jane Smith/ });
   await expect(janes).toContainText("Prices and payments are not shown at your level.");
-  // What the client initialed is there, in the policies' own words, which name the studio's fee for a later move: no
-  // price of this booking, so the pop-up is read without them.
-  const janesForms = janes.locator('section[aria-labelledby="appt-dialog-forms"]');
-  await expect(janesForms).toContainText("Initialed JS by Jane Smith");
-  const janesWords = await janes.evaluate((dialog) => {
-    const copy = dialog.cloneNode(true) as HTMLElement;
-    copy.querySelector('section[aria-labelledby="appt-dialog-forms"]')?.remove();
-    return copy.textContent ?? "";
-  });
+  // What the client signed is behind its button (item 9 of the Website Fixes of 2026-11-30), so the pop-up names no
+  // price at all.
+  await expect(janes.getByRole("link", { name: "View Signed Agreements" })).toBeVisible();
+  const janesWords = (await janes.textContent()) ?? "";
   expect(janesWords).toContain("Jane Smith");
   expect(janesWords).not.toContain("$");
   await janes.getByRole("link", { name: "Edit" }).click();
@@ -3108,8 +3130,9 @@ test("the studio moves a Saturday booking to a weekday, which costs less, and th
   // His own page shows the fee, and says who moves the booking from now on.
   await page.goto(clientPage);
   await expect(onScreen(page.locator(".price-row", { hasText: "Reschedule fee" }))).toContainText("$20");
-  await page.getByRole("button", { name: "Reschedule", exact: true }).click();
-  await expect(byText(page, "This booking was already moved, so it cannot be moved again online. Ask the studio to move it: each further move costs $20.")).toBeVisible();
+  await expect(onScreen(page.locator(".contact-for-changes"))).toContainText(
+    "This booking was already moved, so it cannot be moved again online. The studio can move it for you: each further move costs $20.",
+  );
 });
 
 test("a client changes their account's email address with a code sent to the new one", async ({ page }) => {
