@@ -3202,3 +3202,38 @@ fieldset { min-inline-size: 0; }
 .signed-initialed li { display: flex; gap: .75rem; align-items: baseline; padding: .35rem 0; }
 .signed-initials { flex: none; min-width: 2.75rem; padding: .1rem .4rem; border: 1px solid var(--color-dark); border-radius: 3px; color: var(--color-dark); font-weight: 700; text-align: center; }
 .view-signed { margin: .25rem 0 .75rem; }
+/* The back arrow of each subpage (the owners' Website Fixes of 2026-11-30, item 12): small, round, at the top left. */
+.back-arrow {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 2.5rem; height: 2.5rem; padding: 0; border: 1px solid var(--color-border); border-radius: 50%;
+  background: var(--color-cream); color: var(--color-dark); font-size: 1.15rem; line-height: 1; cursor: pointer;
+}
+.back-arrow:hover { border-color: var(--color-dark); }
+.page-content { position: relative; }
+.back-arrow-site { position: absolute; top: calc(72px + .75rem); left: 1rem; z-index: 50; }
+@media (max-width: 640px) { .back-arrow-site { top: calc(72px + .5rem); left: .5rem; width: 2.25rem; height: 2.25rem; } }
+/* Codes: when one expires, and what it is for (the owners' Website Fixes of 2026-11-30, item 21). */
+.code-expiry .admin-check, .code-for .admin-check { gap: .4rem; }
+.code-expiry-days { width: 5.5rem; }
+.code-expiry-date { width: auto; }
+.code-for-list { display: flex; flex-wrap: wrap; margin-bottom: .25rem; }
+/* A studio's photos (the owners' Website Fixes of 2026-11-30, item 13): a grid of equal frames, dragged into order. */
+.studio-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; list-style: none; margin: 0 0 1rem; padding: 0; }
+.studio-photo-grid.saving { opacity: .7; }
+.studio-photo-grid > li { display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border: 1px solid var(--color-border); border-radius: 4px; background: #fff; cursor: grab; }
+.studio-photo-grid > li.dragged { opacity: .45; }
+.studio-photo-grid > li.over { outline: 2px dashed var(--color-dark); outline-offset: 2px; }
+.studio-photo-frame { position: relative; }
+.studio-photo-frame img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; }
+.studio-photo-cover { position: absolute; top: .4rem; left: .4rem; padding: .1rem .45rem; border-radius: 3px; background: var(--color-dark); color: #fff; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.studio-photo-grid .editor-row-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
+.studio-photo-add { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; }
+.studio-upload-preview { flex: 1 1 100%; margin-top: .75rem; padding: .75rem; border: 1px dashed var(--color-border); background: var(--color-ivory); }
+.studio-upload-preview ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; list-style: none; margin: 0 0 .75rem; padding: 0; }
+.studio-upload-preview img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; margin-bottom: .4rem; }
+/* An email turned on or off (Website Fixes of 2026-11-30, item 17). */
+.email-switch { display: flex; align-items: center; gap: .5rem; margin: 0; }
+.email-on, .email-off, .email-always { font-size: .75rem; font-weight: 700; letter-spacing: .06em; }
+.email-on { color: #2f6b3a; }
+.email-off { color: #b3261e; }
+.email-always { color: var(--color-muted); font-weight: 400; letter-spacing: 0; }

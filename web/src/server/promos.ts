@@ -83,6 +83,8 @@ export async function findUsablePromo(
       rescheduleGeneration: row.rescheduleGeneration,
       originBookingId: row.originBookingId,
       days: readPromoDays(row.bookingDays),
+      forStudios: row.forStudios ?? null,
+      forLengths: row.forLengths ?? null,
     },
   };
 }
@@ -206,6 +208,9 @@ export interface IssuePromoInput {
   code?: string;
   /** The days a booking with it may be on (question 80); left out, any day. */
   bookingDays?: PromoDays | null;
+  /** The studios and bundles, and the lengths, it is for (item 21 of the Website Fixes); left out, any. */
+  forStudios?: string[][] | null;
+  forLengths?: number[] | null;
 }
 
 const PREFIX: Record<PromoSource, string> = { loyalty: "THANKS", reschedule: "MOVE", manual: "VS", pet_fee: "PET", cancel: "CREDIT" };
@@ -239,6 +244,8 @@ export async function issuePromo(tx: DbLike, given: IssuePromoInput): Promise<{ 
         loyaltySeq: input.loyaltySeq ?? null,
         note: input.note ?? "",
         bookingDays: isLimiting(input.bookingDays) ? input.bookingDays : null,
+        forStudios: input.forStudios && input.forStudios.length > 0 ? input.forStudios : null,
+        forLengths: input.forLengths && input.forLengths.length > 0 ? input.forLengths : null,
         ...(input.issuedAt ? { createdAt: input.issuedAt } : {}),
       })
       .onConflictDoNothing()

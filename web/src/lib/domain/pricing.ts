@@ -65,6 +65,12 @@ export interface PromoDef {
   /** The days a booking with it may be on (promo-days.ts); none, any day. */
   days?: PromoDays | null;
   /**
+   * The studios and bundles it is for, each a set of studio ids that must be exactly the booking's; and the lengths, in
+   * minutes (the owners' Website Fixes of 2026-11-30, item 21). None: any.
+   */
+  forStudios?: string[][] | null;
+  forLengths?: number[] | null;
+  /**
    * An amount that is a discount, not money paid before: it comes off the price before sales tax, as a percent code
    * does. Left out, an amount is credit (a reschedule code, studio credit), which pays the total, tax included.
    */
@@ -113,7 +119,7 @@ export function taxLabel(basisPoints: number): string {
 }
 
 /** Why a code that exists cannot be used on a selection. */
-export type PromoMisfit = "several_studios" | "photography" | "content" | "rental" | "day" | "sale";
+export type PromoMisfit = "several_studios" | "photography" | "content" | "rental" | "day" | "sale" | "studios" | "length";
 
 /**
  * A code for sessions (`photographyOnly`) is for both kinds, photography and content creation: a session moved for a
@@ -126,7 +132,18 @@ export const PROMO_MISFIT_TEXT: Record<PromoMisfit, string> = {
   rental: "That code is for photography and content creation sessions. It cannot be used for a studio rental.",
   day: "That code cannot be used for a booking on that day.",
   sale: "A discount code is not used on top of a sale's price, and the sale's price is the lower of the two for this booking.",
+  studios: "That code is for other studios. Choose the studio or studios it is for to use it.",
+  length: "That code is for bookings of another length. Choose a length it is for to use it.",
 };
+
+/** Whether a code made for some studios or bundles, and some lengths, fits a booking of these studios and length. */
+export function promoFitsStudios(promo: Pick<PromoDef, "forStudios">, studioIds: readonly string[]): boolean {
+  if (!promo.forStudios || promo.forStudios.length === 0) return true;
+  const wanted = [...new Set(studioIds)].sort().join(",");
+  return promo.forStudios.some((set) => [...new Set(set)].sort().join(",") === wanted);
+}
+export const promoFitsLength = (promo: Pick<PromoDef, "forLengths">, minutes: number): boolean =>
+  !promo.forLengths || promo.forLengths.length === 0 || promo.forLengths.includes(minutes);
 
 /**
  * Whether a code takes something off a price, as a sale does: a percentage, an amount off, a free hour. An amount that
@@ -578,6 +595,10 @@ function priceOf(input: QuoteInput): Quote {
     promoMisfit = photoPackage ? (photoPackage.service === "content" ? "content" : "photography") : "rental";
   } else if (promo && input.bookingDay && !promoFitsDay(promo.days, input.bookingDay.date, input.bookingDay.special)) {
     promoMisfit = "day";
+  } else if (promo && !promoFitsStudios(promo, input.studioIds)) {
+    promoMisfit = "studios";
+  } else if (promo && !promoFitsLength(promo, durationMinutes)) {
+    promoMisfit = "length";
   } else if (promo) {
     if (promo.kind === "percent") {
       if (!(promo.value > 0 && promo.value <= 100)) throw new PricingError("BAD_PROMO", "Invalid code.");

@@ -5,7 +5,8 @@ import type { DbLike } from "@/db/client";
 import { afterFee, savingWords, WEEKDAYS_ONLY_TEXT } from "@/lib/domain/policy";
 import { taxLabel, type PriceRow } from "@/lib/domain/pricing";
 import { durationLabel, longDateLabel } from "@/lib/domain/time";
-import { EMAIL_TEMPLATES, firstNameOf, renderEmail, type TemplateKey } from "@/lib/email-templates";
+import { EMAIL_TEMPLATES, firstNameOf, isTemplateKey, renderEmail, SWITCHABLE_EMAILS, type TemplateKey } from "@/lib/email-templates";
+import { loadEmailsOff } from "./settings";
 import { mayUseTestTools } from "./browser-test-server";
 import { ownersWording } from "./email-templates";
 import { formatInstant } from "./tz";
@@ -61,6 +62,9 @@ async function composed(db: DbLike, message: QueuedEmail): Promise<{ subject: st
 
 /** Queue a message. Answers its id, with which it can be replaced while it waits (`replaceQueuedEmail`). */
 export async function queueEmail(db: DbLike, message: QueuedEmail): Promise<string> {
+  // One the owners switched off is not written at all (item 17 of the Website Fixes of 2026-11-30): "" for its id.
+  const key = message.template?.key ?? (isTemplateKey(message.kind) ? message.kind : null);
+  if (key && SWITCHABLE_EMAILS.has(key) && (await loadEmailsOff(db)).includes(key)) return "";
   const [row] = await db
     .insert(emailOutbox)
     .values({
@@ -83,8 +87,9 @@ function written(key: TemplateKey, head: { to: string; kind: string; replyTo?: s
   return { ...head, ...renderEmail(EMAIL_TEMPLATES[key], all), template: { key, parts: all } };
 }
 
-export function reviewRequestEmail(input: { email: string; name: string; ref: string }): QueuedEmail {
-  return written("review_request", { to: input.email, kind: "review_request" }, { name: input.name, reference: input.ref });
+/** After a visit: the review request, with the stamp the visit earned (`stampsLine`, "" when it earned none). */
+export function reviewRequestEmail(input: { email: string; name: string; ref: string; stampsLine?: string }): QueuedEmail {
+  return written("review_request", { to: input.email, kind: "review_request" }, { name: input.name, reference: input.ref, stamps_line: input.stampsLine ?? "" });
 }
 
 /**
@@ -789,25 +794,6 @@ export function freeHourEmail(input: {
   );
 }
 
-/**
- * A completed visit earned a stamp, and no free hour came of it yet: where the client stands (the owners' decision of
- * 2026-11-20, "You're at 3 of 5 stamps toward a free studio hour"). Sent once for each visit (`completeVisits` in tasks.ts).
- */
-export function loyaltyProgressEmail(input: {
-  to: string;
-  name: string;
-  /** The stamps toward the next free hour, this visit's among them. */
-  stamps: number;
-  /** How many visits earn a free hour. */
-  visits: number;
-  bookUrl: string;
-}): QueuedEmail {
-  return written(
-    "loyalty_progress",
-    { to: input.to, kind: "loyalty_progress" },
-    { name: input.name, stamps: String(input.stamps), visits: String(input.visits), book_link: input.bookUrl },
-  );
-}
 
 export function ownerRefundNotice(input: {
   to: string;

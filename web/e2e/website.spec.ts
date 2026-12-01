@@ -337,7 +337,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
 
   // A studio's photos come from the library. A picture that says nothing about itself is not taken.
   await page.goto("/admin/studios");
-  await page.getByRole("button", { name: "Add photos of Studio Blanche" }).click();
+  await page.getByRole("button", { name: "Add photos of Studio Blanche from the library" }).click();
   const chooser = page.getByRole("dialog", { name: "Choose from the media library" });
   await chooser.getByRole("button", { name: /white cyclorama wall/ }).click();
   await chooser.getByRole("button", { name: /blanche-window\.png/ }).click();
@@ -353,20 +353,20 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await expect(byText(page, /No picture matches\./)).toBeVisible();
 
   await page.goto("/admin/studios");
-  await page.getByRole("button", { name: "Add photos of Studio Blanche" }).click();
+  await page.getByRole("button", { name: "Add photos of Studio Blanche from the library" }).click();
   await chooser.getByRole("button", { name: /white cyclorama wall/ }).click();
   await chooser.getByRole("button", { name: /the window side/ }).click();
   await chooser.getByRole("button", { name: "Use these 2 pictures" }).click();
   await expect(byText(page, "Photos added. Customers see them now.")).toBeVisible();
   const blanche = onScreen(page.locator(".admin-card", { hasText: "Photos of Studio Blanche" }));
-  await expect(blanche.locator(".media-ordered li")).toHaveCount(2);
-  await expect(blanche.locator(".media-ordered li").first()).toContainText("the white cyclorama wall");
+  await expect(blanche.locator(".studio-photo-grid > li")).toHaveCount(2);
+  await expect(blanche.locator(".studio-photo-grid > li").first()).toContainText("the white cyclorama wall");
   // The second becomes the first: the one on the studio's card. The move is a second save, and it is not pressed while
   // the first one's screen is still fetching the pages it links to: the Studios page, drawn for that between the two,
   // was kept with the photos in their first order (`webkit-production` on 2026-11-21 and 2026-11-25; `requestsSettled`).
   await requestsSettled(page);
   await page.getByRole("button", { name: "Move photo 2 of Studio Blanche earlier" }).click();
-  await expect(blanche.locator(".media-ordered li").first()).toContainText("the window side");
+  await expect(blanche.locator(".studio-photo-grid > li").first()).toContainText("the window side");
   await shot(page, "46-admin-studio-photos");
 
   // Customers see the photo in place of the tinted box, at a size made for their screen.
@@ -393,6 +393,36 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await drawn(guest.locator("#blanche img.studio-photo"));
   await expect(guest.locator("#blanche .studio-photo-strip img")).toHaveAttribute("alt", "Studio Blanche: the white cyclorama wall");
   await shot(guest, "47-studios-with-photos");
+
+  // The owners' Website Fixes of 2026-11-30, item 13: photos uploaded from the device, seen and described before they
+  // are published; another made the cover; dragged into order; taken off again.
+  const photoTexts = () => blanche.locator(".studio-photo-grid > li .media-facts").allInnerTexts();
+  await requestsSettled(page);
+  await page.getByLabel("Upload photos of Studio Blanche").setInputFiles(await pictureFile("blanche-corner.jpg", 1200, 900, "#c9b8a6"));
+  const preview = blanche.getByRole("group", { name: "Photos to publish" });
+  await expect(preview).toContainText("A preview: nothing is on the website yet.");
+  await preview.getByRole("button", { name: "Publish the photo" }).click();
+  await expect(preview.getByRole("alert")).toContainText("Say what each photo shows");
+  await preview.getByLabel("What blanche-corner.jpg shows").fill("Studio Blanche: the reading corner");
+  await preview.getByRole("button", { name: "Publish the photo" }).click();
+  await expect(byText(page, "Photo published. Customers see it now.")).toBeVisible();
+  await expect.poll(photoTexts).toEqual(["Studio Blanche: the window side", "Studio Blanche: the white cyclorama wall", "Studio Blanche: the reading corner"]);
+  await expect(blanche.locator(".studio-photo-cover")).toHaveCount(1);
+  await requestsSettled(page);
+  await blanche.getByRole("button", { name: "Make cover: photo 3 of Studio Blanche" }).click();
+  await expect(byText(page, "Cover chosen. It is the studio's first photo now.")).toBeVisible();
+  await expect.poll(photoTexts).toEqual(["Studio Blanche: the reading corner", "Studio Blanche: the window side", "Studio Blanche: the white cyclorama wall"]);
+  await requestsSettled(page);
+  await blanche.locator(".studio-photo-grid > li").nth(2).dragTo(blanche.locator(".studio-photo-grid > li").nth(1));
+  await expect(byText(page, "Photos put in their new order. Customers see it now.")).toBeVisible();
+  await expect.poll(photoTexts).toEqual(["Studio Blanche: the reading corner", "Studio Blanche: the white cyclorama wall", "Studio Blanche: the window side"]);
+  // Back as the tests after this one expect them: the window side first, then the wall.
+  await requestsSettled(page);
+  await blanche.getByRole("button", { name: "Take off photo 1 of Studio Blanche" }).click();
+  await expect(byText(page, /The photo was taken off the studio/)).toBeVisible();
+  await requestsSettled(page);
+  await blanche.locator(".studio-photo-grid > li").nth(1).dragTo(blanche.locator(".studio-photo-grid > li").nth(0));
+  await expect.poll(photoTexts).toEqual(["Studio Blanche: the window side", "Studio Blanche: the white cyclorama wall"]);
 
   // A new file in a picture's place: nobody edits a page, and the page shows the new file.
   await page.goto("/admin/website/media");
@@ -477,7 +507,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await expect(collections).toContainText("Christmas sets");
 
   await page.goto("/admin/website");
-  await expect(onScreen(page.locator(".website-cards"))).toContainText("3 pictures. 1 collection.");
+  await expect(onScreen(page.locator(".website-cards"))).toContainText("4 pictures. 1 collection.");
 
   // A video of the library (question 77): here kept by the site itself, as no storage is set up for the tests; on the
   // host it goes straight to Neon's. Not a picture: the pictures' count above does not change.

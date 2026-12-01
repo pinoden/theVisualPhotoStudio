@@ -126,3 +126,49 @@ export async function moveStudioPhoto(db: Db, viewer: AuthUser, studioId: string
     return { ok: true };
   });
 }
+
+/**
+ * Put a studio's photos in this order (the owners' Website Fixes of 2026-11-30, item 13: "Reorder images using drag
+ * and drop"; "Select a main cover image": the first is the cover). `order` must name each of its photos once.
+ */
+export async function setStudioPhotoOrder(db: Db, viewer: AuthUser, studioId: string, order: string[]): Promise<StudioPhotoResult> {
+  if (viewer.role !== "owner") return { ok: false, message: OWNERS_ONLY };
+  if (!isUuid(studioId) || !order.every(isUuid)) return { ok: false, message: "That photo was not found." };
+  return db.transaction(async (tx): Promise<StudioPhotoResult> => {
+    const rows = await tx.select({ mediaId: studioPhotos.mediaId }).from(studioPhotos).where(eq(studioPhotos.studioId, studioId)).for("update");
+    const have = new Set(rows.map((row) => row.mediaId));
+    if (order.length !== have.size || new Set(order).size !== order.length || !order.every((id) => have.has(id))) {
+      return { ok: false, message: "The photos changed meanwhile. Look at them again, then move them." };
+    }
+    for (const [position, mediaId] of order.entries()) {
+      await tx.update(studioPhotos).set({ position }).where(and(eq(studioPhotos.studioId, studioId), eq(studioPhotos.mediaId, mediaId)));
+    }
+    return { ok: true };
+  });
+}
+
+/** Put a photo first: the studio's cover, on its card and at the top of its photos (item 13). */
+export async function makeStudioCover(db: Db, viewer: AuthUser, studioId: string, mediaId: string): Promise<StudioPhotoResult> {
+  if (viewer.role !== "owner") return { ok: false, message: OWNERS_ONLY };
+  if (!isUuid(studioId) || !isUuid(mediaId)) return { ok: false, message: "That photo was not found." };
+  const rows = await db.select({ mediaId: studioPhotos.mediaId }).from(studioPhotos).where(eq(studioPhotos.studioId, studioId)).orderBy(asc(studioPhotos.position), asc(studioPhotos.mediaId));
+  const order = rows.map((row) => row.mediaId);
+  if (!order.includes(mediaId)) return { ok: false, message: "That photo was not found." };
+  return setStudioPhotoOrder(db, viewer, studioId, [mediaId, ...order.filter((id) => id !== mediaId)]);
+}
+
+/** Put another picture in a photo's place, at its position (item 13: "Delete and replace existing images"). */
+export async function replaceStudioPhoto(db: Db, viewer: AuthUser, studioId: string, mediaId: string, withId: string): Promise<StudioPhotoResult> {
+  if (viewer.role !== "owner") return { ok: false, message: OWNERS_ONLY };
+  if (!isUuid(studioId) || !isUuid(mediaId) || !isUuid(withId)) return { ok: false, message: "That photo was not found." };
+  return db.transaction(async (tx): Promise<StudioPhotoResult> => {
+    const rows = await tx.select({ mediaId: studioPhotos.mediaId }).from(studioPhotos).where(eq(studioPhotos.studioId, studioId)).for("update");
+    if (!rows.some((row) => row.mediaId === mediaId)) return { ok: false, message: "That photo was not found." };
+    if (rows.some((row) => row.mediaId === withId)) return { ok: false, message: "That picture is already one of the studio's photos." };
+    const [picture] = await tx.select({ alt: media.alt, filename: media.filename }).from(media).where(eq(media.id, withId)).limit(1);
+    if (!picture) return { ok: false, message: "That picture is no longer in the library." };
+    if (picture.alt.trim() === "") return { ok: false, message: `Say what the picture ${picture.filename} shows first, in the media library. Then choose it here.` };
+    await tx.update(studioPhotos).set({ mediaId: withId }).where(and(eq(studioPhotos.studioId, studioId), eq(studioPhotos.mediaId, mediaId)));
+    return { ok: true };
+  });
+}

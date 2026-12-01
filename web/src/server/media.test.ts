@@ -33,7 +33,7 @@ import {
   uploadImage,
   usesInWords,
 } from "./media";
-import { addStudioPhotos, moveStudioPhoto, removeStudioPhoto, setStudioFloorPlan, STUDIO_PHOTO_LIMIT } from "./studio-photos";
+import { addStudioPhotos, makeStudioCover, moveStudioPhoto, removeStudioPhoto, replaceStudioPhoto, setStudioFloorPlan, setStudioPhotoOrder, STUDIO_PHOTO_LIMIT } from "./studio-photos";
 import { saveStudioDetails } from "./admin";
 import { createTestWorld, expectOk, minutesAfter, NOW, type TestWorld } from "./testing";
 import { FRAME_DOC, saveDraft } from "./website";
@@ -359,6 +359,27 @@ describe("a studio's photos", () => {
     expect(await photos()).toEqual(["The dressing area", "The window side"]);
     // The other studios have none, and say so with an empty list.
     expect((await loadCatalog(world.db)).studios.find((studio) => studio.slug === "paris")!.photos).toEqual([]);
+  });
+
+  it("are put in a dragged order, one made the cover, and one replaced in its place (Website Fixes of 2026-11-30, item 13)", async () => {
+    const [a, b, c, d] = [await described("a.jpg", "Wall"), await described("b.jpg", "Window"), await described("c.jpg", "Corner"), await described("d.jpg", "Mirror")];
+    expectOk(await addStudioPhotos(world.db, owner, world.ids.blanche, [a.id, b.id, c.id]));
+    const photos = async () => (await loadCatalog(world.db)).studios.find((studio) => studio.slug === "blanche")!.photos.map((photo) => photo.alt);
+    expectOk(await setStudioPhotoOrder(world.db, owner, world.ids.blanche, [c.id, a.id, b.id]));
+    expect(await photos()).toEqual(["Corner", "Wall", "Window"]);
+    // An order that leaves one out, or names one twice, or another studio's: the photos changed meanwhile.
+    for (const order of [[c.id, a.id], [c.id, a.id, a.id], [c.id, a.id, d.id]]) {
+      expect(await setStudioPhotoOrder(world.db, owner, world.ids.blanche, order)).toMatchObject({ ok: false });
+    }
+    expectOk(await makeStudioCover(world.db, owner, world.ids.blanche, b.id));
+    expect(await photos()).toEqual(["Window", "Corner", "Wall"]);
+    expectOk(await replaceStudioPhoto(world.db, owner, world.ids.blanche, c.id, d.id));
+    expect(await photos()).toEqual(["Window", "Mirror", "Wall"]);
+    // Not with one it has already, nor with a picture that says nothing about itself.
+    expect(await replaceStudioPhoto(world.db, owner, world.ids.blanche, d.id, a.id)).toMatchObject({ ok: false });
+    const silent = await added("silent.jpg");
+    expect(await replaceStudioPhoto(world.db, owner, world.ids.blanche, d.id, silent.id)).toMatchObject({ ok: false });
+    expect(await photos()).toEqual(["Window", "Mirror", "Wall"]);
   });
 
   it("need a description first: a studio's photo says nothing to someone who cannot see it otherwise", async () => {

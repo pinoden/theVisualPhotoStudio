@@ -1,3 +1,5 @@
+import { BackArrow } from "@/components/BackArrow";
+import { Suspense } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { can, type AbilitySettings } from "@/lib/abilities";
@@ -98,6 +100,9 @@ export async function AdminFrame({
       <div className="admin-main">
         <div className="admin-header">
           <div className="admin-title">
+            <Suspense fallback={null}>
+              <BackArrow place="admin" />
+            </Suspense>
             {!wide && links.length > 0 && <MenuToggle initiallyHidden={menuHidden} />}
             <h1>{title}</h1>
           </div>

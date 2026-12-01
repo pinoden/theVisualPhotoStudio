@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { PreviewBar } from "@/components/PreviewBar";
 import { SiteFooter } from "@/components/SiteFooter";
+import { BackArrow } from "@/components/BackArrow";
 import { SiteNav } from "@/components/SiteNav";
 import { designCss } from "@/lib/site/design";
 import { isPreview, metadataBase, shareMetadata, siteDesign, siteFrame } from "@/server/site";
@@ -50,6 +51,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           menuPosition={frame.header.menuPosition}
         />
         <main id="main" className="page-content" tabIndex={-1}>
+          {/* The website's back arrow (item 12): it reads the page's address, so it waits on its own. */}
+          <Suspense fallback={null}>
+            <BackArrow place="site" />
+          </Suspense>
           {announcement && (
             // The bar reads the address of the page, which a page with a changing address only knows when it is asked for.
             <Suspense fallback={null}>

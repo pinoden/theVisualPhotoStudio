@@ -75,6 +75,8 @@ const FULL_DAY_OWNER = "owner17@studio.test";
 /** Puts a studio on sale. */
 const SALE_OWNER = "owner19@studio.test";
 const HOLIDAY_OWNER = "owner23@studio.test";
+/** The back arrow (Website Fixes of 2026-11-30, item 12). */
+const BACK_OWNER = "owner24@studio.test";
 /** The owner who adds a seasonal decor setup (question 101). */
 const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
@@ -2483,6 +2485,29 @@ test("a booking made with a discount code is moved without paying the discount a
   await check.getByLabel("Code", { exact: true }).fill("NO-SUCH-CODE");
   await check.getByRole("button", { name: "Check balance" }).click();
   await expect(answer).toContainText("There is no code NO-SUCH-CODE.");
+
+  // The owners' Website Fixes of 2026-11-30, item 21: a code for Studio Blanche alone, two hours, that never expires;
+  // and each code's history, its bookings linked.
+  await onScreen(page.locator("#code-value")).fill("20");
+  await onScreen(page.locator("#code-text")).fill("BLANCHE-E2E");
+  await page.getByRole("group", { name: "Studios and bundles the code is for" }).getByRole("checkbox", { name: "Studio Blanche", exact: true }).check();
+  await page.getByRole("group", { name: "Lengths the code is for" }).getByRole("checkbox", { name: "2 hours", exact: true }).check();
+  await page.locator(".code-expiry").getByRole("radio", { name: "Never" }).check();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(byText(page, "Code created: BLANCHE-E2E")).toBeVisible();
+  const blancheRow = page.getByRole("row", { name: /BLANCHE-E2E/ });
+  await expect(blancheRow).toContainText("Only Studio Blanche; 2 hours");
+  await expect(blancheRow).toContainText("Never");
+  await followLink(page, page.getByRole("row", { name: new RegExp(discountCode) }).getByRole("link", { name: discountCode }));
+  await expect(page.getByRole("heading", { name: `Code ${discountCode}`, level: 1 })).toBeVisible();
+  const uses = onScreen(page.locator(".data-table"));
+  await expect(uses).toContainText(bob.name);
+  await expect(uses).toContainText(bob.email);
+  await expect(uses).toContainText("Studio Paris");
+  await expect(uses).toContainText("$6.80");
+  expect(await accessibilityProblems(page), "a code's history").toEqual([]);
+  await followLink(page, uses.getByRole("link", { name: bob.name }).first());
+  await expect(page).toHaveURL(new RegExp(`/admin/appointments/${discountedRef}`));
 });
 
 test("a free hour takes one hour off a booking of one studio, and is not for several studios", async ({ page }) => {
@@ -3157,4 +3182,34 @@ test("a client changes their account's email address with a code sent to the new
   await expect(card.getByRole("status")).toContainText(`Your email address is now ${after}.`);
   await expect(onScreen(page.locator(".account-who"))).toContainText(`Signed in as ${after}`);
   expect((await latestEmail(page, "email_changed", before)).body).toContain(`was changed from ${before} to ${after}`);
+});
+
+test("a back arrow at the top left of each subpage goes back to the page before, as it was", async ({ page }) => {
+  // The owners' Website Fixes of 2026-11-30, item 12: "a small back arrow in the upper-left corner of each subpage ...
+  // return the user to the previous page while preserving any selected filters, calendar dates, or entered information".
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0); // none on the home page
+  await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Rates", exact: true }));
+  await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Contact", exact: true }));
+  await byLabel(page, "Your name").fill("Back Arrow");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Studio Rates" })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  // Opened on its own, with no page before it in the tab: to the home page.
+  const alone = await (await page.context().browser()!.newContext()).newPage();
+  await alone.goto("/faq");
+  await alone.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(alone).toHaveURL(/\/$/);
+  await alone.context().close();
+
+  // The admin: none on the Overview; from a day of the calendar back to the week it came from, its date and filter kept.
+  await signIn(page, BACK_OWNER, "/admin");
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+  const week = `/admin/calendar?view=week&date=${dateAhead(200)}&studio=paris`;
+  await page.goto(week);
+  await followLink(page, page.locator(".cal-head a").first());
+  await expect(page).toHaveURL(/view=day/);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === week);
 });

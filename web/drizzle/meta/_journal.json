@@ -673,6 +673,13 @@
       "when": 1796079542624,
       "tag": "0095_booking_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796083135311,
+      "tag": "0096_code_studios_lengths",
+      "breakpoints": true
     }
   ]
 }

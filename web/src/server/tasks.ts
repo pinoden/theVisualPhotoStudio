@@ -9,7 +9,7 @@ import { loadCatalog } from "./catalog";
 import { deleteOldRecords } from "./retention";
 import { durationLabel } from "@/lib/domain/time";
 import { toBookingViews } from "./bookings";
-import { bookingReminderEmail, deliverPendingEmails, loyaltyProgressEmail, queueEmail, reviewRequestEmail, type EmailTransport } from "./email";
+import { bookingReminderEmail, deliverPendingEmails, queueEmail, reviewRequestEmail, type EmailTransport } from "./email";
 import { runMembershipBilling } from "./memberships";
 import { labelOf } from "@/lib/domain/labels";
 import { BY_SYSTEM, recordEvent } from "./history";
@@ -136,8 +136,13 @@ export async function queueReminders(db: Db, now: Date): Promise<number> {
   });
 }
 
-async function queueReviewRequests(db: Db, now: Date): Promise<number> {
+/**
+ * The email after a visit (the owners' Website Fixes of 2026-11-30, item 17): the review request, and, when the visit
+ * earned a stamp that did not complete a free hour, where the client stands, in one email (it was two).
+ */
+export async function queueReviewRequests(db: Db, now: Date, baseUrl: string): Promise<number> {
   const cutoff = new Date(now.getTime() - DAY);
+  const settings = await loadSettings(db);
   return db.transaction(async (tx) => {
     const due = await tx
       .select({ id: bookings.id, ref: bookings.ref, email: bookings.customerEmail, name: bookings.customerName })
@@ -147,7 +152,14 @@ async function queueReviewRequests(db: Db, now: Date): Promise<number> {
       .limit(100)
       .for("update", { skipLocked: true });
     for (const booking of due) {
-      await queueEmail(tx, reviewRequestEmail(booking));
+      let stampsLine = "";
+      if (settings.loyaltyEnabled) {
+        const standing = await loyaltyStandingOf(tx, booking.email, settings);
+        if (standing.towardsNext > 0 && standing.days.some((day) => day.bookingId === booking.id)) {
+          stampsLine = `Your visit earned a stamp: you're at ${standing.towardsNext} of ${settings.loyaltyVisits} stamps toward a free studio hour. Book your next visit at ${baseUrl.replace(/\/$/, "")}/book.`;
+        }
+      }
+      await queueEmail(tx, reviewRequestEmail({ ...booking, stampsLine }));
       await tx.update(bookings).set({ reviewRequestedAt: now }).where(eq(bookings.id, booking.id));
     }
     return due.length;
@@ -158,8 +170,8 @@ async function queueReviewRequests(db: Db, now: Date): Promise<number> {
  * Mark visits that ended a while ago as completed, and send a free hour to
  * each customer whose visits have earned one (see `loyalty.ts`). A visit staff
  * marked as a no-show is not completed, so it counts for nothing. A visit that
- * earned a stamp and no free hour gets the email of where the client stands
- * instead (`loyaltyProgressEmail`), once.
+ * earned a stamp and no free hour is told in the email after the visit
+ * (`queueReviewRequests`).
  */
 export async function completeVisits(db: Db, now: Date, baseUrl: string): Promise<{ completed: number; codes: number }> {
   const settings = await loadSettings(db);
@@ -229,31 +241,13 @@ export async function completeVisits(db: Db, now: Date, baseUrl: string): Promis
   for (const [email, customer] of customers) {
     codes += await db.transaction(async (tx) => {
       // Claimed first, each visit once: a run beside this one (a retry) finds them claimed, and tells the client nothing twice.
-      const claimed = (
-        await tx
-          .update(bookings)
-          .set({ loyaltyIssuedAt: now })
-          .where(and(inArray(bookings.id, customer.bookingIds), isNull(bookings.loyaltyIssuedAt)))
-          .returning({ id: bookings.id })
-      ).map((row) => row.id);
+      await tx
+        .update(bookings)
+        .set({ loyaltyIssuedAt: now })
+        .where(and(inArray(bookings.id, customer.bookingIds), isNull(bookings.loyaltyIssuedAt)));
+      // A stamp that completes no free hour is told in the email after the visit, with the review request
+      // (`queueReviewRequests`; the owners' Website Fixes of 2026-11-30, item 17), not in an email of its own.
       const sent = await sendEarnedFreeHours(tx, { email, name: customer.name }, { now, baseUrl, settings });
-      // A visit of these that earned its day's stamp, with no free hour coming of it: the client is told where they stand
-      // (the owners' decision of 2026-11-20). A free hour sent says it all. One email for the visits of one run.
-      if (sent === 0 && claimed.length > 0) {
-        const standing = await loyaltyStandingOf(tx, email, settings);
-        if (standing.towardsNext > 0 && claimed.some((id) => standing.days.some((day) => day.bookingId === id))) {
-          await queueEmail(
-            tx,
-            loyaltyProgressEmail({
-              to: email,
-              name: customer.name,
-              stamps: standing.towardsNext,
-              visits: settings.loyaltyVisits,
-              bookUrl: `${baseUrl.replace(/\/$/, "")}/book`,
-            }),
-          );
-        }
-      }
       return sent;
     });
   }
@@ -292,7 +286,7 @@ export async function runScheduledTasks(db: Db, deps: TaskDeps): Promise<TaskSum
   const paymentsFlagged = await flagInterruptedPayments(db);
   const reservations = await settleReservedPayments(db, deps);
   const visits = await completeVisits(db, deps.now, deps.baseUrl);
-  const reviewRequestsQueued = await queueReviewRequests(db, deps.now);
+  const reviewRequestsQueued = await queueReviewRequests(db, deps.now, deps.baseUrl);
   const remindersQueued = await queueReminders(db, deps.now);
   const refundRuns = await retryOpenRefunds(db, deps);
   const settling = await checkUnsettledRefunds(db, deps);

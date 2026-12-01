@@ -30,6 +30,9 @@ export interface AppliedCode {
   photographyOnly?: boolean;
   /** The days a booking with it may be on (question 80); none, any day. */
   days?: PromoDays | null;
+  /** The studios and bundles, and the lengths, it is for (item 21 of the Website Fixes of 2026-11-30); none, any. */
+  forStudios?: string[][] | null;
+  forLengths?: number[] | null;
   /** Where the code came from: "reschedule" for a moved booking's money. */
   source?: string;
   /**

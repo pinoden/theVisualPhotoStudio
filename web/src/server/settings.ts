@@ -520,3 +520,22 @@ export async function saveContactInbox(db: DbLike, raw: string): Promise<boolean
     .onConflictDoUpdate({ target: settingsTable.key, set: { value } });
   return true;
 }
+
+// ── Emails switched off (the owners' Website Fixes of 2026-11-30, item 17) ──
+
+const EMAILS_OFF_KEY = "emailsOff";
+
+/** The emails the owners switched off: keys of `SWITCHABLE_EMAILS` (src/lib/email-templates.ts). */
+export async function loadEmailsOff(db: DbLike): Promise<string[]> {
+  const [row] = await db.select().from(settingsTable).where(eq(settingsTable.key, EMAILS_OFF_KEY)).limit(1);
+  return Array.isArray(row?.value) ? row.value.filter((key): key is string => typeof key === "string") : [];
+}
+
+/** Switch one email on or off. The caller checks that it is one that may be. */
+export async function saveEmailSwitch(db: DbLike, key: string, on: boolean): Promise<void> {
+  const off = new Set(await loadEmailsOff(db));
+  if (on) off.delete(key);
+  else off.add(key);
+  const value = [...off].sort();
+  await db.insert(settingsTable).values({ key: EMAILS_OFF_KEY, value }).onConflictDoUpdate({ target: settingsTable.key, set: { value } });
+}

@@ -10,7 +10,7 @@ import { cancelBooking, getManageOptions } from "./manage";
 import { issuePromo } from "./promos";
 import { listRewards } from "./rewards";
 import { DEFAULT_SETTINGS, loadSettings, switchLoyalty } from "./settings";
-import { completeVisits } from "./tasks";
+import { completeVisits, queueReviewRequests } from "./tasks";
 import { clearTestMode, moneyKindOfCode } from "./test-mode";
 import type { PaymentProvider } from "./payments";
 import { BASE_URL, createTestWorld, daysAfter, expectOk, FAR, h, hoursAfter, NEAR, NOW, type TestWorld } from "./testing";
@@ -192,45 +192,47 @@ describe("earning a free hour", () => {
 });
 
 // The owners' decision of 2026-11-20: "You're at 3 of 5 stamps toward a free studio hour", once a completed visit earns a
-// stamp, sent once for each, however often the scheduled task runs.
+// stamp; since the Website Fixes of 2026-11-30, item 17, in the email after the visit, with the review request, not in
+// an email of its own.
 describe("telling the client where they stand", () => {
-  const progress = () => world.emails("loyalty_progress");
+  const afterVisit = () => world.emails("review_request");
+  const stampsOf = async () => (await afterVisit()).map((mail) => /you're at (\d) of 5 stamps/.exec(mail.body)?.[1] ?? "none");
+  /** A visit on each day, completed that evening, and the email after it the next evening. */
+  const visitAndHear = async (days: string[]) => {
+    for (const date of days) {
+      expectOk(await world.book({ date }));
+      await completeVisits(world.db, evening(date), BASE_URL);
+      await queueReviewRequests(world.db, hoursAfter(evening(date), 24), BASE_URL);
+    }
+  };
 
-  it("emails each stamp that does not complete a free hour, once, and the free hour in place of the fifth", async () => {
-    expect(await visitOn(DAYS.slice(0, 4))).toEqual([0, 0, 0, 0]);
-    expect((await progress()).map((mail) => mail.subject)).toEqual([
-      "You're at 1 of 5 stamps",
-      "You're at 2 of 5 stamps",
-      "You're at 3 of 5 stamps",
-      "You're at 4 of 5 stamps",
-    ]);
-    const third = (await progress())[2];
+  it("says each stamp that does not complete a free hour in the email after the visit, and the free hour has its own", async () => {
+    await visitAndHear(DAYS.slice(0, 4));
+    expect(await stampsOf()).toEqual(["1", "2", "3", "4"]);
+    const third = (await afterVisit())[2];
     expect(third.toEmail).toBe(JANE);
+    expect(third.body).toContain("Leave a Google review");
     expect(third.body).toContain("Your visit earned a stamp: you're at 3 of 5 stamps toward a free studio hour.");
     expect(third.body).toContain(`${BASE_URL}/book`);
-    // The task run again, as a retry would: nothing more.
-    await completeVisits(world.db, hoursAfter(evening(DAYS[3]), 5), BASE_URL);
-    expect(await progress()).toHaveLength(4);
-    // The fifth day sends the free hour, and no stamp email beside it; then the count starts again.
-    expect(await visitOn([DAYS[4]])).toEqual([1]);
-    expect(await progress()).toHaveLength(4);
+    // The fifth day sends the free hour; its email after the visit names no stamp. Then the count starts again.
+    await visitAndHear([DAYS[4], DAYS[5]]);
     expect(await world.emails("loyalty_code")).toHaveLength(1);
-    await visitOn([DAYS[5]]);
-    expect((await progress()).at(-1)!.subject).toBe("You're at 1 of 5 stamps");
+    expect(await stampsOf()).toEqual(["1", "2", "3", "4", "none", "1"]);
+    expect(await world.emails("loyalty_progress")).toEqual([]); // no email of its own any more
   });
 
-  it("sends nothing for a visit that earns no stamp, as a second booking on a day that has one", async () => {
-    await visitOn([DAYS[0]]);
-    expect(await progress()).toHaveLength(1);
+  it("names no stamp for a visit that earns none, as a second booking on a day that has one", async () => {
+    expectOk(await world.book({ date: DAYS[0] }));
     expectOk(await world.book({ date: DAYS[0], startMinute: h(14) }));
-    expect(await completeVisits(world.db, hoursAfter(evening(DAYS[0]), 1), BASE_URL)).toEqual({ completed: 1, codes: 0 });
-    expect(await progress()).toHaveLength(1);
+    await completeVisits(world.db, evening(DAYS[0]), BASE_URL);
+    await queueReviewRequests(world.db, hoursAfter(evening(DAYS[0]), 24), BASE_URL);
+    expect((await stampsOf()).sort()).toEqual(["1", "none"]);
   });
 
-  it("sends nothing while loyalty is switched off", async () => {
+  it("names no stamp while loyalty is switched off", async () => {
     await switchLoyalty(world.db, false, NOW);
-    await visitOn([DAYS[0], DAYS[1]]);
-    expect(await progress()).toEqual([]);
+    await visitAndHear([DAYS[0], DAYS[1]]);
+    expect(await stampsOf()).toEqual(["none", "none"]);
   });
 });
 
