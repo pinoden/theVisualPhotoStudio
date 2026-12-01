@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BookingFlow } from "@/components/BookingFlow";
 import { CodeBalanceCheck } from "@/components/CodeBalanceCheck";
-import { getCatalog } from "@/server/cached";
+import { getBookingWelcome, getCatalog } from "@/server/cached";
+import { bookingWelcomeParts } from "@/server/settings";
 import { checkoutPolicies } from "./checkout-policies";
 import { isPreview, shareMetadata } from "@/server/site";
 
@@ -25,7 +26,8 @@ export default async function BookPage() {
   // run of the browser suite, until 2026-11-28. A preview is drawn when it is asked for (`isPreview`), so it is asked
   // first. For a visitor it answers at once, and the page stays prerendered.
   await isPreview();
-  const [catalog, policies] = await Promise.all([getCatalog(), checkoutPolicies()]);
+  const [catalog, policies, welcome] = await Promise.all([getCatalog(), checkoutPolicies(), getBookingWelcome()]);
+  const note = bookingWelcomeParts(welcome);
   return (
     <>
       <div className="page-banner site-page">
@@ -34,31 +36,13 @@ export default async function BookPage() {
         <p>Start from the studio you want or from the time you want. Instant confirmation.</p>
       </div>
       <section className="section section-cream">
-        {/* For clients without a photographer of their own. Only while sessions are on sale. */}
-        {sessionsOf(catalog.photoPackages, "photography").length > 0 && (
-          <aside className="photographer-callout" aria-labelledby="photographer-callout-title">
-            <div>
-              <h2 id="photographer-callout-title">Don&rsquo;t have a photographer?</h2>
-              <p>
-                No problem! You can book a professional photoshoot with our in-house photographer, including studio
-                rental.
-              </p>
-            </div>
-            <Link href="/book/photography" className="btn btn-primary">
-              Book a Photographer
-            </Link>
-          </aside>
-        )}
-        {/* Content creation (question 69): only once the owners put a session on sale. */}
-        {sessionsOf(catalog.photoPackages, "content").length > 0 && (
-          <aside className="photographer-callout" aria-labelledby="content-callout-title">
-            <div>
-              <h2 id="content-callout-title">Want reels or stories made for you?</h2>
-              <p>Book a content creation session: our in-house content creator films them with an iPhone, studio rental included.</p>
-            </div>
-            <Link href="/book/content" className="btn btn-primary">
-              Book Content Creation
-            </Link>
+        {/* The owners' note (Admin → Settings → Note on the Book page; their Website Fixes of 2026-12-01, item 10). */}
+        {note && (
+          <aside className="book-welcome" aria-labelledby="book-welcome-title">
+            <h2 id="book-welcome-title">{note.heading}</h2>
+            {note.paragraphs.map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
           </aside>
         )}
         <p className="booking-request-note">
@@ -76,6 +60,37 @@ export default async function BookPage() {
         >
           <BookingFlow catalog={catalog} policies={policies} />
         </Suspense>
+        <div className="book-more">
+          {/* After the studio rentals, the owners' primary service: photography, then content creation (the owners'
+              Website Fixes of 2026-12-01, item 7). */}
+          {/* For clients without a photographer of their own. Only while sessions are on sale. */}
+          {sessionsOf(catalog.photoPackages, "photography").length > 0 && (
+            <aside className="photographer-callout" aria-labelledby="photographer-callout-title">
+              <div>
+                <h2 id="photographer-callout-title">Don&rsquo;t have a photographer?</h2>
+                <p>
+                  No problem! You can book a professional photoshoot with our in-house photographer, including studio
+                  rental.
+                </p>
+              </div>
+              <Link href="/book/photography" className="btn btn-primary">
+                Book a Photographer
+              </Link>
+            </aside>
+          )}
+          {/* Content creation (question 69): only once the owners put a session on sale. */}
+          {sessionsOf(catalog.photoPackages, "content").length > 0 && (
+            <aside className="photographer-callout" aria-labelledby="content-callout-title">
+              <div>
+                <h2 id="content-callout-title">Want reels or stories made for you?</h2>
+                <p>Book a content creation session: our in-house content creator films them with an iPhone, studio rental included.</p>
+              </div>
+              <Link href="/book/content" className="btn btn-primary">
+                Book Content Creation
+              </Link>
+            </aside>
+          )}
+        </div>
       </section>
     </>
   );

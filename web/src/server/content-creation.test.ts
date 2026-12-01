@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { bookings, photographerHolds, photographers, settings } from "@/db/schema";
+import { bookings, photographerHolds, photographers } from "@/db/schema";
 import { PROMO_MISFIT_TEXT } from "@/lib/domain/pricing";
 import { createManualCode } from "./admin";
 import { moveBooking } from "./appointments";
@@ -31,7 +31,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
 });
 
 /** A Wednesday 18 days ahead, past the two weeks' notice of a session. */
@@ -107,10 +107,10 @@ describe("Content Creation", () => {
     expectOk(await blockPhotographerDays(world.db, owner, { from: "2026-12-03", to: "", note: "" }, NOW, "content"));
     expect(await content({ date: "2026-12-03", startMinute: h(13) })).toMatchObject({ ok: false, code: "slot_taken" });
     expectOk(await photoSession({ date: "2026-12-03", startMinute: h(13) }));
-    // Staff set the content creator's times once the owners let them, as the photographer's.
+    // The content creator's times are the owners' alone (question 141): not a photographer's, not an attendant's.
     expect(await savePhotographerHours(world.db, sam, 4, null, "content")).toBe(false);
-    await world.db.insert(settings).values({ key: "staffSetsPhotographerTimes", value: true });
-    expect(await savePhotographerHours(world.db, sam, 4, null, "content")).toBe(true);
+    expect(await savePhotographerHours(world.db, { ...sam, role: "photographer" }, 4, null, "content")).toBe(false);
+    expect(await savePhotographerHours(world.db, owner, 4, null, "content")).toBe(true);
     // The month and the day know whose day it is.
     const catalog = await loadCatalog(world.db);
     const day = await loadDayAvailability(world.db, catalog, DAY, NOW, { withPhotographer: "content" });

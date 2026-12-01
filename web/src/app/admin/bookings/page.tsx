@@ -11,7 +11,7 @@ import { addDays, isIsoDate } from "@/lib/domain/time";
 import { centsToInput, MONEY_FIELD } from "@/lib/parse";
 import { notFound } from "next/navigation";
 import { listBookings } from "@/server/admin";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { formatRange, localDateOf } from "@/server/tz";
 import { ownerCancelAction, ownerRefundAction } from "../actions";
@@ -30,7 +30,7 @@ export default function BookingsPage(props: PageProps<"/admin/bookings">) {
 async function Bookings({ searchParams }: Pick<PageProps<"/admin/bookings">, "searchParams">) {
   await connection();
   // The list is where a booking is cancelled and a card refunded: for the owners, and for a manager the owners let refund.
-  const viewer = await requireManager("/admin/bookings");
+  const viewer = await requireStaff("/admin/bookings");
   const db = await getDb();
   const settings = await loadSettings(db);
   if (!can(viewer, "refund", settings)) notFound();

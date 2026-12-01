@@ -10,7 +10,7 @@ import { monthTitle, shiftMonth, weeksOf } from "@/lib/domain/months";
 import { longDateLabel, minutesToHHMM, type IsoDate } from "@/lib/domain/time";
 import { BLOCK_REASONS, blockTimeText, listBlockSeries, planOf, type BlockSeries } from "@/server/blocked-time";
 import { loadCatalog, type CatalogStudio } from "@/server/catalog";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { localDateOf } from "@/server/tz";
 import { createBlocksAction, removeBlocksAction, updateBlocksAction } from "../actions";
 import { AdminFrame, AdminLoading } from "../frame";
@@ -58,7 +58,7 @@ function daysText(series: BlockSeries): string {
  */
 async function Availability({ searchParams }: Pick<PageProps<"/admin/availability">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/availability");
+  const viewer = await requireStaff("/admin/availability");
   const db = await getDb();
   const now = new Date();
   const catalog = await loadCatalog(db);

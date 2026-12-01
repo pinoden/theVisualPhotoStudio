@@ -41,7 +41,7 @@ export async function ServiceAdmin({ service, searchParams }: { service: Service
   const viewer = await requireStaff(words.adminPath);
   const db = await getDb();
   const settings = await loadSettings(db);
-  if (!can(viewer, "setPhotographerTimes", settings)) notFound();
+  if (!can(viewer, service === "content" ? "setCreatorTimes" : "setPhotographerTimes", settings)) notFound();
 
   const now = new Date();
   const owner = viewer.role === "owner";

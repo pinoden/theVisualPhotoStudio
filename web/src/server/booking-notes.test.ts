@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { bookingNotes, bookings, staffShifts } from "@/db/schema";
+import { bookingNotes, bookings } from "@/db/schema";
 import { createAdminBooking, getAppointment } from "./appointments";
 import type { AuthUser } from "./auth";
 import { addNote, deleteNote, editNote, notesOf } from "./booking-notes";
@@ -27,7 +27,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  attendant = await world.addUser("ann@studio.test", "staff", "Ann");
+  attendant = await world.addUser("ann@studio.test", "manager", "Ann");
 });
 
 /** A booking's id, by its reference. */
@@ -65,10 +65,8 @@ describe("an appointment's internal notes", () => {
     expect(await notesOf(world.db, (await idOf(one.ref)))).toHaveLength(1);
   });
 
-  it("are for an attendant only on a day they may see", async () => {
+  it("are an attendant's too, on any day", async () => {
     const booked = expectOk(await world.book({ date: FAR }));
-    expect(await addNote(world.db, attendant, booked.ref, "Hers.", NOW)).toMatchObject({ ok: false });
-    await world.db.insert(staffShifts).values({ userId: attendant.id, day: FAR });
     expect(await addNote(world.db, attendant, booked.ref, "Hers.", NOW)).toEqual({ ok: true });
     const sheet = await getDaySheet(world.db, attendant, FAR);
     expect(sheet.ok && sheet.entries[0].internalNotes.map((note) => `${note.authorName}: ${note.body}`)).toEqual(["Ann (ann@studio.test): Hers."]);

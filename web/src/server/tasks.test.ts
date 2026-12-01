@@ -31,14 +31,14 @@ const VISIT_END = new Date("2026-11-18T17:00:00Z");
 const status = async (ref: string) => (await world.db.select().from(bookings).where(eq(bookings.ref, ref)))[0].status;
 
 describe("after a visit", () => {
-  it("marks it completed two hours after it ends", async () => {
+  it("marks it completed 30 minutes after it ends (the owners' Website Fixes of 2026-12-01, item 8)", async () => {
     const booked = expectOk(await world.book());
 
-    expect(await completeVisits(world.db, hoursAfter(VISIT_END, 1.9), BASE_URL)).toEqual({ completed: 0, codes: 0 });
+    expect(await completeVisits(world.db, hoursAfter(VISIT_END, 0.49), BASE_URL)).toEqual({ completed: 0, codes: 0 });
     expect(await status(booked.ref)).toBe("confirmed");
 
     // One visit earns nothing yet. What five of them earn is in loyalty.test.ts.
-    expect(await completeVisits(world.db, hoursAfter(VISIT_END, 2), BASE_URL)).toEqual({ completed: 1, codes: 0 });
+    expect(await completeVisits(world.db, hoursAfter(VISIT_END, 0.5), BASE_URL)).toEqual({ completed: 1, codes: 0 });
     expect(await status(booked.ref)).toBe("completed");
     expect(await world.db.select().from(promoCodes)).toHaveLength(0);
 

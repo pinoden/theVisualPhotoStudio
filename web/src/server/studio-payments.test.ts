@@ -29,7 +29,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
   await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
 });
@@ -197,15 +197,15 @@ describe("a booking made in the admin that has ended", () => {
 });
 
 describe("who may record a payment", () => {
-  it("is the owners, and staff only once the owners switch it on, on the days they may see", async () => {
+  it("is the owners, and staff's while the owners allow it", async () => {
     const made = await madeInAdmin();
-    const other = await madeInAdmin("2026-11-19");
+    await allow("managerRecordsPayments", false);
     expect(await recordStudioPayment(world.db, sam, made.ref, cash(5000), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
     expect(await recordStudioPayment(world.db, jane, made.ref, cash(5000), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
     // Without the ability and without the prices, staff are shown nothing about the money.
     expect((await getAppointment(world.db, sam, made.ref, NOW))!).toMatchObject({ payments: null, money: null, may: { recordPayment: false } });
 
-    await allow("staffRecordsPayments");
+    await allow("managerRecordsPayments");
     const appointment = (await getAppointment(world.db, sam, made.ref, NOW))!;
     expect(appointment.payments).toMatchObject({ dueCents: 17600 }); // they see what is owed, to take it
     expect(appointment.money).toBeNull(); // and still not the price breakdown
@@ -213,8 +213,7 @@ describe("who may record a payment", () => {
     expect(await recordStudioPayment(world.db, sam, made.ref, cash(5000), NOW)).toMatchObject({ ok: true, dueCents: 12600 });
     expect((await moneyOf(world.db, await row(made.ref))).payments[0].recordedBy).toBe("sam@studio.test");
 
-    // A day that is not theirs, and a booking that does not exist, get the same answer.
-    expect(await recordStudioPayment(world.db, sam, other.ref, cash(5000), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
+    // A booking that does not exist gets the same answer as one they may not touch.
     expect(await recordStudioPayment(world.db, sam, "VS-NOPE22", cash(5000), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
     expect(await recordStudioPayment(world.db, jane, made.ref, cash(5000), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
   });

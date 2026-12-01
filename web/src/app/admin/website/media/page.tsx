@@ -11,7 +11,7 @@ import { ReplacePicture } from "@/components/media/ReplacePicture";
 import { getDb } from "@/db/client";
 import { count } from "@/lib/words";
 import { listMedia, MEDIA_LIMITS, usesInWords, type MediaFilter } from "@/server/media";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { AdminFrame, AdminLoading } from "../../frame";
 import { WebsiteTabs } from "../tabs";
@@ -44,7 +44,7 @@ function size(bytes: number): string {
  */
 async function Library({ searchParams }: Pick<PageProps<"/admin/website/media">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/website/media");
+  const viewer = await requireStaff("/admin/website/media");
   const query = await searchParams;
   const q = typeof query.q === "string" ? query.q.slice(0, 100) : "";
   const filter: MediaFilter = query.show === "undescribed" || query.show === "unused" ? query.show : "all";

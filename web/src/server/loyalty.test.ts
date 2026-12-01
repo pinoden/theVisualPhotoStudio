@@ -170,7 +170,7 @@ describe("earning a free hour", () => {
     await world.db.insert(settings).values([
       { key: "loyaltyVisits", value: 2 },
       { key: "loyaltyValidDays", value: 30 },
-      { key: "loyaltyDelayHours", value: 0 },
+      { key: "loyaltyDelayMinutes", value: 0 },
     ]);
     expectOk(await world.book({ date: DAYS[0] }));
     expectOk(await world.book({ date: DAYS[1] }));
@@ -185,7 +185,7 @@ describe("earning a free hour", () => {
     const booked = expectOk(await world.book());
     await world.db.update(bookings).set({ status: "completed" }).where(eq(bookings.ref, booked.ref));
     const ended = new Date(`${NEAR}T17:00:00Z`);
-    expect(await completeVisits(world.db, hoursAfter(ended, 1), BASE_URL)).toEqual({ completed: 0, codes: 0 }); // too soon
+    expect(await completeVisits(world.db, hoursAfter(ended, 0.25), BASE_URL)).toEqual({ completed: 0, codes: 0 }); // too soon
     expect(await completeVisits(world.db, hoursAfter(ended, 3), BASE_URL)).toEqual({ completed: 0, codes: 1 });
   });
 

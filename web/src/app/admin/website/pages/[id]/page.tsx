@@ -10,7 +10,7 @@ import { liveValues } from "@/lib/site/live-values";
 import { listInWords } from "@/lib/words";
 import { PAGE_LIMITS } from "@/lib/site/page";
 import { linkablePages, linksToPage, listPageVersions, loadPageForEditing, pageEditorContext, TRASH_DAYS } from "@/server/pages";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { FONT_CLASSES } from "../../../../fonts";
 import { AdminFrame, AdminLoading } from "../../../frame";
@@ -31,7 +31,7 @@ export default function EditPagePage(props: PageProps<"/admin/website/pages/[id]
 async function EditPage({ params, searchParams }: Pick<PageProps<"/admin/website/pages/[id]">, "params" | "searchParams">) {
   await connection();
   const { id } = await params;
-  const viewer = await requireManager(`/admin/website/pages/${encodeURIComponent(id)}`);
+  const viewer = await requireStaff(`/admin/website/pages/${encodeURIComponent(id)}`);
   const db = await getDb();
   const now = new Date();
   const state = await loadPageForEditing(db, viewer, id, now);

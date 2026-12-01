@@ -30,7 +30,7 @@ import {
 let world: TestWorld;
 let owner: AuthUser;
 let mia: AuthUser; // Studio Manager
-let sam: AuthUser; // Studio Attendant
+let sam: AuthUser; // Photographer: the same switches as a studio attendant
 let jane: AuthUser; // a customer
 
 beforeAll(async () => {
@@ -41,7 +41,7 @@ beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
   mia = await world.addUser("mia@studio.test", "manager", "Mia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "photographer", "Sam");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
 });
 
@@ -325,7 +325,7 @@ describe("two people editing at once", () => {
 });
 
 describe("who may change the website", () => {
-  it("is the owners, until they let a manager in; an attendant and a customer never", async () => {
+  it("is the owners, until they let attendants and photographers in; a customer never", async () => {
     for (const viewer of [mia, sam, jane]) {
       expect(await websiteAbilities(world.db, viewer)).toEqual({ editDesign: false, editPages: false, publish: false });
       expect(await loadForEditing(world.db, viewer, DESIGN_DOC)).toBeNull();
@@ -337,10 +337,11 @@ describe("who may change the website", () => {
     }
     expect(await world.db.select().from(siteDocuments)).toEqual([]);
 
-    // Every switch on: still nothing for an attendant or a customer.
+    // Every switch on: a photographer gets what an attendant gets; a customer still nothing.
     await allow("managerEditsDesign");
     await allow("managerPublishesWebsite");
-    for (const viewer of [sam, jane]) {
+    expect(await websiteAbilities(world.db, sam)).toEqual(await websiteAbilities(world.db, mia));
+    for (const viewer of [jane]) {
       expect(await websiteAbilities(world.db, viewer)).toEqual({ editDesign: false, editPages: false, publish: false });
       expect(await saveDraft(world.db, viewer, FRAME_DOC, DEFAULT_FRAME, { basedOn: 0, now: NOW })).toMatchObject({ ok: false, reason: "forbidden" });
     }

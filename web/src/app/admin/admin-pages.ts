@@ -184,17 +184,28 @@ export const ADMIN_PAGES = [
     },
   },
   {
-    href: "/admin/studios",
-    label: "Studios & add-ons",
+    href: "/admin/addons",
+    label: "Add-ons",
     group: "What you offer",
-    words: "studio blanche dayglow paris photos floor plan facts addons extras",
+    words: "addons extras pet fee guests props",
+    help: {
+      what: "The add-ons clients can choose while booking (extra guests, a pet, props), with their prices, the studios they come with and whether they are offered. Props in a limited number also have Props & Resources.",
+      where: "The add-ons step of the booking page (/book), and the Guest Information page’s answers about groups and pets.",
+      when: "At once, for bookings made from then on. Bookings already made keep the name and price they were made with.",
+      check: "Start a booking on /book for a studio: the add-ons are listed after the time.",
+    },
+  },
+  {
+    href: "/admin/studios",
+    label: "Studios",
+    group: "What you offer",
+    words: "studio blanche dayglow paris photos floor plan facts",
     sections: [
-      { label: "Add-ons", href: "/admin/studios#addons", words: "extras pet fee guests" },
       { label: "Studios taken off the site", href: "/admin/studios#studios-off", words: "hidden put back" },
       { label: "Studio photos and floor plan", href: "/admin/studios", words: "pictures gallery" },
     ],
     help: {
-      what: "Each studio’s name, description, facts, photos and floor plan, and the add-ons clients can choose (extra guests, a pet). Props in a limited number are under Props & Resources.",
+      what: "Each studio’s name, description, facts, guests, photos and floor plan, each in a part that opens when its name is pressed. The add-ons are on a page of their own.",
       where: "The Our Studios page (/studios), each studio’s part of it, the Rates page and the booking page (/book).",
       when: "At once. A photo shows once it is chosen as the studio’s photo here; adding it to the picture library alone does not show it anywhere.",
       check: "Open /studios, or start a booking on /book and choose the studio.",

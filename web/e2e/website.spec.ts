@@ -240,9 +240,9 @@ test("a manager cannot open the website until the owners let them, and then prep
   await signIn(page, OWNER, "/admin/staff");
   await byLabel(page, "Email").fill(MANAGER);
   await byLabel(page, "Name").fill("Wes");
-  await onScreen(page.locator("#staff-level")).selectOption({ label: "Studio Manager" });
+  await onScreen(page.locator("#staff-level")).selectOption({ label: "Studio Attendant" });
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Studio Manager.")).toBeVisible();
+  await expect(byText(page, "Staff member added as Studio Attendant.")).toBeVisible();
 
   const wes = await visitor(browser);
   await signIn(wes, MANAGER);
@@ -251,8 +251,8 @@ test("a manager cannot open the website until the owners let them, and then prep
 
   // The owners switch it on, for drafts only.
   await page.getByRole("checkbox", { name: /Change the website's design, header, menu and footer/ }).check();
-  await page.getByRole("button", { name: "Save what managers can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Manager from now on.")).toBeVisible();
+  await page.getByRole("button", { name: "Save what they can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
 
   await wes.goto("/admin/website");
   await expect(wes.getByRole("heading", { name: "Website", level: 1 })).toBeVisible();
@@ -336,7 +336,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   expect(await accessibilityProblems(page)).toEqual([]);
 
   // A studio's photos come from the library. A picture that says nothing about itself is not taken.
-  await page.goto("/admin/studios");
+  await page.goto("/admin/studios?open=blanche");
   await page.getByRole("button", { name: "Add photos of Studio Blanche from the library" }).click();
   const chooser = page.getByRole("dialog", { name: "Choose from the media library" });
   await chooser.getByRole("button", { name: /white cyclorama wall/ }).click();
@@ -352,7 +352,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await expect(byText(page, "Saved.")).toBeVisible();
   await expect(byText(page, /No picture matches\./)).toBeVisible();
 
-  await page.goto("/admin/studios");
+  await page.goto("/admin/studios?open=blanche");
   await page.getByRole("button", { name: "Add photos of Studio Blanche from the library" }).click();
   await chooser.getByRole("button", { name: /white cyclorama wall/ }).click();
   await chooser.getByRole("button", { name: /the window side/ }).click();
@@ -644,7 +644,7 @@ async function floorPlanFile(name: string) {
 
 test("the owner writes what photographers choose a studio by and gives it a floor plan, and visitors see them on the studios page", async ({ page, browser }) => {
   // The seventh owner's third sign-in.
-  await signIn(page, PICTURES_OWNER, "/admin/studios");
+  await signIn(page, PICTURES_OWNER, "/admin/studios?open=blanche");
   const blanche = onScreen(page.locator(".admin-card").filter({ has: page.getByRole("heading", { name: "Studio Blanche", level: 3, exact: true }) }));
   await expect(byText(blanche, /^None yet\. A drawing of the room/)).toBeVisible();
   await byLabel(blanche, "Size").fill("850 sq ft");
@@ -655,7 +655,7 @@ test("the owner writes what photographers choose a studio by and gives it a floo
   await page.getByRole("button", { name: "Save Studio Blanche" }).click();
   await expect(byText(page, "Studio saved.")).toBeVisible();
   // What is kept: one thing a line, without the empty line and the spaces around a thing.
-  await page.goto("/admin/studios");
+  await page.goto("/admin/studios?open=blanche");
   await expect(byLabel(blanche, "What comes with it, one thing a line")).toHaveValue("Paper backdrops\nC-stands and sandbags\nClothing rack and steamer");
 
   // A floor plan is a picture of the library, described like any other.
@@ -668,7 +668,7 @@ test("the owner writes what photographers choose a studio by and gives it a floo
   await plan.getByRole("button", { name: "Save" }).click();
   await expect(byText(page, "Saved.")).toBeVisible();
 
-  await page.goto("/admin/studios");
+  await page.goto("/admin/studios?open=blanche");
   await page.getByRole("button", { name: "Choose a floor plan for Studio Blanche" }).click();
   const chooser = page.getByRole("dialog", { name: "Choose from the media library" });
   await chooser.getByRole("button", { name: /Floor plan of Studio Blanche/ }).click();
@@ -987,8 +987,8 @@ test("a page shows a picture shaped differently on a phone, and its address can 
 test("a manager who may edit pages prepares one as a draft, and an owner publishes it", async ({ page, browser }) => {
   await signIn(page, PAGES_OWNER, "/admin/staff");
   await page.getByRole("checkbox", { name: /Add and edit the website's pages/ }).check();
-  await page.getByRole("button", { name: "Save what managers can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Manager from now on.")).toBeVisible();
+  await page.getByRole("button", { name: "Save what they can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
 
   const wes = await visitor(browser);
   await wes.setViewportSize({ width: 1440, height: 1200 });

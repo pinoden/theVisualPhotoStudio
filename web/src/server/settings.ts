@@ -150,8 +150,8 @@ export interface Settings {
   loyaltyVisits: number;
   /** Days a free hour stays valid after it is earned. */
   loyaltyValidDays: number;
-  /** Hours after a visit ends before it counts as completed. */
-  loyaltyDelayHours: number;
+  /** Minutes after a visit ends before it counts as completed and earns its stamp. */
+  loyaltyDelayMinutes: number;
   /**
    * When loyalty was last switched on after having been off, as an ISO instant. Stamps are counted from
    * here: visits and changes by hand from before it are left out, and free hours sent before it stay valid
@@ -246,7 +246,7 @@ export const DEFAULT_SETTINGS: Settings = {
   loyaltyEnabled: true,
   loyaltyVisits: 5,
   loyaltyValidDays: 90, // the owner's answer of 2026-11-15 (it was 60)
-  loyaltyDelayHours: 2,
+  loyaltyDelayMinutes: 30, // the owners' Website Fixes of 2026-12-01, item 8 (it was 2 hours)
   loyaltyStartedAt: null,
 
   staffSeesContact: true, // the owner's answer of 2026-11-15: shown by default, the switch stays
@@ -302,7 +302,7 @@ export const NUMBER_SETTING_RANGES = {
   threeStudioGuestLimit: [1, 200],
   loyaltyVisits: [1, 100],
   loyaltyValidDays: [1, 730],
-  loyaltyDelayHours: [0, 24 * 14],
+  loyaltyDelayMinutes: [0, 60 * 24 * 14],
   retentionYears: [1, 20],
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number]>>;
 
@@ -393,7 +393,7 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   loyaltyEnabled: bool,
   loyaltyVisits: int(NUMBER_SETTING_RANGES.loyaltyVisits),
   loyaltyValidDays: int(NUMBER_SETTING_RANGES.loyaltyValidDays),
-  loyaltyDelayHours: int(NUMBER_SETTING_RANGES.loyaltyDelayHours),
+  loyaltyDelayMinutes: int(NUMBER_SETTING_RANGES.loyaltyDelayMinutes),
   loyaltyStartedAt: instantOrNull,
   staffSeesContact: bool,
   staffSetsLabels: bool,
@@ -496,6 +496,44 @@ export async function saveAccessInstructions(db: DbLike, text: string): Promise<
     .values({ key: ACCESS_KEY, value })
     .onConflictDoUpdate({ target: settingsTable.key, set: { value } });
   return true;
+}
+
+const BOOKING_WELCOME_KEY = "bookingWelcome";
+export const BOOKING_WELCOME_MAX = 1000;
+
+/**
+ * The note at the top of the Book page (the owners' Website Fixes of 2026-12-01, item 10), in the owners' words until
+ * they change it. Its first line is its heading, the rest its paragraphs (a blank line between two). Kept out of
+ * `Settings`, like the getting-in text. Empty: no note.
+ */
+const BOOKING_WELCOME_START = [
+  "A new booking experience!",
+  "We've been working behind the scenes to make your experience at The Visuals even better. Our new website makes it easier to book your sessions, manage appointments, track loyalty rewards, and much more!",
+  "If you have any questions while exploring our new website, we're always happy to help.",
+].join("\n\n");
+
+export async function loadBookingWelcome(db: DbLike): Promise<string> {
+  const [row] = await db.select().from(settingsTable).where(eq(settingsTable.key, BOOKING_WELCOME_KEY)).limit(1);
+  return typeof row?.value === "string" ? row.value : BOOKING_WELCOME_START;
+}
+
+/** Store the note; empty takes it off the page. Returns false, changing nothing, when it is too long. */
+export async function saveBookingWelcome(db: DbLike, text: string): Promise<boolean> {
+  const value = text.replace(/\r\n?/g, "\n").trim();
+  if (value.length > BOOKING_WELCOME_MAX) return false;
+  await db
+    .insert(settingsTable)
+    .values({ key: BOOKING_WELCOME_KEY, value })
+    .onConflictDoUpdate({ target: settingsTable.key, set: { value } });
+  return true;
+}
+
+/** The note's heading and paragraphs, or null for none. */
+export function bookingWelcomeParts(text: string): { heading: string; paragraphs: string[] } | null {
+  const [heading = "", ...rest] = text.split("\n").map((line) => line.trim());
+  if (heading === "") return null;
+  const paragraphs = rest.join("\n").split(/\n\s*\n/).map((part) => part.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+  return { heading, paragraphs };
 }
 
 const CONTACT_INBOX_KEY = "contactInbox";

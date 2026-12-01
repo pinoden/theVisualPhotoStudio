@@ -116,16 +116,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
   ],
-  "/admin/studios": [
-    {
-      match: "Taken off the site",
-      help: {
-        what: "Studios no longer shown or booked. Their bookings are kept, and a studio can be put back on the site.",
-        where: "A studio taken off is not on /studios, /rates or the booking page.",
-        when: AT_ONCE,
-        check: "Open /studios: only the studios on the site are there.",
-      },
-    },
+  "/admin/addons": [
     {
       match: "Add-ons",
       help: {
@@ -142,6 +133,17 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
         where: "The add-ons step of the booking page (/book).",
         when: AT_ONCE,
         check: "Start a booking on /book: it is listed among the add-ons.",
+      },
+    },
+  ],
+  "/admin/studios": [
+    {
+      match: "Taken off the site",
+      help: {
+        what: "Studios no longer shown or booked. Their bookings are kept, and a studio can be put back on the site.",
+        where: "A studio taken off is not on /studios, /rates or the booking page.",
+        when: AT_ONCE,
+        check: "Open /studios: only the studios on the site are there.",
       },
     },
     {
@@ -718,7 +720,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       match: "Status label",
       help: {
         what: "The appointment’s label: Checked In, Completed, No Show, Rescheduled, Reschedule Pending, or none. Each is explained under its button.",
-        where: "The calendar and the day sheet. A visit becomes Completed by itself some hours after it ends (Settings → Loyalty, “A visit counts after”), unless it was marked No Show first: a completed visit earns a loyalty stamp and the review request, a no-show neither.",
+        where: "The calendar and the day sheet. A visit becomes Completed by itself a set time after it ends (30 minutes at first: Settings → Loyalty, “A visit counts after”), unless it was marked No Show first: a completed visit earns a loyalty stamp and the review request, a no-show neither.",
         when: AT_ONCE,
         check: "The calendar shows the label on the appointment.",
       },

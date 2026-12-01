@@ -27,7 +27,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "photographer", "Sam");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
 });
 
@@ -253,11 +253,11 @@ describe("an owner corrects a customer's stamps", () => {
     expect(await standing()).toMatchObject({ stamps: 0 });
   });
 
-  it("can be a manager's to do once the owners switch it on, never an attendant's, and says who did it", async () => {
+  it("can be an attendant's or a photographer's to do once the owners switch it on, and says who did it", async () => {
     const mia = await world.addUser("mia@studio.test", "manager", "Mia");
     const reward = await handOut();
     const ask = (viewer: AuthUser) => adjustStamps(world.db, viewer, { email: JANE, stamps: 1, reason: "A visit before the site" }, deps());
-    // Off by default for managers: a client's rewards are money's worth.
+    // Off by default: a client's rewards are money's worth.
     expect(await ask(mia)).toEqual({ ok: false, message: "You cannot change stamps." });
     expect(await cancelReward(world.db, mia, reward.id, "Not allowed yet", NOW)).toMatchObject({ ok: false });
 
@@ -267,8 +267,8 @@ describe("an owner corrects a customer's stamps", () => {
     expectOk(await restoreReward(world.db, mia, reward.id, "It was right after all", NOW));
     expect((await listStampChanges(world.db, JANE))[0].actor).toBe("mia@studio.test");
     expect((await listRewardChanges(world.db, JANE)).map((change) => change.actor)).toEqual(["mia@studio.test", "mia@studio.test"]);
-    // No switch gives this to an attendant.
-    expect(await ask(sam)).toMatchObject({ ok: false });
+    // The same switch for a photographer.
+    expect(await ask(sam)).toMatchObject({ ok: true });
   });
 
   it("refuses a change while loyalty is switched off, since switching it on would throw the change away", async () => {

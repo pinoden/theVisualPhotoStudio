@@ -22,8 +22,8 @@ import { asAmount, BASE_URL, createTestWorld, expectOk, FAR, h, NEAR, NOW, type 
  */
 let world: TestWorld;
 let owner: AuthUser;
-let mia: AuthUser; // Studio Manager, with no day assigned to her
-let sam: AuthUser; // Studio Attendant, with no day assigned either
+let mia: AuthUser; // Studio Attendant (the role `manager`), with no day assigned to her
+let sam: AuthUser; // Photographer, with no day assigned either
 let nearRef: string; // Bob, Dayglow, 9:00 to 10:00 on NEAR, paid online
 let farRef: string; // Jane, Blanche, FAR
 
@@ -35,7 +35,7 @@ beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
   mia = await world.addUser("mia@studio.test", "manager", "Mia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "photographer", "Sam");
   nearRef = expectOk(
     await world.book({
       studioIds: [world.ids.dayglow],
@@ -50,46 +50,44 @@ beforeEach(async () => {
 const allow = (key: string, value = true) =>
   world.db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
 const dana = { name: "Dana Diaz", email: "dana@example.com", phone: "407-555-0133" };
-const adminBooking = (viewer: AuthUser) =>
+const adminBooking = (viewer: AuthUser, startMinute = h(14)) =>
   createAdminBooking(
     world.db,
     viewer,
-    { studioIds: [world.ids.paris], date: NEAR, startMinute: h(14), durationMinutes: 60, customer: dana },
+    { studioIds: [world.ids.paris], date: NEAR, startMinute, durationMinutes: 60, customer: dana },
     { now: NOW, baseUrl: BASE_URL },
   );
 
-describe("what a manager can always do", () => {
-  it("sees every day and its contact details, with no day assigned, where an attendant sees nothing", async () => {
+describe("what a studio attendant and a photographer can always do", () => {
+  it("sees every day and its contact details, with no day assigned", async () => {
     expect(await canViewDay(world.db, mia, NEAR)).toBe(true);
     expect(await canViewDay(world.db, mia, FAR)).toBe(true);
-    expect(await canViewDay(world.db, sam, NEAR)).toBe(false);
+    expect(await canViewDay(world.db, sam, NEAR)).toBe(true);
 
     const sheet = expectOk(await getDaySheet(world.db, mia, NEAR));
     expect(sheet.entries[0]).toMatchObject({ customerName: "Bob Brown", customerPhone: "407-555-0111", customerEmail: "bob@example.com" });
-    // Also when the owners hide contact details from attendants: that switch is the attendants'.
-    await allow("staffSeesContact", false);
-    expect(expectOk(await getDaySheet(world.db, mia, NEAR)).entries[0].customerPhone).toBe("407-555-0111");
 
     const calendar = await loadCalendar(world.db, mia, await loadCatalog(world.db), { from: "2026-11-15", to: "2026-12-13" });
     expect(calendar.days).toHaveLength(28);
     expect(calendar.appointments.map((entry) => entry.ref).sort()).toEqual([nearRef, farRef].sort());
-    expect((await loadCalendar(world.db, sam, await loadCatalog(world.db), { from: "2026-11-15", to: "2026-12-13" })).days).toEqual([]);
+    expect((await loadCalendar(world.db, sam, await loadCatalog(world.db), { from: "2026-11-15", to: "2026-12-13" })).days).toHaveLength(28);
   });
 
-  it("changes status labels, moves a booking and makes a booking for a client, with every attendants' switch off", async () => {
-    for (const key of ["staffSetsLabels", "staffMovesBookings", "staffCreatesBookings"]) await allow(key, false);
+  it("changes status labels, moves a booking and makes a booking for a client, with no switch", async () => {
     expect(await setLabel(world.db, mia, nearRef, "reschedule_pending", NOW)).toEqual({ ok: true, label: "reschedule_pending" });
     expect(await moveBooking(world.db, mia, nearRef, { date: NEAR, startMinute: h(15), countsAsClientMove: false }, NOW)).toMatchObject({ ok: true });
     expect((await adminBooking(mia)).ok).toBe(true);
-    // An attendant, with those switches off, can do none of it.
-    expect(await setLabel(world.db, sam, farRef, "reschedule_pending", NOW)).toMatchObject({ ok: false });
-    expect(await adminBooking(sam)).toMatchObject({ ok: false, code: "forbidden" });
+    // A photographer, the same.
+    expect(await setLabel(world.db, sam, farRef, "reschedule_pending", NOW)).toEqual({ ok: true, label: "reschedule_pending" });
+    expect((await adminBooking(sam, h(16))).ok).toBe(true);
   });
 
-  it("sets the photographer's time, but not the packages and their prices", async () => {
-    expect((await blockPhotographer(world.db, mia, { date: FAR, startMinute: h(9), endMinute: h(12), note: "Away" })).ok).toBe(true);
+  it("leaves the photographer's time to the photographer and the owners, and the packages and their prices to the owners", async () => {
+    expect((await blockPhotographer(world.db, mia, { date: FAR, startMinute: h(9), endMinute: h(12), note: "Away" })).ok).toBe(false);
+    expect((await blockPhotographer(world.db, sam, { date: FAR, startMinute: h(9), endMinute: h(12), note: "Away" })).ok).toBe(true);
     const [pack] = await listPhotoPackages(world.db);
     expect(await savePhotoPackage(world.db, mia, pack.id, { priceCents: 100, includes: "", active: true })).toBe(false);
+    expect(await savePhotoPackage(world.db, sam, pack.id, { priceCents: 100, includes: "", active: true })).toBe(false);
   });
 });
 
@@ -101,9 +99,8 @@ describe("what the owners' switches open for a manager", () => {
 
     await allow("managerSeesPrices");
     expect((await getAppointment(world.db, mia, nearRef, NOW))!.money).toMatchObject({ totalCents: 7800 });
-    // The attendants' own switch is a different one.
-    await allow("staffSeesAllDays");
-    expect((await getAppointment(world.db, sam, nearRef, NOW))!.money).toBeNull();
+    // The same switch for a photographer.
+    expect((await getAppointment(world.db, sam, nearRef, NOW))!.money).toMatchObject({ totalCents: 7800 });
   });
 
   it("taking payments: on by default, and it can be switched off", async () => {

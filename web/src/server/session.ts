@@ -58,10 +58,11 @@ async function requireRole(roles: Role[], next: string): Promise<AuthUser> {
 }
 
 export const requireOwner = (next: string) => requireRole(["owner"], next);
-/** Anyone who works in the admin: an attendant, a manager or an owner. The service then says what this one may see. */
-export const requireStaff = (next: string) => requireRole(["staff", "manager", "owner"], next);
-/** A manager or an owner. For the pages a manager can be given: the page asks `can` which, and answers "not found" otherwise. */
-export const requireManager = (next: string) => requireRole(["manager", "owner"], next);
+/**
+ * Anyone who works in the admin: a studio attendant (the role `manager`, or the retired `staff`), a photographer or
+ * an owner. The page or service then asks `can` what this one may see and do, and answers "not found" otherwise.
+ */
+export const requireStaff = (next: string) => requireRole(["staff", "manager", "photographer", "owner"], next);
 
 /**
  * True when a request that changes something came from this site's own pages.

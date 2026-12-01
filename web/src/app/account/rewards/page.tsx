@@ -147,7 +147,7 @@ async function Rewards() {
               Your membership&rsquo;s hours, its code and every change to them are on <Link href="/account/membership">My Membership</Link>.
             </p>
           )}
-          {credits.length > 0 && <p className="account-small">These are not rewards: money from a booking you moved, credit from the studio, or a discount.</p>}
+          {credits.length > 0 && <p className="account-small">Loyalty rewards are separate from studio credits, rescheduling credits, and promotional discounts.</p>}
           {credits.map((code) => (
             <div className="account-code" key={code.code}>
               <strong>

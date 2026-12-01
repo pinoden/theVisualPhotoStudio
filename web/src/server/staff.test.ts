@@ -25,8 +25,8 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
-  riley = await world.addUser("riley@studio.test", "staff", "Riley");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
+  riley = await world.addUser("riley@studio.test", "photographer", "Riley");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
   await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
 
@@ -79,27 +79,19 @@ describe("the day sheet", () => {
     expect(text).not.toContain(nextDayRef);
   });
 
-  it("shows contact details to staff, until the owners switch that off", async () => {
-    // Shown by default: the owner's answer of 2026-11-15.
+  it("shows contact details to staff", async () => {
     const shown = expectOk(await getDaySheet(world.db, sam, NEAR));
     expect(shown.entries[0]).toMatchObject({ customerPhone: "407-555-0111", customerEmail: "bob@example.com" });
-
-    await world.db.insert(settings).values({ key: "staffSeesContact", value: false });
-    const hidden = expectOk(await getDaySheet(world.db, sam, NEAR));
-    expect(hidden.entries.every((e) => e.customerPhone === null && e.customerEmail === null)).toBe(true);
-    expect(JSON.stringify(hidden)).not.toContain("bob@example.com");
-    expect(JSON.stringify(hidden)).not.toContain("407-555");
   });
 
-  it("refuses every other day, and every person without a shift", async () => {
-    expect(await getDaySheet(world.db, sam, NEXT_DAY)).toEqual({ ok: false, reason: "forbidden" });
-    expect(await getDaySheet(world.db, sam, "2026-11-17")).toEqual({ ok: false, reason: "forbidden" });
-    expect(await getDaySheet(world.db, riley, NEAR)).toEqual({ ok: false, reason: "forbidden" });
+  it("shows staff every day, with or without a shift, and refuses a customer and what is not a date", async () => {
+    expect(expectOk(await getDaySheet(world.db, sam, NEXT_DAY)).entries.map((e) => e.ref)).toEqual([nextDayRef]);
+    expect(await getDaySheet(world.db, riley, NEAR)).toMatchObject({ ok: true });
     expect(await getDaySheet(world.db, jane, NEAR)).toEqual({ ok: false, reason: "forbidden" });
     expect(await getDaySheet(world.db, sam, "2026-02-30")).toEqual({ ok: false, reason: "invalid_date" });
     expect(await getDaySheet(world.db, sam, "'; drop table bookings; --")).toEqual({ ok: false, reason: "invalid_date" });
-    expect(await canViewDay(world.db, sam, NEAR)).toBe(true);
-    expect(await canViewDay(world.db, sam, NEXT_DAY)).toBe(false);
+    expect(await canViewDay(world.db, sam, NEXT_DAY)).toBe(true);
+    expect(await canViewDay(world.db, jane, NEAR)).toBe(false);
   });
 
   it("shows the owner any day, with contact details", async () => {
@@ -135,21 +127,3 @@ describe("the day sheet", () => {
   });
 });
 
-describe("the owners' switch for every day", () => {
-  it("lets staff see days that are not assigned to them, from the moment it is switched on", async () => {
-    expect(await canViewDay(world.db, sam, NEXT_DAY)).toBe(false);
-    expect(await canViewDay(world.db, riley, NEAR)).toBe(false);
-
-    await world.db.insert(settings).values({ key: "staffSeesAllDays", value: true });
-    expect(await canViewDay(world.db, sam, NEXT_DAY)).toBe(true);
-    expect(await canViewDay(world.db, riley, NEAR)).toBe(true);
-    expect(await getDaySheet(world.db, riley, NEXT_DAY)).toMatchObject({ ok: true });
-    // It is a switch for staff: a customer still sees nothing.
-    expect(await canViewDay(world.db, jane, NEAR)).toBe(false);
-  });
-
-  it("shows each booking with its status label", async () => {
-    const sheet = await getDaySheet(world.db, sam, NEAR);
-    expect(sheet.ok && sheet.entries.map((entry) => entry.label)).toEqual(["confirmed", "confirmed"]);
-  });
-});

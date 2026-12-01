@@ -9,7 +9,7 @@ import { listCollections } from "@/server/collections";
 import { listFonts } from "@/server/fonts";
 import { listMedia } from "@/server/media";
 import { pageCounts } from "@/server/pages";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { formatInstant } from "@/server/tz";
 import { DESIGN_DOC, FRAME_DOC, loadForEditing, websiteAbilities, type EditingState } from "@/server/website";
@@ -57,7 +57,7 @@ function State({ state }: { state: EditingState<unknown> }) {
  */
 async function Website({ searchParams }: Pick<PageProps<"/admin/website">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/website");
+  const viewer = await requireStaff("/admin/website");
   const db = await getDb();
   const may = await websiteAbilities(db, viewer);
   if (!may.editDesign && !may.editPages) notFound();

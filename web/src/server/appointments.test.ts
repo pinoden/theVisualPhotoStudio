@@ -37,8 +37,8 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
-  riley = await world.addUser("riley@studio.test", "staff", "Riley");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
+  riley = await world.addUser("riley@studio.test", "photographer", "Riley");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
   await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
   morningRef = expectOk(
@@ -58,16 +58,14 @@ const allow = (key: string, value = true) =>
   world.db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
 
 describe("status labels", () => {
-  it("lets staff set every label, each from the moment it makes sense", async () => {
+  it("lets staff set every label, at any time (the owners' levels of 2026-12-01)", async () => {
     // Days ahead: the client asks to move. The booking stays confirmed.
     expect(await setLabel(world.db, sam, morningRef, "reschedule_pending", NOW)).toEqual({ ok: true, label: "reschedule_pending" });
     expect(await row(morningRef)).toMatchObject({ status: "confirmed", label: "reschedule_pending" });
     expect(await setLabel(world.db, sam, morningRef, "rescheduled", NOW)).toEqual({ ok: true, label: "rescheduled" });
 
-    // Checked In opens an hour before the start; Completed and No Show at the start.
-    expect(await setLabel(world.db, sam, morningRef, "checked_in", hoursAfter(START, -2))).toEqual({ ok: false, reason: "too_early" });
-    expect(await setLabel(world.db, sam, morningRef, "no_show", hoursAfter(START, -0.5))).toEqual({ ok: false, reason: "too_early" });
-    expect(await setLabel(world.db, sam, morningRef, "checked_in", hoursAfter(START, -0.5))).toEqual({ ok: true, label: "checked_in" });
+    // A studio attendant, as the Studio Manager before them, is not held to the times at which a label makes sense.
+    expect(await setLabel(world.db, sam, morningRef, "checked_in", hoursAfter(START, -2))).toEqual({ ok: true, label: "checked_in" });
     expect(await row(morningRef)).toMatchObject({ status: "confirmed", label: "checked_in" });
 
     expect(await setLabel(world.db, sam, morningRef, "no_show", during)).toEqual({ ok: true, label: "no_show" });
@@ -117,12 +115,11 @@ describe("status labels", () => {
     });
   });
 
-  it("refuses bookings on days a member of staff may not see, without revealing whether they exist", async () => {
+  it("refuses a customer, and a booking that does not exist, without revealing whether it exists", async () => {
     const later = hoursAfter(NOW, 24 * 10);
-    expect(await setLabel(world.db, sam, nextDayRef, "no_show", later)).toEqual({ ok: false, reason: "forbidden" });
     expect(await setLabel(world.db, sam, "VS-AAAAAA", "no_show", later)).toEqual({ ok: false, reason: "forbidden" });
-    expect(await setLabel(world.db, riley, morningRef, "no_show", later)).toEqual({ ok: false, reason: "forbidden" });
     expect(await setLabel(world.db, jane, nextDayRef, "completed", later)).toEqual({ ok: false, reason: "forbidden" });
+    expect(await setLabel(world.db, jane, morningRef, "no_show", later)).toEqual({ ok: false, reason: "forbidden" });
     expect(await row(nextDayRef)).toMatchObject({ status: "confirmed", label: null });
     expect(await row(morningRef)).toMatchObject({ status: "confirmed", label: null });
   });
@@ -188,47 +185,35 @@ describe("the two levels of the admin", () => {
   });
 
   it("gives staff the appointment with contact details and without prices, and lets them change its label", async () => {
+    await allow("managerRecordsPayments", false); // on by default, and it shows what was paid
     const appointment = (await getAppointment(world.db, sam, morningRef, NOW))!;
     expect(appointment).toMatchObject({
       customerName: "Bob Brown",
       customerPhone: "407-555-0111", // shown by default since the owner's answer of 2026-11-15
       customerEmail: "bob@example.com",
       money: null,
-      may: { setLabels: true, move: false },
+      may: { setLabels: true, move: true },
     });
     expect(JSON.stringify(appointment)).not.toMatch(asAmount(7800));
-
-    await allow("staffSeesContact", false);
-    const hidden = (await getAppointment(world.db, sam, morningRef, NOW))!;
-    expect(hidden).toMatchObject({ customerPhone: null, customerEmail: null });
-    expect(JSON.stringify(hidden)).not.toContain("bob@example.com");
+    // A photographer the same.
+    expect(await getAppointment(world.db, riley, morningRef, NOW)).toMatchObject({ customerEmail: "bob@example.com", money: null, may: { setLabels: true, move: true } });
   });
 
-  it("follows the owners' switches at once, with nothing redeployed", async () => {
-    await allow("staffSeesPrices");
-    await allow("staffMovesBookings");
+  it("follows the owners' switches at once, with nothing redeployed, and shows staff every day", async () => {
+    await allow("managerSeesPrices");
     expect(await getAppointment(world.db, sam, morningRef, NOW)).toMatchObject({
       customerPhone: "407-555-0111",
       customerEmail: "bob@example.com",
       money: { totalCents: 7800 },
       may: { setLabels: true, move: true },
     });
+    expect((await getAppointment(world.db, riley, morningRef, NOW))!.money).toMatchObject({ totalCents: 7800 });
 
-    await allow("staffSetsLabels", false);
-    expect((await getAppointment(world.db, sam, morningRef, NOW))!.may.setLabels).toBe(false);
-    expect(await setLabel(world.db, sam, morningRef, "reschedule_pending", NOW)).toEqual({ ok: false, reason: "forbidden" });
-    // The owners are not bound by the switches.
-    expect(await setLabel(world.db, owner, morningRef, "reschedule_pending", NOW)).toMatchObject({ ok: true });
-
-    await allow("staffSetsLabels");
-    await allow("staffSeesAllDays");
     expect(await setLabel(world.db, sam, nextDayRef, "rescheduled", NOW)).toEqual({ ok: true, label: "rescheduled" });
     expect(await getDaySheet(world.db, riley, NEXT_DAY)).toMatchObject({ ok: true });
   });
 
-  it("shows nothing for a day that is not theirs, to a customer, or for something that is not an appointment", async () => {
-    expect(await getAppointment(world.db, sam, nextDayRef, NOW)).toBeNull();
-    expect(await getAppointment(world.db, riley, morningRef, NOW)).toBeNull();
+  it("shows nothing to a customer, or for something that is not an appointment", async () => {
     expect(await getAppointment(world.db, jane, nextDayRef, NOW)).toBeNull(); // her own booking: this page is not hers
     expect(await getAppointment(world.db, owner, "VS-AAAAAA", NOW)).toBeNull();
     expect(await getAppointment(world.db, owner, "not-a-reference", NOW)).toBeNull();
@@ -249,14 +234,11 @@ describe("moving a booking to a new time", () => {
     return { from: new Date(hold.from).toISOString(), to: new Date(hold.to).toISOString(), active: hold.active };
   };
 
-  it("is the owners' to do, and staff's only once the owners switch it on", async () => {
-    expect(await moveBooking(world.db, sam, morningRef, to(h(11)), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
-    expect(await moveOptions(world.db, sam, morningRef, NEAR, NOW)).toMatchObject({ ok: false });
-    await allow("staffMovesBookings");
+  it("is the owners' and staff's to do, never a customer's", async () => {
+    expect(await moveOptions(world.db, jane, morningRef, NEAR, NOW)).toMatchObject({ ok: false });
     expect(await moveBooking(world.db, sam, morningRef, to(h(11)), NOW)).toMatchObject({ ok: true });
-    // Still only on the days they may see.
-    expect(await moveBooking(world.db, sam, nextDayRef, to(h(15), NEXT_DAY), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
-    expect(await moveBooking(world.db, jane, nextDayRef, to(h(15), NEXT_DAY), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
+    expect(await moveBooking(world.db, riley, nextDayRef, to(h(15), NEXT_DAY), NOW)).toMatchObject({ ok: true });
+    expect(await moveBooking(world.db, jane, nextDayRef, to(h(16), NEXT_DAY), NOW)).toMatchObject({ ok: false, reason: "forbidden" });
   });
 
   it("changes the time, keeps the studio held for the new time and the gap after it, and tells the customer", async () => {
@@ -521,11 +503,9 @@ describe("a booking made in the admin for a client", () => {
     expect(await createAdminBooking(world.db, owner, { ...request, studioIds: [...studioIds, world.ids.paris] }, deps)).toMatchObject({ ok: true });
   });
 
-  it("is the owners' to do, and staff's only once the owners switch it on", async () => {
+  it("is the owners' and staff's to do, never a customer's", async () => {
     const asked = { ...request, studioIds: [world.ids.blanche] };
-    expect(await createAdminBooking(world.db, sam, asked, deps)).toMatchObject({ ok: false, code: "forbidden" });
     expect(await createAdminBooking(world.db, jane, asked, deps)).toMatchObject({ ok: false, code: "forbidden" });
-    await allow("staffCreatesBookings");
     expect(await createAdminBooking(world.db, sam, asked, deps)).toMatchObject({ ok: true });
     expect(await createAdminBooking(world.db, jane, { ...asked, startMinute: h(17) }, deps)).toMatchObject({ ok: false, code: "forbidden" });
   });
@@ -556,16 +536,13 @@ describe("the calendar's appointments", () => {
     expect(calendar.appointments.map((entry) => [entry.ref, entry.label])).toEqual([[morningRef, "reschedule_pending"]]);
   });
 
-  it("shows staff the days they may see, and nothing of the others", async () => {
+  it("shows staff every day, and a customer nothing", async () => {
     const catalog = await loadCatalog(world.db);
     const forSam = await loadCalendar(world.db, sam, catalog, WEEK);
-    expect(forSam.days).toEqual([NEAR]);
-    expect(forSam.appointments.map((entry) => entry.ref)).toEqual([morningRef]);
-    expect(await loadCalendar(world.db, riley, catalog, WEEK)).toEqual({ appointments: [], blocks: [], days: [] });
-    expect(await loadCalendar(world.db, jane, catalog, WEEK)).toEqual({ appointments: [], blocks: [], days: [] });
-
-    await allow("staffSeesAllDays");
+    expect(forSam.days).toHaveLength(7);
+    expect(forSam.appointments).toHaveLength(2);
     expect((await loadCalendar(world.db, riley, catalog, WEEK)).appointments).toHaveLength(2);
+    expect(await loadCalendar(world.db, jane, catalog, WEEK)).toEqual({ appointments: [], blocks: [], days: [] });
   });
 
   // The owner, 2026-11-30: "acuity one have much more information by the block". Each appointment carries its add-ons,
@@ -614,12 +591,13 @@ describe("the calendar's appointments", () => {
     expect((await of(owner)).owedCents).toBe(2500);
 
     // Staff see what is owed only with the switch to see prices or to record payments, as on the booking's page.
+    await allow("managerRecordsPayments", false);
     expect((await of(sam)).owedCents).toBeNull();
     expect((await of(sam)).addons).toHaveLength(2);
-    await allow("staffRecordsPayments");
+    await allow("managerRecordsPayments");
     expect((await of(sam)).owedCents).toBe(2500);
-    await allow("staffRecordsPayments", false);
-    await allow("staffSeesPrices");
+    await allow("managerRecordsPayments", false);
+    await allow("managerSeesPrices");
     expect((await of(sam)).owedCents).toBe(2500);
   });
 });

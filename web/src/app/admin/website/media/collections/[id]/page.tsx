@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { ChoosePictures } from "@/components/media/PictureChooser";
 import { getDb } from "@/db/client";
 import { COLLECTION_LIMITS, listCollections, loadCollection, showsInWords } from "@/server/collections";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { localDateOf } from "@/server/tz";
 import { AdminFrame, AdminLoading } from "../../../../frame";
@@ -36,7 +36,7 @@ async function OneCollection({ params, searchParams }: Pick<PageProps<"/admin/we
   await connection();
   const { id } = await params;
   const here = `/admin/website/media/collections/${id}`;
-  const viewer = await requireManager(here);
+  const viewer = await requireStaff(here);
   const db = await getDb();
   // Asking for the list is how the viewer is checked: it is null for someone who may not see the library.
   const [allowed, collection, settings] = await Promise.all([listCollections(db, viewer), loadCollection(db, id), loadSettings(db)]);

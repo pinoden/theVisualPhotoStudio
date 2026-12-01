@@ -9,7 +9,7 @@ import { createBlocks, removeBlocks, updateBlocks, type BlockPlan } from "@/serv
 import { studioCombinationError } from "@/lib/catalog-view";
 import { loadCatalog } from "@/server/catalog";
 import { dollarsToCents, formText, hhmmToMinutes, intInRange } from "@/lib/parse";
-import { ADMIN_LEVELS, ATTENDANT_SWITCH_KEYS, isAdminLevel, MANAGER_SWITCH_KEYS } from "@/lib/abilities";
+import { ADMIN_LEVELS, isAdminLevel, MANAGER_SWITCH_KEYS } from "@/lib/abilities";
 import { formatCents, TAX_BASIS_POINTS_MAX, taxPercent } from "@/lib/domain/pricing";
 import { durationLabel, isIsoDate } from "@/lib/domain/time";
 import {
@@ -25,7 +25,6 @@ import {
   STUDIO_NAME_MAX,
   saveStudioHours,
   setAddonActive,
-  setShift,
   setSpecialDate,
   setStaffLevel,
   voidCode,
@@ -39,14 +38,16 @@ import { resolvePayments } from "@/server/payments";
 import { flushEmailsSoon, manageDeps } from "@/server/runtime";
 import { notFound } from "next/navigation";
 import { can, type Ability } from "@/lib/abilities";
-import { requireManager, requireOwner } from "@/server/session";
+import { requireStaff, requireOwner } from "@/server/session";
 import {
   ACCESS_INSTRUCTIONS_MAX,
+  BOOKING_WELCOME_MAX,
   BETWEEN_LENGTHS, LONGEST_BOOKINGS, OWN_HOLIDAYS_MAX, SHOWN_LENGTHS_MAX,
   loadSettings,
   MONEY_SETTING_RANGES,
   NUMBER_SETTING_RANGES,
   saveAccessInstructions,
+  saveBookingWelcome,
   saveContactInbox,
   saveSetting,
   switchLoyalty,
@@ -75,12 +76,19 @@ function failed(path: string, error: string): never {
 
 const text = (formData: FormData, name: string) => formText(formData.get(name));
 
+const STUDIOS = "/admin/studios";
+/** Back to Studios with the studio the form was about open (each studio folds away there: Website Fixes of 2026-12-01, item 6). */
+const studiosBack = (formData: FormData) => {
+  const id = text(formData, "studioId");
+  return /^[0-9a-f-]{36}$/i.test(id) ? `${STUDIOS}?open=${id}` : STUDIOS;
+};
+
 /**
  * For the few things here that a manager can be given: an owner, or a manager
  * for whom the owners have switched `ability` on. Anyone else gets "not found".
  */
 async function requireAbility(ability: Ability, next: string): Promise<void> {
-  const viewer = await requireManager(next);
+  const viewer = await requireStaff(next);
   if (!can(viewer, ability, await loadSettings(await getDb()))) notFound();
 }
 
@@ -97,14 +105,14 @@ function bookingsBack(formData: FormData): string {
 
 export async function addStaffAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
-  const level = text(formData, "level") || "staff";
-  if (!isAdminLevel(level)) failed("/admin/staff", "Choose Studio Manager or Studio Attendant.");
+  const level = text(formData, "level") || "manager";
+  if (!isAdminLevel(level)) failed("/admin/staff", "Choose Studio Attendant or Photographer.");
   const result = await addStaff(await getDb(), text(formData, "email"), text(formData, "name"), level);
   if (!result.ok) failed("/admin/staff", result.message);
   done("/admin/staff", `Staff member added as ${ADMIN_LEVELS[level]}. They sign in with their email address.`);
 }
 
-/** Make an attendant a manager, or a manager an attendant. It applies at their next request. */
+/** Make an attendant a photographer, or a photographer an attendant. It applies at their next request. */
 export async function setStaffLevelAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
   const level = text(formData, "level");
@@ -114,18 +122,7 @@ export async function setStaffLevelAction(formData: FormData): Promise<void> {
   done("/admin/staff", `Saved: ${ADMIN_LEVELS[level]} from now on.`);
 }
 
-/** The owners' switches for attendants. A box that is not ticked switches the ability off. */
-export async function saveStaffAbilitiesAction(formData: FormData): Promise<void> {
-  await requireOwner("/admin/staff");
-  const db = await getDb();
-  for (const ability of ATTENDANT_SWITCH_KEYS) {
-    if (!(await saveSetting(db, ability, formData.get(ability) !== null))) failed("/admin/staff", "That could not be saved.");
-  }
-  updateTag(CATALOG_TAG); // the settings travel with the catalog
-  done("/admin/staff", "Saved. It applies to every Studio Attendant from now on.");
-}
-
-/** The owners' switches for managers. A box that is not ticked switches the ability off. */
+/** The owners' switches for studio attendants and photographers. A box that is not ticked switches the ability off. */
 export async function saveManagerAbilitiesAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
   const db = await getDb();
@@ -133,20 +130,13 @@ export async function saveManagerAbilitiesAction(formData: FormData): Promise<vo
     if (!(await saveSetting(db, ability, formData.get(ability) !== null))) failed("/admin/staff", "That could not be saved.");
   }
   updateTag(CATALOG_TAG);
-  done("/admin/staff", "Saved. It applies to every Studio Manager from now on.");
+  done("/admin/staff", "Saved. It applies to every Studio Attendant and Photographer from now on.");
 }
 
 export async function removeStaffAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
   await removeStaff(await getDb(), text(formData, "userId"));
   done("/admin/staff", "Staff access removed.");
-}
-
-export async function shiftAction(formData: FormData): Promise<void> {
-  await requireOwner("/admin/staff");
-  const ok = await setShift(await getDb(), text(formData, "userId"), text(formData, "day"), text(formData, "assigned") === "1");
-  if (!ok) failed("/admin/staff", "Choose a valid date.");
-  done("/admin/staff", text(formData, "assigned") === "1" ? "Day assigned." : "Day removed.");
 }
 
 // ── Prices ───────────────────────────────────────────────────────────────────
@@ -622,6 +612,16 @@ export async function saveContactInboxAction(formData: FormData): Promise<void> 
   );
 }
 
+export async function saveBookingWelcomeAction(formData: FormData): Promise<void> {
+  await requireOwner("/admin/settings");
+  const welcome = text(formData, "bookingWelcome");
+  if (!(await saveBookingWelcome(await getDb(), welcome))) {
+    failed("/admin/settings", `Not saved: the text is longer than ${BOOKING_WELCOME_MAX} characters.`);
+  }
+  updateTag(CATALOG_TAG);
+  done("/admin/settings", welcome === "" ? "Saved. The Book page shows no note now." : "Saved. The Book page shows the new note.");
+}
+
 export async function saveAccessInstructionsAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/settings");
   const instructions = text(formData, "accessInstructions");
@@ -640,12 +640,12 @@ export async function saveAccessInstructionsAction(formData: FormData): Promise<
 // ── Studios and add-ons ──────────────────────────────────────────────────────
 
 export async function saveStudioDetailsAction(formData: FormData): Promise<void> {
-  await requireOwner("/admin/studios");
+  await requireOwner(STUDIOS);
   const includedGuests = intInRange(text(formData, "includedGuests"), 1, 100);
   const extraGuests = intInRange(text(formData, "extraGuests"), 0, 100);
   const bufferMinutes = intInRange(text(formData, "bufferMinutes"), 0, 240);
   if (includedGuests === null || extraGuests === null || bufferMinutes === null) {
-    failed("/admin/studios", "Not saved: guests included must be 1 to 100, extra guests 0 to 100, and clean-up time 0 to 240 minutes.");
+    failed(studiosBack(formData), "Not saved: guests included must be 1 to 100, extra guests 0 to 100, and clean-up time 0 to 240 minutes.");
   }
   const saved = await saveStudioDetails(await getDb(), text(formData, "studioId"), {
     name: text(formData, "name"),
@@ -666,22 +666,22 @@ export async function saveStudioDetailsAction(formData: FormData): Promise<void>
   });
   if (!saved) {
     failed(
-      "/admin/studios",
+      studiosBack(formData),
       `Not saved: the name must be 1 to ${STUDIO_NAME_MAX} characters and not another studio's, and the tagline and the description not too long.`,
     );
   }
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "Studio saved.");
+  done(studiosBack(formData), "Studio saved.");
 }
 
 /** Take a studio off the site, or put it back (question 29). */
 export async function setStudioActiveAction(formData: FormData): Promise<void> {
-  await requireOwner("/admin/studios");
+  await requireOwner(STUDIOS);
   const active = text(formData, "active") === "true";
   const result = await setStudioActive(await getDb(), text(formData, "studioId"), active, new Date());
   if (!result.ok) {
     failed(
-      "/admin/studios",
+      studiosBack(formData),
       result.code === "booked"
         ? `Not taken off: ${count(result.bookings, "booking")} still to come ${result.bookings === 1 ? "holds" : "hold"} it. Move or cancel ${result.bookings === 1 ? "it" : "them"} first (Bookings).`
         : "That studio could not be found.",
@@ -689,78 +689,78 @@ export async function setStudioActiveAction(formData: FormData): Promise<void> {
   }
   updateTag(CATALOG_TAG);
   done(
-    "/admin/studios",
+    studiosBack(formData),
     active ? "Studio put back on the site. Customers can book it again." : "Studio taken off the site. Its past bookings and receipts keep it, and it can be put back here.",
   );
 }
 
 /** Choose a studio's floor plan: the first of `mediaIds`, as the chooser sends them. */
 export async function setStudioFloorPlanAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await setStudioFloorPlan(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaIds").split(",")[0] ?? "");
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "Floor plan chosen. Customers see it now.");
+  done(studiosBack(formData), "Floor plan chosen. Customers see it now.");
 }
 
 export async function removeStudioFloorPlanAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await setStudioFloorPlan(await getDb(), viewer, text(formData, "studioId"), "");
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "Floor plan taken away.");
+  done(studiosBack(formData), "Floor plan taken away.");
 }
 
 /** Add pictures of the media library to a studio's photos. `mediaIds` is their ids with commas between, as the chooser sends them. */
 export async function addStudioPhotosAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await addStudioPhotos(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaIds").split(","));
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "Photos added. Customers see them now.");
+  done(studiosBack(formData), "Photos added. Customers see them now.");
 }
 
 export async function removeStudioPhotoAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await removeStudioPhoto(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaId"));
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "The photo was taken off the studio. It is still in the media library.");
+  done(studiosBack(formData), "The photo was taken off the studio. It is still in the media library.");
 }
 
 async function moveStudioPhotoBy(formData: FormData, by: -1 | 1): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await moveStudioPhoto(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaId"), by);
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  redirect("/admin/studios");
+  redirect(studiosBack(formData));
 }
 
 /** The studio's photos in the order they were dragged into (the owners' Website Fixes of 2026-11-30, item 13). */
 export async function reorderStudioPhotosAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await setStudioPhotoOrder(await getDb(), viewer, text(formData, "studioId"), text(formData, "order").split(",").filter(Boolean));
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "Photos put in their new order. Customers see it now.");
+  done(studiosBack(formData), "Photos put in their new order. Customers see it now.");
 }
 
 /** A photo first: the studio's cover (item 13). */
 export async function makeStudioCoverAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await makeStudioCover(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaId"));
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "Cover chosen. It is the studio's first photo now.");
+  done(studiosBack(formData), "Cover chosen. It is the studio's first photo now.");
 }
 
 /** Another picture in a photo's place (item 13), chosen in the library: `mediaIds` is the one chosen. */
 export async function replaceStudioPhotoAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   const result = await replaceStudioPhoto(await getDb(), viewer, text(formData, "studioId"), text(formData, "mediaId"), text(formData, "mediaIds").split(",")[0] ?? "");
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", "Photo replaced. Customers see the new one now.");
+  done(studiosBack(formData), "Photo replaced. Customers see the new one now.");
 }
 
 /**
@@ -768,7 +768,7 @@ export async function replaceStudioPhotoAction(formData: FormData): Promise<void
  * "Upload multiple images at once"; "Preview images before publishing"). `photos` is JSON, `[{ id, alt }]`, in order.
  */
 export async function publishStudioUploadsAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner("/admin/studios");
+  const viewer = await requireOwner(STUDIOS);
   let photos: { id: string; alt: string }[] = [];
   try {
     const parsed: unknown = JSON.parse(text(formData, "photos"));
@@ -776,17 +776,17 @@ export async function publishStudioUploadsAction(formData: FormData): Promise<vo
   } catch {
     // Nothing readable: nothing is published.
   }
-  if (photos.length === 0) failed("/admin/studios", "Choose the photos to publish first.");
+  if (photos.length === 0) failed(studiosBack(formData), "Choose the photos to publish first.");
   const db = await getDb();
   for (const photo of photos) {
-    if (photo.alt.trim() === "") failed("/admin/studios", "Say what each photo shows before publishing it.");
+    if (photo.alt.trim() === "") failed(studiosBack(formData), "Say what each photo shows before publishing it.");
     const described = await describeMedia(db, viewer, photo.id, { alt: photo.alt, caption: "" }, new Date());
-    if (!described.ok) failed("/admin/studios", described.message);
+    if (!described.ok) failed(studiosBack(formData), described.message);
   }
   const result = await addStudioPhotos(db, viewer, text(formData, "studioId"), photos.map((photo) => photo.id));
-  if (!result.ok) failed("/admin/studios", result.message);
+  if (!result.ok) failed(studiosBack(formData), result.message);
   updateTag(CATALOG_TAG);
-  done("/admin/studios", `${photos.length === 1 ? "Photo" : `${photos.length} photos`} published. Customers see ${photos.length === 1 ? "it" : "them"} now.`);
+  done(studiosBack(formData), `${photos.length === 1 ? "Photo" : `${photos.length} photos`} published. Customers see ${photos.length === 1 ? "it" : "them"} now.`);
 }
 
 export async function moveStudioPhotoEarlierAction(formData: FormData): Promise<void> {
@@ -798,9 +798,9 @@ export async function moveStudioPhotoLaterAction(formData: FormData): Promise<vo
 }
 
 export async function saveAddonAction(formData: FormData): Promise<void> {
-  // Under Studios & add-ons, or a prop under Props & Resources (the owner, 2026-11-28: "admin should be able to add
+  // Under Add-ons, or a prop under Props & Resources (the owner, 2026-11-28: "admin should be able to add
   // items with description and images there"), which comes back to its own page and always has a number.
-  const back = text(formData, "back") === "/admin/props" ? "/admin/props" : "/admin/studios";
+  const back = text(formData, "back") === "/admin/props" ? "/admin/props" : "/admin/addons";
   await requireOwner(back);
   const priceCents = dollarsToCents(text(formData, "price"));
   const kind = text(formData, "kind");
@@ -824,17 +824,17 @@ export async function saveAddonAction(formData: FormData): Promise<void> {
     const notice = addonId ? "Prop saved." : "Prop added. Choose its picture below.";
     redirect(`/admin/props?notice=${encodeURIComponent(notice)}#prop-${result.slug}`);
   }
-  done("/admin/studios", addonId ? "Add-on saved." : "Add-on added.");
+  done("/admin/addons", addonId ? "Add-on saved." : "Add-on added.");
 }
 
 async function offerAddon(formData: FormData, active: boolean): Promise<void> {
-  await requireOwner("/admin/studios");
+  await requireOwner("/admin/addons");
   if (!(await setAddonActive(await getDb(), text(formData, "addonId"), active))) {
-    failed("/admin/studios", "Unknown add-on.");
+    failed("/admin/addons", "Unknown add-on.");
   }
   updateTag(CATALOG_TAG);
   done(
-    "/admin/studios",
+    "/admin/addons",
     active ? "The add-on is offered again." : "The add-on is no longer offered. Bookings that already have it keep it.",
   );
 }

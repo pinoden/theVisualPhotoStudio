@@ -5,9 +5,9 @@ import { getDb } from "@/db/client";
 import { centsToInput, FEE_FIELD } from "@/lib/parse";
 import { ownerNotifyEmail } from "@/server/runtime";
 import { requireOwner } from "@/server/session";
-import { ACCESS_INSTRUCTIONS_MAX, loadAccessInstructions, loadContactInbox, loadSettings, NUMBER_SETTING_RANGES } from "@/server/settings";
+import { ACCESS_INSTRUCTIONS_MAX, BOOKING_WELCOME_MAX, loadAccessInstructions, loadBookingWelcome, loadContactInbox, loadSettings, NUMBER_SETTING_RANGES } from "@/server/settings";
 import { formatInstant } from "@/server/tz";
-import { saveAccessInstructionsAction, saveContactInboxAction, saveSettingsAction } from "../actions";
+import { saveAccessInstructionsAction, saveBookingWelcomeAction, saveContactInboxAction, saveSettingsAction } from "../actions";
 import { anchorOf } from "../admin-pages";
 import { AdminFrame, AdminLoading } from "../frame";
 import { SETTING_GROUPS, type SettingField } from "./fields";
@@ -131,7 +131,7 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
   await connection();
   await requireOwner("/admin/settings");
   const db = await getDb();
-  const [settings, access, inbox] = await Promise.all([loadSettings(db), loadAccessInstructions(db), loadContactInbox(db)]);
+  const [settings, access, inbox, welcome] = await Promise.all([loadSettings(db), loadAccessInstructions(db), loadContactInbox(db), loadBookingWelcome(db)]);
   const notices = ownerNotifyEmail();
 
   return (
@@ -171,6 +171,21 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
         </div>
         <button type="submit" className="btn btn-dark btn-small">
           Save getting-in text
+        </button>
+      </form>
+
+      <form action={saveBookingWelcomeAction} className="admin-card" id="book-page-note">
+        <h3>Note on the Book page</h3>
+        <label className="form-label" htmlFor="bookingWelcome">
+          The note at the top of the Book page
+        </label>
+        <textarea id="bookingWelcome" name="bookingWelcome" className="form-control" rows={6} maxLength={BOOKING_WELCOME_MAX} defaultValue={welcome} />
+        <div style={{ fontSize: ".78rem", margin: ".25rem 0 1rem" }}>
+          The first line is its heading; the rest are its paragraphs, with an empty line between two. Every visitor of
+          the Book page sees it above the booking steps. Leave it empty to show no note.
+        </div>
+        <button type="submit" className="btn btn-dark btn-small">
+          Save the note
         </button>
       </form>
 

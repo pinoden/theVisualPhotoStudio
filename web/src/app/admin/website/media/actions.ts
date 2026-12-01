@@ -8,7 +8,7 @@ import { formText } from "@/lib/parse";
 import { CATALOG_TAG, WEBSITE_TAG } from "@/server/cached";
 import { addToCollection, createCollection, deleteCollection, moveInCollection, removeFromCollection, saveCollection } from "@/server/collections";
 import { deleteMedia, describeMedia, listMedia } from "@/server/media";
-import { getCurrentUser, requireManager } from "@/server/session";
+import { getCurrentUser, requireStaff } from "@/server/session";
 
 /**
  * What the media library's pages ask of the server. Like the admin's other
@@ -44,7 +44,7 @@ function refresh(): void {
 // ── Pictures ─────────────────────────────────────────────────────────────────
 
 export async function describeMediaAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIBRARY);
+  const viewer = await requireStaff(LIBRARY);
   const result = await describeMedia(await getDb(), viewer, text(formData, "id"), { alt: text(formData, "alt"), caption: text(formData, "caption") }, new Date());
   if (!result.ok) failed(back(formData, LIBRARY), result.message);
   refresh();
@@ -52,7 +52,7 @@ export async function describeMediaAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteMediaAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIBRARY);
+  const viewer = await requireStaff(LIBRARY);
   const result = await deleteMedia(await getDb(), viewer, text(formData, "id"));
   if (!result.ok) failed(back(formData, LIBRARY), result.message);
   done(back(formData, LIBRARY), "The picture was deleted.");
@@ -64,14 +64,14 @@ export async function deleteMediaAction(formData: FormData): Promise<void> {
 const toVideos = (kind: "notice" | "error", text: string): never => redirect(`${LIBRARY}?${kind}=${encodeURIComponent(text)}#videos`);
 
 export async function describeVideoAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIBRARY);
+  const viewer = await requireStaff(LIBRARY);
   if (!(await describeVideo(await getDb(), viewer, text(formData, "id"), text(formData, "title")))) toVideos("error", "That video was not found.");
   refresh();
   toVideos("notice", "Saved.");
 }
 
 export async function deleteVideoAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIBRARY);
+  const viewer = await requireStaff(LIBRARY);
   const result = await deleteVideo(await getDb(), viewer, text(formData, "id"));
   if (!result.ok) toVideos("error", result.message);
   toVideos("notice", "The video was deleted.");
@@ -104,14 +104,14 @@ export async function choosablePicturesAction(q: string): Promise<ChoosablePictu
 // ── Collections ──────────────────────────────────────────────────────────────
 
 export async function createCollectionAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(COLLECTIONS);
+  const viewer = await requireStaff(COLLECTIONS);
   const result = await createCollection(await getDb(), viewer, text(formData, "name"));
   if (!result.ok) failed(COLLECTIONS, result.message);
   done(`${COLLECTIONS}/${result.id}`, "Collection made. Add its pictures.");
 }
 
 export async function saveCollectionAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(COLLECTIONS);
+  const viewer = await requireStaff(COLLECTIONS);
   const id = text(formData, "id");
   const result = await saveCollection(await getDb(), viewer, id, {
     name: text(formData, "name"),
@@ -125,7 +125,7 @@ export async function saveCollectionAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteCollectionAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(COLLECTIONS);
+  const viewer = await requireStaff(COLLECTIONS);
   const result = await deleteCollection(await getDb(), viewer, text(formData, "id"));
   if (!result.ok) failed(back(formData, COLLECTIONS), result.message);
   refresh();
@@ -133,7 +133,7 @@ export async function deleteCollectionAction(formData: FormData): Promise<void> 
 }
 
 export async function addToCollectionAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(COLLECTIONS);
+  const viewer = await requireStaff(COLLECTIONS);
   const result = await addToCollection(await getDb(), viewer, text(formData, "id"), text(formData, "mediaIds").split(","));
   if (!result.ok) failed(back(formData, COLLECTIONS), result.message);
   refresh();
@@ -141,7 +141,7 @@ export async function addToCollectionAction(formData: FormData): Promise<void> {
 }
 
 export async function removeFromCollectionAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(COLLECTIONS);
+  const viewer = await requireStaff(COLLECTIONS);
   const result = await removeFromCollection(await getDb(), viewer, text(formData, "id"), text(formData, "mediaId"));
   if (!result.ok) failed(back(formData, COLLECTIONS), result.message);
   refresh();
@@ -149,7 +149,7 @@ export async function removeFromCollectionAction(formData: FormData): Promise<vo
 }
 
 async function move(formData: FormData, by: -1 | 1): Promise<void> {
-  const viewer = await requireManager(COLLECTIONS);
+  const viewer = await requireStaff(COLLECTIONS);
   const result = await moveInCollection(await getDb(), viewer, text(formData, "id"), text(formData, "mediaId"), by);
   if (!result.ok) failed(back(formData, COLLECTIONS), result.message);
   refresh();

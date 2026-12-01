@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { can } from "@/lib/abilities";
 import { longDateLabel } from "@/lib/domain/time";
 import { loadCatalog } from "@/server/catalog";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { formatInstant, localDateOf } from "@/server/tz";
 import { listWaitlist } from "@/server/waitlist";
 import { AdminFrame, AdminLoading } from "../frame";
@@ -28,7 +28,7 @@ export default function WaitlistPage(props: PageProps<"/admin/waitlist">) {
  */
 async function Waitlist({ searchParams }: Pick<PageProps<"/admin/waitlist">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/waitlist");
+  const viewer = await requireStaff("/admin/waitlist");
   const db = await getDb();
   const catalog = await loadCatalog(db);
   if (!can(viewer, "seeCustomers", catalog.settings)) notFound();

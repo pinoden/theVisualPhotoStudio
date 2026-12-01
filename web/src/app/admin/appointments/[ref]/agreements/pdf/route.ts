@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { worksInAdmin } from "@/lib/abilities";
 import { getDb } from "@/db/client";
 import { getAppointment } from "@/server/appointments";
 import { signedPdf } from "@/server/receipt-pdf";
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/admin/ap
     signIn.searchParams.set("next", /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/appointments/${ref}` : "/admin");
     return Response.redirect(signIn, 303);
   }
-  if (!["staff", "manager", "owner"].includes(user.role)) return new Response("Not found", { status: 404 });
+  if (!worksInAdmin(user.role)) return new Response("Not found", { status: 404 });
   const db = await getDb();
   const now = new Date();
   const appointment = await getAppointment(db, user, ref, now);

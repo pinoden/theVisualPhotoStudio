@@ -23,7 +23,7 @@ import {
   type SavePageResult,
 } from "@/server/pages";
 import { siteOrigins } from "@/server/runtime";
-import { getCurrentUser, requireManager } from "@/server/session";
+import { getCurrentUser, requireStaff } from "@/server/session";
 
 /**
  * What the pages of the website editor ask of the server. The forms of the
@@ -51,28 +51,28 @@ const NOT_SIGNED_IN = "You cannot change the website's pages. Please sign in aga
 // ── The list ─────────────────────────────────────────────────────────────────
 
 export async function createPageAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const result = await createPage(await getDb(), viewer, { title: text(formData, "title"), slug: text(formData, "slug") }, new Date());
   if (!result.ok) failed(LIST, result.message);
   done(editorOf(result.id), "Page made. It is a draft: visitors see it once you publish it.");
 }
 
 export async function duplicatePageAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const result = await duplicatePage(await getDb(), viewer, text(formData, "id"), new Date());
   if (!result.ok) failed(LIST, result.message);
   done(editorOf(result.id), "Copied. The copy is a draft, at an address of its own.");
 }
 
 export async function restorePageAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const result = await restorePage(await getDb(), viewer, text(formData, "id"));
   if (!result.ok) failed(LIST, result.message);
   done(LIST, `Brought back as a draft, at ${result.path}.`);
 }
 
 export async function addRedirectAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const result = await addRedirect(await getDb(), viewer, { from: text(formData, "from"), to: text(formData, "to") }, await siteOrigins());
   if (!result.ok) failed(LIST, result.message);
   updateTag(WEBSITE_TAG);
@@ -80,7 +80,7 @@ export async function addRedirectAction(formData: FormData): Promise<void> {
 }
 
 export async function removeRedirectAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const result = await removeRedirect(await getDb(), viewer, text(formData, "from"));
   if (!result.ok) failed(LIST, result.message);
   updateTag(WEBSITE_TAG);
@@ -97,20 +97,20 @@ async function afterChange(id: string, result: PageChangeResult, notice: string,
 }
 
 export async function savePageSettingsAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const id = text(formData, "id");
   const result = await savePageSettings(await getDb(), viewer, id, { title: text(formData, "title"), slug: text(formData, "slug") }, await siteOrigins());
   await afterChange(id, result, result.ok ? `Saved. The page's address is ${result.path}.` : "");
 }
 
 export async function unpublishPageAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const id = text(formData, "id");
   await afterChange(id, await unpublishPage(await getDb(), viewer, id, new Date()), "Taken off the website. It is kept here as a draft.");
 }
 
 export async function deletePageAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(LIST);
+  const viewer = await requireStaff(LIST);
   const id = text(formData, "id");
   await afterChange(id, await deletePage(await getDb(), viewer, id, new Date()), "The page is in the trash, below. It can be brought back for 30 days.", LIST);
 }

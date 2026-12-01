@@ -16,7 +16,7 @@ import { earlierAddresses } from "@/server/email-change";
 import { money } from "@/server/receipt-pdf";
 import { RECEIPT_STATUS_TEXT, yearsOf, yearStatement } from "@/server/receipts";
 import { MAX_STAMPS_AT_ONCE, REASON_MAX, REASON_MIN, REWARD_STATUS_TEXT } from "@/server/rewards";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { formatDay, formatInstant, formatRange } from "@/server/tz";
 import { AdminFrame, AdminLoading } from "../../frame";
@@ -100,7 +100,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
   await connection();
   const { email: segment } = await params;
   const address = decodeURIComponent(segment);
-  const viewer = await requireManager(`/admin/customers/${encodeURIComponent(address)}`);
+  const viewer = await requireStaff(`/admin/customers/${encodeURIComponent(address)}`);
   const db = await getDb();
   const customer = await getCustomer(db, viewer, address, new Date());
   if (!customer) notFound();

@@ -38,7 +38,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
 });
 
@@ -289,9 +289,8 @@ describe("the photographer's availability", () => {
       message: "Time blocked before reaches into those days from outside them: remove that block first, or choose days around it.",
     });
 
-    // Staff may, once the owners switch it on.
-    await world.db.insert(settings).values({ key: "staffSetsPhotographerTimes", value: true });
-    expect((await blockPhotographerDays(world.db, sam, { from: "2026-12-21", to: "2026-12-22", note: "" }, NOW)).ok).toBe(true);
+    // The photographer may too.
+    expect((await blockPhotographerDays(world.db, { ...sam, role: "photographer" }, { from: "2026-12-21", to: "2026-12-22", note: "" }, NOW)).ok).toBe(true);
   });
 
   it("cannot be blocked over a session that is already booked, and a session's hold is never removed as a block", async () => {
@@ -339,19 +338,21 @@ describe("the photographer's availability", () => {
     expect((await rental({ studioIds: [world.ids.paris], startMinute: h(17), durationMinutes: 120 })).ok).toBe(true);
   });
 
-  it("is the owners' to set, and staff's only once the owners switch it on", async () => {
+  it("is the owners' and the photographer's to set; not a studio attendant's or a customer's", async () => {
     const block = { date: NEAR, startMinute: h(9), endMinute: h(10), note: "" };
+    const photographer = { ...sam, role: "photographer" as const };
     expect(await savePhotographerHours(world.db, sam, 3, null)).toBe(false);
     expect(await blockPhotographer(world.db, sam, block)).toMatchObject({ ok: false });
     expect(await savePhotographerHours(world.db, jane, 3, null)).toBe(false);
 
-    await world.db.insert(settings).values({ key: "staffSetsPhotographerTimes", value: true });
-    expect(await savePhotographerHours(world.db, sam, 3, { openMinute: h(10), closeMinute: h(18) })).toBe(true);
-    const made = await blockPhotographer(world.db, sam, block);
+    expect(await savePhotographerHours(world.db, photographer, 3, { openMinute: h(10), closeMinute: h(18) })).toBe(true);
+    const made = await blockPhotographer(world.db, photographer, block);
     expect(made.ok).toBe(true);
     expect(await unblockPhotographer(world.db, jane, made.ok ? made.id : "")).toBe(false);
-    expect(await savePhotographerHours(world.db, sam, 8, null)).toBe(false);
-    expect(await savePhotographerHours(world.db, sam, 3, { openMinute: h(18), closeMinute: h(10) })).toBe(false);
+    expect(await unblockPhotographer(world.db, sam, made.ok ? made.id : "")).toBe(false);
+    expect(await savePhotographerHours(world.db, photographer, 8, null)).toBe(false);
+    expect(await savePhotographerHours(world.db, photographer, 3, { openMinute: h(18), closeMinute: h(10) })).toBe(false);
+    expect(await unblockPhotographer(world.db, photographer, made.ok ? made.id : "")).toBe(true);
   });
 });
 

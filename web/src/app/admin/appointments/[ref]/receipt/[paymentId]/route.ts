@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { worksInAdmin } from "@/lib/abilities";
 import { getDb } from "@/db/client";
 import { cardReceiptOf } from "@/server/appointments";
 import { resolvePayments } from "@/server/payments";
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/admin/ap
     signIn.searchParams.set("next", page);
     return Response.redirect(signIn, 303);
   }
-  if (!["staff", "manager", "owner"].includes(user.role)) return new Response("Not found", { status: 404 });
+  if (!worksInAdmin(user.role)) return new Response("Not found", { status: 404 });
   const result = await cardReceiptOf(await getDb(), user, ref, paymentId, resolvePayments().provider, new Date());
   if (result.ok) return Response.redirect(result.url, 303);
   const back = new URL(page, request.url);

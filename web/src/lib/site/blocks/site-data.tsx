@@ -16,7 +16,7 @@ import { EditorNote, SiteAnchor } from "./shared";
 /**
  * The blocks that show the studio's own data: the studios, their prices, the
  * add-ons, the contact details and opening hours, and the contact form. What
- * they show comes from the admin's other pages (Studios & add-ons, Prices,
+ * they show comes from the admin's other pages (Studios, Add-ons, Prices,
  * Hours, Settings, the header and footer's contact details), so a page made
  * of them cannot disagree with what can be booked. Only their words are set
  * here.

@@ -30,7 +30,7 @@ function linksFor(viewer: { role: string }, settings: AbilitySettings): (typeof 
     // Blocking time can be a manager's; the opening hours are the owners'.
     "/admin/availability": can(viewer, "blockTime", settings),
     "/admin/photography": can(viewer, "setPhotographerTimes", settings),
-    "/admin/content": can(viewer, "setPhotographerTimes", settings),
+    "/admin/content": can(viewer, "setCreatorTimes", settings),
     "/admin/website": can(viewer, "editDesign", settings) || can(viewer, "editPages", settings),
   };
   return LINKS.filter((link) => pages[link.href] === true);
@@ -38,7 +38,7 @@ function linksFor(viewer: { role: string }, settings: AbilitySettings): (typeof 
 
 /**
  * The admin sidebar and page frame. Rendered by each admin page after its own
- * check (`requireOwner`, or `requireStaff` or `requireManager` on the pages
+ * check (`requireOwner`, or `requireStaff` or `requireStaff` on the pages
  * the levels share), never from a layout, so nothing about the admin area
  * reaches someone who may not see it. On a shared page pass `viewer` and the
  * settings: a manager or an attendant then gets their own, shorter menu.

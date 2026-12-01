@@ -175,7 +175,7 @@ export async function queueReviewRequests(db: Db, now: Date, baseUrl: string): P
  */
 export async function completeVisits(db: Db, now: Date, baseUrl: string): Promise<{ completed: number; codes: number }> {
   const settings = await loadSettings(db);
-  const cutoff = new Date(now.getTime() - settings.loyaltyDelayHours * 3_600_000);
+  const cutoff = new Date(now.getTime() - settings.loyaltyDelayMinutes * 60_000);
 
   // A booking waiting to be rescheduled is left alone: the client asked to move it, so the visit at the
   // original time did not happen, and an administrator decides what becomes of it. So is one the client asked to cancel

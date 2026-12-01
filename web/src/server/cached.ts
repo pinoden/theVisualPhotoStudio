@@ -8,6 +8,7 @@ import { loadCatalog, salesAround, type Catalog } from "./catalog";
 import { loadCustomFonts } from "./fonts";
 import { loadPictures, type Picture } from "./media";
 import { findRedirect, loadPublishedPage, type ShownPage } from "./pages";
+import { loadBookingWelcome } from "./settings";
 import { localDateOf } from "./tz";
 import { DESIGN_DOC, FRAME_DOC, loadPublished } from "./website";
 
@@ -27,6 +28,14 @@ export async function getCatalog(): Promise<Catalog> {
   const db = await getDb();
   // Worked out again every few minutes, so a sale begins and ends on the pages by itself.
   return salesAround(await loadCatalog(db), localDateOf(new Date()));
+}
+
+/** The note at the top of the Book page, cached with the catalog: saving it calls `updateTag(CATALOG_TAG)`. */
+export async function getBookingWelcome(): Promise<string> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife("minutes");
+  return loadBookingWelcome(await getDb());
 }
 
 /** The design, with the owners' own fonts that it may name. */
