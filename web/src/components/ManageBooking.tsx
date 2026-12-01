@@ -136,7 +136,7 @@ export function ManageBooking({
       )}
 
       {asking === null && (
-        <div style={{ display: "flex", gap: ".75rem", flexWrap: "wrap" }}>
+        <div className="manage-choices">
           {choices.reschedule.offered !== false && !(choices.reschedule.contact && !choices.reschedule.allowed) && (
             <button type="button" className="btn btn-outline" onClick={() => setAsking("move")} disabled={busy}>
               Reschedule

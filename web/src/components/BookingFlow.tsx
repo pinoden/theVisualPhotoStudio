@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { SERVICE_WORDS, sessionsOf, type Service } from "@/lib/domain/services";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type KeyboardEvent, type UIEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, type KeyboardEvent, type UIEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   availabilityGrid,
   combinedStarts,
@@ -117,6 +117,14 @@ function moveAmongTimes(event: KeyboardEvent<HTMLDivElement>): void {
   if (!Object.hasOwn(moves, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   buttons[Math.min(Math.max(moves[event.key], 0), buttons.length - 1)].focus();
+}
+
+/**
+ * The part of the day a start time falls in, for the headings between the start times when a day has many: Morning
+ * before noon, Afternoon to 5 PM, Evening after, as a phone's clock and calendar apps group times.
+ */
+function partOfDay(minute: number): "Morning" | "Afternoon" | "Evening" {
+  return minute < 12 * 60 ? "Morning" : minute < 17 * 60 ? "Afternoon" : "Evening";
 }
 
 /** A question of the intake form, as the booking page asks it (`/api/checkout-forms`). */
@@ -1329,6 +1337,8 @@ function BookingWizard({
   const setupNotes = date
     ? setupsOn(catalog.setups ?? [], studioIds, date).map((setup) => setupNote(setup, catalog.studios.find((studio) => studio.id === setup.studioId)?.name ?? "the studio"))
     : [];
+  // Headings for the parts of the day only when the times are many and run over more than one part.
+  const timesInParts = offeredTimes.length > 8 && new Set(offeredTimes.map(partOfDay)).size > 1;
   const timesPanel = (
     <section className="form-group when-times" aria-labelledby="when-times-title" aria-busy={loadingSlots || undefined}>
       <span className="form-label" id="when-times-title">
@@ -1356,12 +1366,16 @@ function BookingWizard({
           {!loadingSlots && availability && (
             <>
               <div className="time-slots" role="group" aria-label="Start times" onKeyDown={moveAmongTimes}>
-                {offeredTimes.map((minute) => {
+                {offeredTimes.map((minute, at) => {
                   const freeCount = mode === "time" && grid ? studiosFreeAt(grid, minute).length : 0;
+                  // A heading where a new part of the day begins, on a day long enough to need them.
+                  const part = partOfDay(minute);
+                  const heading = timesInParts && (at === 0 || partOfDay(offeredTimes[at - 1]) !== part);
                   return (
+                    <Fragment key={minute}>
+                    {heading && <span className="time-part">{part}</span>}
                     <button
                       type="button"
-                      key={minute}
                       className={`time-slot-btn${start === minute ? " selected" : ""}`}
                       aria-pressed={start === minute}
                       tabIndex={minute === timeStop ? 0 : -1}
@@ -1375,6 +1389,7 @@ function BookingWizard({
                         </small>
                       )}
                     </button>
+                    </Fragment>
                   );
                 })}
               </div>
@@ -1498,6 +1513,18 @@ function BookingWizard({
                     onChange={() => toggleStudio(studio.id)}
                   />
                   <div className="studio-option-card">
+                    {studio.photos[0] && (
+                      // The studio's cover (the first of its photos), so that a client recognises it at a glance.
+                      <Image
+                        className="studio-option-picture"
+                        src={studio.photos[0].url}
+                        width={studio.photos[0].width}
+                        height={studio.photos[0].height}
+                        alt=""
+                        sizes="(min-width: 700px) 260px, 96px"
+                      />
+                    )}
+                    <div className="studio-option-text">
                     <div className="studio-check-mark">✓</div>
                     <h4>{studio.name}</h4>
                     <p style={{ fontSize: ".82rem", margin: ".35rem 0 .6rem" }}>{studio.tagline}</p>
@@ -1521,6 +1548,7 @@ function BookingWizard({
                                 From <SalePrice cents={cents} usual={usual} /> / hour
                               </>
                             )}
+                    </div>
                     </div>
                   </div>
                 </label>

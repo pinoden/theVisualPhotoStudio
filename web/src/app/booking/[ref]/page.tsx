@@ -125,6 +125,17 @@ async function BookingDetails({ params, searchParams }: Pick<PageProps<"/booking
             {business.addressLine1}, {business.addressLine2}. Your booking begins at the scheduled start time; please
             arrive no more than five minutes early.
           </p>
+          {isUpcomingVisit(booking, now) && (
+            // On an iPhone the calendar file opens in Calendar with an "Add" button; the map opens Maps.
+            <div className="visit-actions">
+              <a className="btn btn-outline" href={`/booking/${booking.ref}/calendar?t=${encodeURIComponent(token)}`}>
+                Add to Calendar
+              </a>
+              <a className="btn btn-outline" href={business.mapsUrl} target="_blank" rel="noopener noreferrer">
+                Directions
+              </a>
+            </div>
+          )}
           {access && (
             <div className="notice" style={{ whiteSpace: "pre-line" }}>
               <strong>Getting in</strong>
@@ -145,7 +156,7 @@ async function BookingDetails({ params, searchParams }: Pick<PageProps<"/booking
 
       <ManageBooking bookingRef={booking.ref} token={token} choices={choices} waiting={waiting} contact={studioContact(frame)} />
 
-      <div style={{ display: "flex", gap: "1rem", justifyContent: "center", marginTop: "2rem", flexWrap: "wrap" }}>
+      <div className="confirmation-end">
         <Link href="/" className="btn btn-outline">
           Back to Home
         </Link>
