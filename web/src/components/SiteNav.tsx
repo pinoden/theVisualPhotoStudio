@@ -71,6 +71,8 @@ export function SiteNav({ logo, logoPicture, studioName, menu, bookButton, menuP
   const navRef = useRef<HTMLElement>(null);
   const logoRef = useRef<HTMLAnchorElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  /** The dropdown the mouse opened by coming over it, which its click then keeps open rather than closing. */
+  const hoverOpened = useRef<number | null>(null);
 
   // A click anywhere else, or Escape, closes an open dropdown.
   useEffect(() => {
@@ -88,6 +90,23 @@ export function SiteNav({ logo, logoPicture, studioName, menu, bookButton, menuP
       document.removeEventListener("keydown", onKey);
     };
   }, [openItem]);
+
+  // While the folded menu is open it fills the screen under the header: the page behind it is held still, and Escape
+  // closes it, as a phone's own menus do (the customer pass of 2026-12-01).
+  useEffect(() => {
+    if (!menuOpen) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      root.style.overflow = before;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   // Fold the menu when it does not fit. The width the row needs can only be measured while the row is
   // shown, so the last measurement is kept for the time the menu is folded.
@@ -165,13 +184,36 @@ export function SiteNav({ logo, logoPicture, studioName, menu, bookButton, menuP
               <MenuLink link={item} onChoose={close} />
             </li>
           ) : (
-            <li key={`${index}-${item.label}`} className="nav-has-sub" data-nav-item>
+            <li
+              key={`${index}-${item.label}`}
+              className="nav-has-sub"
+              data-nav-item
+              // With a mouse, the dropdown opens as the pointer comes over it and closes as it leaves, as a computer's
+              // menus do; a click then keeps it open. Touch and the keyboard open it with a press.
+              onPointerEnter={(event) => {
+                if (event.pointerType !== "mouse" || menuOpen || navRef.current?.dataset.folded !== undefined) return;
+                if (window.matchMedia("(max-width: 1000px)").matches) return;
+                hoverOpened.current = index;
+                setOpenItem(index);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType !== "mouse" || hoverOpened.current !== index) return;
+                hoverOpened.current = null;
+                setOpenItem((open) => (open === index ? null : open));
+              }}
+            >
               <button
                 type="button"
                 className="nav-more"
                 aria-expanded={openItem === index}
                 aria-controls={`nav-sub-${index}`}
-                onClick={() => setOpenItem((open) => (open === index ? null : index))}
+                onClick={() => {
+                  if (hoverOpened.current === index) {
+                    hoverOpened.current = null;
+                    return;
+                  }
+                  setOpenItem((open) => (open === index ? null : index));
+                }}
               >
                 {item.label} <span aria-hidden="true">▾</span>
               </button>

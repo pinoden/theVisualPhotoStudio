@@ -3244,3 +3244,117 @@ fieldset { min-inline-size: 0; }
 .status-choice { border: 1px solid; }
 .status-choice.current { box-shadow: 0 0 0 2px var(--color-dark); font-weight: 700; }
 .status-choice:disabled { opacity: .45; }
+
+/* ── The customer pass of 2026-12-01 (the owner: "I want to make sure that customers get apple-like native experience
+   on our website"). These rules come last so that they win. ── */
+
+/* Checkboxes and radio buttons in the site's dark brown, not the browser's blue. */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
+
+/* The booking steps keep their numbers. The count was kept on each circle (`::before`), whose content a finished
+   step replaces with a tick: Safari then stopped counting there, and the steps after it were numbered from 1 again. */
+.wizard-step-label { counter-increment: step; }
+.wizard-step-label::before { counter-increment: none; }
+.wizard-step-name { text-align: center; }
+/* On a phone the step being done keeps its name on one line and the others keep their number, as on the narrowest
+   phones before: five names side by side broke "Date & time" over three lines. The names stay for screen readers. */
+@media (max-width: 600px) {
+  .wizard-progress { margin-bottom: 2rem; }
+  .wizard-step-label { flex: 0 0 auto; max-width: none; }
+  .wizard-step-label.active .wizard-step-name { white-space: nowrap; }
+  .wizard-step-label:not(.active) .wizard-step-name {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .wizard-connector { min-width: .75rem; }
+}
+
+/* The start times in even columns, under a heading for each part of the day when the day has many. */
+.time-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); }
+.time-slot-btn { min-width: 0; padding-left: .25rem; padding-right: .25rem; white-space: nowrap; }
+.time-part {
+  grid-column: 1 / -1; margin: .75rem 0 0;
+  font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted);
+}
+.time-part:first-child { margin-top: 0; }
+
+/* Each studio with its cover picture: beside its name on a phone, above it on a wider screen. */
+.studio-option-card { display: flex; align-items: center; gap: 1rem; }
+.studio-option-text { flex: 1 1 auto; min-width: 0; }
+.studio-option-picture { flex: none; display: block; width: 88px; height: 88px; object-fit: cover; border-radius: 2px; }
+@media (max-width: 699px) { .studio-option-card:has(.studio-option-picture) { padding: 1rem; } }
+@media (min-width: 700px) {
+  .studio-option-card { flex-direction: column; align-items: stretch; }
+  .studio-option-picture { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+}
+
+/* On a phone, Back and Next stay at the bottom of the screen while a step is filled in, as an app's do, so that the
+   next step is never a long scroll away. Not the payment's buttons, which stay where the card form is. The band's
+   ground reaches the screen's edges by its shadow, which takes no room (nothing is made wider than the screen). */
+@media (max-width: 760px) {
+  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) {
+    position: sticky; bottom: 0; z-index: 20;
+    margin-top: 1.5rem; padding: .75rem 0 calc(.75rem + env(safe-area-inset-bottom));
+    background: var(--color-cream);
+    box-shadow: 0 0 0 100vmax var(--color-cream), 0 -1px 0 100vmax var(--color-border);
+    clip-path: inset(-1px -100vmax 0);
+  }
+  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) { flex-wrap: nowrap; gap: .75rem; }
+  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) .btn { flex: 1 1 auto; text-align: center; padding-left: .9rem; padding-right: .9rem; }
+  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) .btn-outline { flex: 0 0 auto; }
+  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) > span:empty { display: none; }
+}
+
+/* A booking's page: Add to Calendar and Get Directions, and the buttons below, in even columns. */
+.visit-actions, .manage-choices, .confirmation-end {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: .75rem; margin-top: 1rem;
+}
+.visit-actions .btn, .manage-choices .btn, .confirmation-end .btn { width: 100%; text-align: center; }
+@media (max-width: 480px) {
+  .visit-actions .btn, .manage-choices .btn, .confirmation-end .btn { padding-left: .5rem; padding-right: .5rem; font-size: .72rem; letter-spacing: .08em; }
+}
+.confirmation-end { margin-top: 2rem; }
+
+/* The folded menu (a phone, a tablet upright): the button turns into a cross while it is open; the menu fills the
+   screen under the header, its items one under another with a hairline between, the page behind it held still. */
+.nav-toggle span { transform-origin: center; }
+.nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(12px) rotate(45deg); }
+.nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+.nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-12px) rotate(-45deg); }
+.nav-more > span { display: inline-block; transition: transform .2s; }
+.nav-more[aria-expanded="true"] > span { transform: rotate(180deg); }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-.5rem); } to { opacity: 1; transform: none; } }
+@media (max-width: 1000px) {
+  .nav-links.open { height: calc(100dvh - 72px); max-height: none; overscroll-behavior: contain; animation: menuIn .2s ease-out; }
+  .nav-links.open > li:not(.nav-book) { align-self: stretch; border-bottom: 1px solid var(--color-border); }
+  .nav-links.open > li > a, .nav-links.open > li > .nav-more { font-size: 1rem; min-height: 52px; width: 100%; }
+  .nav-links.open .nav-dropdown { padding-bottom: .5rem; }
+  .nav-links.open .nav-dropdown a { font-size: 1rem; }
+  .nav-links.open > .nav-book { align-self: stretch; margin-top: 1rem; }
+  .nav-links.open > .nav-book .btn-book-nav { display: flex; justify-content: center; min-height: 48px; font-size: .9rem; }
+}
+.site-nav[data-folded] .nav-links.open { height: calc(100dvh - 72px); max-height: none; overscroll-behavior: contain; animation: menuIn .2s ease-out; }
+.site-nav[data-folded] .nav-links.open > li:not(.nav-book) { align-self: stretch; border-bottom: 1px solid var(--color-border); }
+.site-nav[data-folded] .nav-links.open > li > :is(a, .nav-more) { font-size: 1rem; min-height: 52px; width: 100%; }
+.site-nav[data-folded] .nav-links.open > .nav-book { align-self: stretch; margin-top: 1rem; }
+.site-nav[data-folded] .nav-links.open > .nav-book .btn-book-nav { display: flex; justify-content: center; min-height: 48px; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-links.open { animation: none; }
+  .nav-toggle span, .nav-more > span { transition: none; }
+}
+
+/* The home page's "Three Ways to Book": each card is a link, and now looks like one, with an arrow that moves on hover. */
+.blk-card-link::after { content: "\2192" / ""; display: block; margin-top: .75rem; font-size: 1.1rem; line-height: 1; color: var(--accent-words); transition: transform .2s; }
+.blk-card-link:hover::after, .blk-card-link:focus-visible::after { transform: translateX(4px); }
+
+/* The booking pages on a phone: the steps begin within the first screen, not a full screen down. The banner and the
+   section around the steps are shorter, and the notes above the steps tighter; what they say is unchanged. */
+@media (max-width: 600px) {
+  .page-banner.site-page:has(+ .section .wizard-container) { padding: 2.75rem 1.25rem 1.75rem; }
+  .section:has(.wizard-container) { padding-top: 1.75rem; }
+  .section:has(.wizard-container) .photographer-callout { gap: .75rem; }
+  .section:has(.wizard-container) .photographer-callout h2 { font-size: 1rem; }
+  .section:has(.wizard-container) .photographer-callout p { font-size: .875rem; line-height: 1.55; }
+  .section:has(.wizard-container) .booking-request-note { font-size: .82rem; }
+  .wizard-container .mode-option { padding: .85rem 1rem; }
+  .wizard-container { padding-top: 1.25rem; }
+}
