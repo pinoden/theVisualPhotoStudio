@@ -17,6 +17,7 @@ export function OverrideSubmit({ check, children, className }: { check: Conflict
   const button = useRef<HTMLButtonElement>(null);
   const [conflicts, setConflicts] = useState<{ key: string; text: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const onlyHours = conflicts.length > 0 && conflicts.every((conflict) => conflict.key.startsWith("hours:"));
 
   // Sent with `requestSubmit`, which makes no click: the form's action takes it as it takes any submission.
   const go = (keys: string[]) => {
@@ -50,13 +51,26 @@ export function OverrideSubmit({ check, children, className }: { check: Conflict
         {children}
       </button>
       <dialog ref={dialog} className="override-dialog" aria-labelledby="override-title">
-        <h3 id="override-title">This time passes over</h3>
-        <ul>
-          {conflicts.map((conflict) => (
-            <li key={conflict.key}>{conflict.text}</li>
-          ))}
-        </ul>
-        <p>Press OK to save it all the same. What it passes over stays as it is.</p>
+        {/* Only the opening hours in the way: the owners' words (Website Fixes of 2026-11-30, item 23). */}
+        {onlyHours ? (
+          <>
+            <h3 id="override-title">Outside Regular Studio Hours</h3>
+            {conflicts.map((conflict) => (
+              <p key={conflict.key}>{conflict.text}</p>
+            ))}
+            <p>Click OK to save anyway. Regular studio hours will remain unchanged.</p>
+          </>
+        ) : (
+          <>
+            <h3 id="override-title">This time passes over</h3>
+            <ul>
+              {conflicts.map((conflict) => (
+                <li key={conflict.key}>{conflict.text}</li>
+              ))}
+            </ul>
+            <p>Click OK to save anyway. What it passes over stays as it is.</p>
+          </>
+        )}
         <div className="override-dialog-buttons">
           <button type="button" className="btn btn-outline btn-small" onClick={() => dialog.current?.close()}>
             Cancel

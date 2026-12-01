@@ -178,10 +178,11 @@ describe("the two levels of the admin", () => {
     expect(appointment.money).toMatchObject({ totalCents: 7800 });
     expect(appointment.labelChoices.map((choice) => [choice.key, choice.allowed])).toEqual([
       ["confirmed", false], // it has no label to take off
-      ["checked_in", false], // four days too early
-      ["completed", false],
+      // An owner sets any other at any time (the owners' Website Fixes of 2026-11-30, item 22), four days early too.
+      ["checked_in", true],
+      ["completed", true],
       ["rescheduled", true],
-      ["no_show", false],
+      ["no_show", true],
       ["reschedule_pending", true],
     ]);
   });

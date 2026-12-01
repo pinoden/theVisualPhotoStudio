@@ -20,13 +20,13 @@ function movePriceSentence(price: MovePricePreview, date: string, seesPrices: bo
   ].join(" ");
 }
 
-/** What a move the client asked for does, beside that choice: it counts as theirs, and after their free ones it costs the fee. */
+/** What a move does by the booking's terms: it counts as the client's, and after their free ones it costs the fee. */
 function clientMoveSentence(appointment: Appointment): string {
   const { maxReschedules, rescheduleFeeCents } = appointment.terms;
   const free = maxReschedules === 1 ? "their free move" : `their ${maxReschedules} free moves`;
   const notRefunded = "the booking is then no longer refunded automatically, as the rental terms say";
   if (appointment.clientMoves < maxReschedules) {
-    return `It counts as a reschedule of theirs, ${maxReschedules === 1 ? "their free one" : `one of ${free}`}: ${notRefunded}.`;
+    return `It counts as the client's reschedule, ${maxReschedules === 1 ? "their free one" : `one of ${free}`}: ${notRefunded}.`;
   }
   return rescheduleFeeCents > 0
     ? `They have used ${free}, so this one costs them ${formatCents(rescheduleFeeCents)}: it is added to what the booking owes, to take at the studio or through a payment link. It counts as a reschedule of theirs: ${notRefunded}.`
@@ -129,24 +129,23 @@ export function MoveToNewTime({
               </button>
             )}
           </div>
+          {/* One way to move a booking (the owners' Website Fixes of 2026-11-30, item 24: "remove the "Who asked for this
+              move?" section ... the administrator should be able to manually override the client's rescheduling limit or
+              refund eligibility"): a move counts as the client's, as the rental terms say, unless it is let off. */}
           {appointment.terms.maxReschedules > 0 ? (
-            // Who asked decides what the move costs the client, so neither is chosen to begin with (the owners' decision of
-            // 2026-11-27): the box that said it started ticked, and a move the studio needed used up the client's free one.
-            <fieldset className="move-asked">
-              <legend>Who asked for this move?</legend>
-              <label>
-                <input type="radio" name="asked" value="client" required /> <strong>The client.</strong> {clientMoveSentence(appointment)}
-              </label>
-              <label>
-                <input type="radio" name="asked" value="studio" required /> <strong>The studio.</strong> It costs the client nothing and does not count as a
-                reschedule of theirs: the booking keeps its refund and their free {appointment.terms.maxReschedules === 1 ? "move" : "moves"}.
+            <div className="move-terms">
+              <p style={{ fontSize: ".85rem", margin: "0 0 .4rem" }}>{clientMoveSentence(appointment)}</p>
+              <label className="move-waive">
+                <input type="checkbox" name="dontCount" /> Don&rsquo;t count this move: the client keeps their free{" "}
+                {appointment.terms.maxReschedules === 1 ? "move" : "moves"} and their refund, and pays no fee.
               </label>
               {owner && fee > 0 && (
                 <label className="move-waive">
-                  <input type="checkbox" name="waiveFee" /> No fee this time (owners only): the client asked, and the {formatCents(fee)} is let go.
+                  <input type="checkbox" name="waiveFee" /> No fee this time (owners only): it counts as their move, and the {formatCents(fee)} is let
+                  go.
                 </label>
               )}
-            </fieldset>
+            </div>
           ) : (
             <p style={{ fontSize: ".85rem", margin: 0 }}>
               Moving is switched off under Settings, so the rental terms say nothing about it: the move does not count against the client, and

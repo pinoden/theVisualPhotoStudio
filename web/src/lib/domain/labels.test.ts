@@ -67,3 +67,26 @@ describe("setting a label by hand", () => {
     }
   });
 });
+
+/**
+ * The owners' Website Fixes of 2026-11-30, item 22: "Administrators should be able to manually assign or change any
+ * status at any time, regardless of the appointment date or its current status. This includes past appointments."
+ */
+describe("an owner's or a manager's label, at any time", () => {
+  it("is set before the start and after the end alike", () => {
+    expect(labelChange(booking(), "completed", at(-600), true)).toEqual({ ok: true, status: "completed", label: null });
+    expect(labelChange(booking(), "checked_in", at(-600), true)).toEqual({ ok: true, status: "confirmed", label: "checked_in" });
+    expect(labelChange(booking(), "rescheduled", at(600), true)).toEqual({ ok: true, status: "confirmed", label: "rescheduled" });
+  });
+
+  it("takes a No Show back to Reschedule Pending after an emergency, and back to Confirmed", () => {
+    const missed = booking({ status: "no_show" });
+    expect(labelChange(missed, "reschedule_pending", at(3000), true)).toEqual({ ok: true, status: "confirmed", label: "reschedule_pending" });
+    expect(labelChange(missed, "confirmed", at(3000), true)).toEqual({ ok: true, status: "confirmed", label: null });
+  });
+
+  it("still leaves a cancelled booking without one, and an attendant's change keeps its times", () => {
+    expect(labelChange(booking({ status: "cancelled" }), "confirmed", at(0), true)).toEqual({ ok: false, reason: "not_active" });
+    expect(labelChange(booking(), "completed", at(-600))).toEqual({ ok: false, reason: "too_early" });
+  });
+});

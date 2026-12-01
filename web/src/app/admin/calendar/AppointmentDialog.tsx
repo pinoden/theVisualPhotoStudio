@@ -3,12 +3,13 @@ import { SERVICE_WORDS } from "@/lib/domain/services";
 import type { CSSProperties } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursText, type AppointmentLook } from "@/lib/domain/appointment-look";
-import { LABEL_MEANING } from "@/lib/domain/labels";
+import { LABEL_MEANING, LABEL_TEXT } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
 import { longDateLabel } from "@/lib/domain/time";
 import type { Appointment, moveOptions } from "@/server/appointments";
 import { BY_CUSTOMER, BY_SYSTEM } from "@/server/history";
 import { formatInstant, formatRange, localDateOf } from "@/server/tz";
+import { setLabelAction } from "../appointments/actions";
 import { MoveToNewTime } from "../appointments/MoveToNewTime";
 import { CloseOnEscape } from "./CloseOnEscape";
 
@@ -35,6 +36,7 @@ export function AppointmentDialog({
   rescheduleHref,
   move,
   today,
+  selfHref,
 }: {
   appointment: Appointment;
   look: AppointmentLook;
@@ -55,6 +57,8 @@ export function AppointmentDialog({
     anyTime: boolean;
   } | null;
   today: string;
+  /** The calendar with this pop-up open: where a change of its status comes back to. */
+  selfHref: string;
 }) {
   const when = formatRange(new Date(appointment.startAt), new Date(appointment.endAt));
   const day = localDateOf(new Date(appointment.startAt));
@@ -95,6 +99,29 @@ export function AppointmentDialog({
         <p className="appt-dialog-what">
           <span className="cal-swatch" aria-hidden="true" /> {look.name} · {hoursText(appointment.durationMinutes)} · {when.day}, {when.time}
         </p>
+
+        {/* The status, changed here with one press (the owners' Website Fixes of 2026-11-30, item 22: "directly from the
+            initial pop-up window ... without having to open another window or enter editing mode"). */}
+        {appointment.may.setLabels && (
+          <form action={setLabelAction} className="label-buttons appt-dialog-labels" aria-label="Status">
+            <input type="hidden" name="ref" value={appointment.ref} />
+            <input type="hidden" name="back" value={selfHref} />
+            {appointment.labelChoices.map((choice) => (
+              <button
+                key={choice.key}
+                type="submit"
+                name="label"
+                value={choice.key}
+                className={`btn btn-small status-choice status-${choice.key}${choice.key === appointment.label ? " current" : ""}`}
+                disabled={!choice.allowed}
+                aria-pressed={choice.key === appointment.label}
+                title={choice.allowed || choice.key === appointment.label ? LABEL_MEANING[choice.key] : choice.why}
+              >
+                {LABEL_TEXT[choice.key]}
+              </button>
+            ))}
+          </form>
+        )}
 
         {move && (
           <section aria-labelledby="appt-dialog-move" className="appt-dialog-move">

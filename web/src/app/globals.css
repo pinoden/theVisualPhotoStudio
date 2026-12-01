@@ -1777,11 +1777,13 @@ button { font-family: inherit; }
   vertical-align: middle;
 }
 .status-confirmed          { background: #f3efe9; color: #4a443d; border-color: #d8cfc3; }
-.status-checked_in         { background: #e3eefb; color: #17477e; border-color: #a9c8ee; }
-.status-completed          { background: #e4f3e4; color: #24602a; border-color: #a9d3ab; }
-.status-rescheduled        { background: #efe6f8; color: #56307f; border-color: #c9b0e4; }
+/* The owners' colours (Website Fixes of 2026-11-30, item 22): Checked In green, No Show red, Completed pink,
+   Rescheduled blue, Reschedule Pending purple. The words are dark enough on each to read. */
+.status-checked_in         { background: #e4f3e4; color: #24602a; border-color: #8cc690; }
+.status-completed          { background: #fbe4ef; color: #8a2453; border-color: #eba9c8; }
+.status-rescheduled        { background: #e3eefb; color: #17477e; border-color: #a9c8ee; }
 .status-no_show            { background: #fbe6e6; color: #8b1f1f; border-color: #eab0b0; }
-.status-reschedule_pending { background: #fff3d6; color: #7a5200; border-color: #e0b955; border-style: dashed; }
+.status-reschedule_pending { background: #efe6f8; color: #56307f; border-color: #c9b0e4; border-style: dashed; }
 .status-cancelled          { background: #ececec; color: #5c5c5c; border-color: #cfcfcf; text-decoration: line-through; }
 
 .label-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
@@ -3237,3 +3239,8 @@ fieldset { min-inline-size: 0; }
 .email-on { color: #2f6b3a; }
 .email-off { color: #b3261e; }
 .email-always { color: var(--color-muted); font-weight: 400; letter-spacing: 0; }
+/* The status set from the calendar's pop-up (Website Fixes of 2026-11-30, item 22): each button in its label's colour. */
+.appt-dialog-labels { display: flex; flex-wrap: wrap; gap: .35rem; margin: .25rem 0 1rem; }
+.status-choice { border: 1px solid; }
+.status-choice.current { box-shadow: 0 0 0 2px var(--color-dark); font-weight: 700; }
+.status-choice:disabled { opacity: .45; }

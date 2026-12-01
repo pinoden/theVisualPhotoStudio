@@ -82,11 +82,22 @@ export type LabelChange =
   | { ok: true; status: "confirmed" | "completed" | "no_show"; label: StoredLabel | null }
   | { ok: false; reason: LabelBlock };
 
-/** What setting `target` on a booking does, or why it cannot be set now. */
-export function labelChange(booking: LabelFacts, target: SettableLabel, now: Date): LabelChange {
+/**
+ * What setting `target` on a booking does, or why it cannot be set now. `anyTime`: an owner's or a manager's change,
+ * which no time of the appointment stops (the owners' Website Fixes of 2026-11-30, item 22: "Administrators should be
+ * able to manually assign or change any status at any time, regardless of the appointment date or its current status.
+ * This includes past appointments"): a No Show made Reschedule Pending after an emergency, a visit marked Completed
+ * ahead of its time. A cancelled booking still has no label: its time was given back.
+ */
+export function labelChange(booking: LabelFacts, target: SettableLabel, now: Date, anyTime = false): LabelChange {
   if (!["confirmed", "completed", "no_show"].includes(booking.status)) return { ok: false, reason: "not_active" };
   if (labelOf(booking) === target) return { ok: false, reason: "unchanged" };
 
+  if (anyTime) {
+    return target === "completed" || target === "no_show"
+      ? { ok: true, status: target, label: null }
+      : { ok: true, status: "confirmed", label: target === "confirmed" ? null : target };
+  }
   const t = now.getTime();
   switch (target) {
     case "completed":
