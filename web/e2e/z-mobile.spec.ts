@@ -437,7 +437,9 @@ test("the booking summary keeps its words and amounts whole on the smallest phon
   await page.goto("/book");
   for (const studio of ["Studio Blanche", "Studio Dayglow", "Studio Paris"]) await pickStudio(page, studio);
   await next(page);
-  await byLabel(page, "Date").fill(dateAhead(150));
+  // A day of its own: from 146 it can only move to 148 to reach a weekday. At 150 it met site.spec.ts's day 152 on the
+  // Monday when the 150th day was a Saturday (all three browser jobs, 2026-12-02).
+  await byLabel(page, "Date").fill(dateAhead(146));
   await pickLength(page, "5 hr");
   await page.getByRole("button", { name: "9:00 AM", exact: true }).click();
   await next(page);

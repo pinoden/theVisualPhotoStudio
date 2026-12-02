@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { accessibilityProblems, byLabel, byText, isNotFoundPage, isPermanentRedirect, onScreen, openNotFound, requestsSettled, shot, signIn, watchBrowser } from "./helpers";
+import { accessibilityProblems, attendants, byLabel, byText, isNotFoundPage, isPermanentRedirect, onScreen, openNotFound, requestsSettled, shot, signIn, watchBrowser } from "./helpers";
 
 /**
  * The website's editor (the owner's requirements 21, 25, 26 and 27, and the
@@ -250,9 +250,9 @@ test("a manager cannot open the website until the owners let them, and then prep
   expect((await wes.request.get("/admin/website/preview?to=%2F", { maxRedirects: 0 })).status()).toBe(404);
 
   // The owners switch it on, for drafts only.
-  await page.getByRole("checkbox", { name: /Change the website's design, header, menu and footer/ }).check();
-  await page.getByRole("button", { name: "Save what they can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
+  await attendants(page).getByRole("checkbox", { name: /Change the website's design, header, menu and footer/ }).check();
+  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
 
   await wes.goto("/admin/website");
   await expect(wes.getByRole("heading", { name: "Website", level: 1 })).toBeVisible();
@@ -989,9 +989,9 @@ test("a page shows a picture shaped differently on a phone, and its address can 
 
 test("a manager who may edit pages prepares one as a draft, and an owner publishes it", async ({ page, browser }) => {
   await signIn(page, PAGES_OWNER, "/admin/staff");
-  await page.getByRole("checkbox", { name: /Add and edit the website's pages/ }).check();
-  await page.getByRole("button", { name: "Save what they can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
+  await attendants(page).getByRole("checkbox", { name: /Add and edit the website's pages/ }).check();
+  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
 
   const wes = await visitor(browser);
   await wes.setViewportSize({ width: 1440, height: 1200 });

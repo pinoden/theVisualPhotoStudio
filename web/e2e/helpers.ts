@@ -485,3 +485,8 @@ export async function bookStudioFirstToPayment(
   await agreeToPolicies(page);
   await next(page);
 }
+
+/** The Staff page's switches for Studio Attendants (photographers have a set of their own, question 153). */
+export function attendants(page: Page) {
+  return page.getByRole("form", { name: "What Studio Attendants can do" });
+}

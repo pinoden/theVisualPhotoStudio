@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { EMAIL_FIELD } from "@/lib/parse";
-import { ADMIN_LEVELS, MANAGER_SWITCH_KEYS, MANAGER_SWITCHES } from "@/lib/abilities";
+import { ADMIN_LEVELS, MANAGER_SWITCH_KEYS, MANAGER_SWITCHES, switchFor, type AdminLevel } from "@/lib/abilities";
 import { listStaff } from "@/server/admin";
 import { requireOwner } from "@/server/session";
 import { loadSettings } from "@/server/settings";
@@ -39,13 +39,13 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
             in the site&rsquo;s configuration, which this page cannot change.
           </li>
           <li>
-            <strong>Photographers</strong> have everything a Studio Attendant has, and their own schedule: the
-            photographer&rsquo;s working hours, days off and blocked time, under Photography. The sessions on sale,
-            their prices and the photography photos stay with the owners.
+            <strong>Studio Attendants</strong> run the bookings: they see every day with its contact details, change
+            status labels, move a booking and make one for a client. Their switches below decide the rest.
           </li>
           <li>
-            <strong>Studio Attendants</strong> run the bookings: they see every day with its contact details, change
-            status labels, move a booking and make one for a client. The switches below decide the rest.
+            <strong>Photographers</strong> run the bookings as an attendant does, and keep their own schedule: the
+            photographer&rsquo;s working hours, days off and blocked time, under Photography. The sessions on sale,
+            their prices and the photography photos stay with the owners. Their own switches below decide the rest.
           </li>
         </ul>
         <p style={{ fontSize: ".875rem", margin: ".75rem 0 0" }}>
@@ -54,20 +54,26 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
         </p>
       </div>
 
-      <form action={saveManagerAbilitiesAction} className="admin-card">
-        <h3>What Studio Attendants and Photographers can do</h3>
-        {MANAGER_SWITCH_KEYS.map((ability) => (
-          <label key={ability} style={{ display: "block", marginBottom: ".5rem", fontSize: ".9rem" }}>
-            <input type="checkbox" name={ability} defaultChecked={settings[ability]} /> {MANAGER_SWITCHES[ability]}
-          </label>
-        ))}
-        <div style={{ fontSize: ".78rem", margin: ".5rem 0 1rem" }}>
-          A change applies at once, to every attendant and photographer. Nothing has to be redeployed.
-        </div>
-        <button type="submit" className="btn btn-dark btn-small">
-          Save what they can do
-        </button>
-      </form>
+      {(["manager", "photographer"] as AdminLevel[]).map((level) => (
+        <form action={saveManagerAbilitiesAction} className="admin-card" key={level} aria-label={`What ${ADMIN_LEVELS[level]}s can do`}>
+          <input type="hidden" name="level" value={level} />
+          <h3>What {ADMIN_LEVELS[level]}s can do</h3>
+          {MANAGER_SWITCH_KEYS.map((key) => {
+            const setting = switchFor(level, key);
+            return (
+              <label key={setting} style={{ display: "block", marginBottom: ".5rem", fontSize: ".9rem" }}>
+                <input type="checkbox" name={setting} defaultChecked={settings[setting]} /> {MANAGER_SWITCHES[key]}
+              </label>
+            );
+          })}
+          <div style={{ fontSize: ".78rem", margin: ".5rem 0 1rem" }}>
+            A change applies at once, to every {ADMIN_LEVELS[level]}. Nothing has to be redeployed.
+          </div>
+          <button type="submit" className="btn btn-dark btn-small">
+            Save what {ADMIN_LEVELS[level]}s can do
+          </button>
+        </form>
+      ))}
 
       <div className="admin-card" id="add-staff">
         <h3>Add a staff member</h3>

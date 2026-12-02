@@ -12,13 +12,14 @@
  * migration `0097` made every such person a Studio Attendant, and a `staff` role still in a database is treated as one.
  *
  * The switches are settings that the owners set on the Staff page, so a change applies at the next request, with
- * nothing redeployed. They apply to attendants and photographers alike. Prices, settings, staff and codes stay with
+ * nothing redeployed. Attendants and photographers have a set each (the owner, 2026-12-02, question 153: "separate
+ * them into two"): `managerSeesPrices` for attendants, `photographerSeesPrices` for photographers, and so on. Prices, settings, staff and codes stay with
  * the owners: no switch opens them. The website is the owners' too, unless they give it in part: one switch lets
  * attendants change the design and the header, menu and footer as a draft, one lets them edit pages as a draft, and
  * one lets them publish. Either of the first two opens the library of pictures.
  */
 
-/** The switches for attendants and photographers. Each is a setting of the same name (named for managers, as before). */
+/** The switches for attendants. Each is a setting of the same name (named for managers, as before). */
 export const MANAGER_SWITCHES = {
   managerSeesPrices: "See what bookings cost, and customers' payments and receipts",
   managerRecordsPayments: "Record a payment taken at the studio, and email a payment link (this shows them what a booking still owes, until it is paid)",
@@ -33,6 +34,18 @@ export const MANAGER_SWITCHES = {
 
 export type ManagerSwitch = keyof typeof MANAGER_SWITCHES;
 export const MANAGER_SWITCH_KEYS = Object.keys(MANAGER_SWITCHES) as ManagerSwitch[];
+
+/** A photographer's switch: the attendant's of the same meaning, `manager…` read as `photographer…`. */
+type PhotographerSwitch = ManagerSwitch extends `manager${infer Rest}` ? `photographer${Rest}` : never;
+export type StaffSwitch = ManagerSwitch | PhotographerSwitch;
+
+/** The setting that holds a switch for a level: `managerSeesPrices` for an attendant, `photographerSeesPrices` for a photographer. */
+export function switchFor(level: AdminLevel, key: ManagerSwitch): StaffSwitch {
+  return level === "photographer" ? (key.replace(/^manager/, "photographer") as PhotographerSwitch) : key;
+}
+
+/** Every switch of both levels. */
+export const STAFF_SWITCH_KEYS: StaffSwitch[] = MANAGER_SWITCH_KEYS.flatMap((key) => [key, switchFor("photographer", key)]);
 
 /** Something a person in the admin may or may not do. */
 export type Ability =
@@ -55,7 +68,8 @@ export type Ability =
   | "editPages"
   | "publishWebsite";
 
-/** For an attendant or a photographer: true when they always may, false when never, otherwise the switch that allows it. */
+/** For an attendant or a photographer: true when they always may, false when never, otherwise the switch that allows it
+ * (the attendant's name; a photographer's is read through `switchFor`). */
 const RULE: Record<Ability, ManagerSwitch | boolean> = {
   setLabels: true,
   seeAllDays: true,
@@ -75,7 +89,7 @@ const RULE: Record<Ability, ManagerSwitch | boolean> = {
   publishWebsite: "managerPublishesWebsite",
 };
 
-export type AbilitySettings = Record<ManagerSwitch, boolean>;
+export type AbilitySettings = Record<StaffSwitch, boolean>;
 
 /** True for everyone who works in the admin: an owner, a photographer or a studio attendant. */
 export function worksInAdmin(role: string): boolean {
@@ -89,7 +103,8 @@ export function can(viewer: { role: string }, ability: Ability, settings: Abilit
   // The photographer's own schedule is theirs.
   if (ability === "setPhotographerTimes") return viewer.role === "photographer";
   const rule = RULE[ability];
-  return typeof rule === "boolean" ? rule : settings[rule] === true;
+  if (typeof rule === "boolean") return rule;
+  return settings[switchFor(viewer.role === "photographer" ? "photographer" : "manager", rule)] === true;
 }
 
 /** The roles an owner gives on the Staff page, and what each is called there. */

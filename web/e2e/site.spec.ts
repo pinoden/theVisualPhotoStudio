@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   accessibilityProblems,
   agreeToPolicies,
+  attendants,
   openNotFound,
   bookStudioFirstToPayment,
   byLabel,
@@ -917,13 +918,13 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   await expect(onScreen(page.locator(".admin-main"))).toContainText("$88");
   await expect(onScreen(page.locator(".admin-main"))).toContainText(bob.email);
 
-  // One switch: prices on. It is off by default, for attendants and photographers alike.
+  // One switch: prices on. It is off by default. Attendants and photographers have a set each (question 153).
   await page.getByRole("link", { name: "Staff", exact: true }).click();
-  const prices = page.getByRole("checkbox", { name: "See what bookings cost, and customers' payments and receipts" });
+  const prices = attendants(page).getByRole("checkbox", { name: "See what bookings cost, and customers' payments and receipts" });
   await expect(prices).not.toBeChecked();
   await prices.check();
-  await page.getByRole("button", { name: "Save what they can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
+  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
   await shot(page, "17b-admin-staff-abilities");
 
   // Staff see it the next time they look. Nothing was redeployed.
@@ -945,8 +946,8 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   // The owners switch prices off again: the manager's test below expects them off.
   await page.reload();
   await prices.uncheck();
-  await page.getByRole("button", { name: "Save what they can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
+  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
 });
 
 test("the calendar shows a day, a week and a month, one studio or all, and a booking is moved and made from it", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, isAdminLevel, MANAGER_SWITCH_KEYS, roleTitle, worksInAdmin, type Ability, type AbilitySettings } from "./abilities";
+import { can, isAdminLevel, MANAGER_SWITCH_KEYS, roleTitle, STAFF_SWITCH_KEYS, switchFor, worksInAdmin, type Ability, type AbilitySettings } from "./abilities";
 
 const ALL: Ability[] = [
   "setLabels",
@@ -19,7 +19,7 @@ const ALL: Ability[] = [
   "editPages",
   "publishWebsite",
 ];
-const every = (value: boolean) => Object.fromEntries(MANAGER_SWITCH_KEYS.map((key) => [key, value])) as AbilitySettings;
+const every = (value: boolean) => Object.fromEntries(STAFF_SWITCH_KEYS.map((key) => [key, value])) as AbilitySettings;
 const allowed = (role: string, settings: AbilitySettings) => ALL.filter((ability) => can({ role }, ability, settings));
 const RUNS_THE_CALENDAR: Ability[] = ["setLabels", "seeAllDays", "seeContact", "moveBookings", "createBookings"];
 
@@ -45,9 +45,9 @@ describe("what each level of the admin may do", () => {
     expect(allowed("photographer", every(true))).toEqual(ALL.filter((ability) => ability !== "setCreatorTimes"));
   });
 
-  it("gives the rest switch by switch, to attendants and photographers alike", () => {
-    for (const role of ["manager", "photographer"]) {
-      const only = (key: (typeof MANAGER_SWITCH_KEYS)[number]) => allowed(role, { ...every(false), [key]: true }).filter((ability) => !allowed(role, every(false)).includes(ability));
+  it("gives the rest switch by switch, each level by switches of its own", () => {
+    for (const role of ["manager", "photographer"] as const) {
+      const only = (key: (typeof MANAGER_SWITCH_KEYS)[number]) => allowed(role, { ...every(false), [switchFor(role, key)]: true }).filter((ability) => !allowed(role, every(false)).includes(ability));
       expect(only("managerSeesPrices")).toEqual(["seePrices"]);
       expect(only("managerRecordsPayments")).toEqual(["recordPayments"]);
       expect(only("managerRefunds")).toEqual(["refund"]);
@@ -58,6 +58,15 @@ describe("what each level of the admin may do", () => {
       expect(only("managerEditsPages")).toEqual(["editPages"]);
       expect(only("managerPublishesWebsite")).toEqual(["publishWebsite"]);
     }
+  });
+
+  it("keeps the two sets apart: an attendant's switch opens nothing for a photographer, nor theirs for an attendant (question 153)", () => {
+    for (const key of MANAGER_SWITCH_KEYS) {
+      expect(allowed("photographer", { ...every(false), [key]: true })).toEqual(allowed("photographer", every(false)));
+      expect(allowed("manager", { ...every(false), [switchFor("photographer", key)]: true })).toEqual(allowed("manager", every(false)));
+    }
+    expect(switchFor("photographer", "managerSeesPrices")).toBe("photographerSeesPrices");
+    expect(switchFor("manager", "managerSeesPrices")).toBe("managerSeesPrices");
   });
 
   it("treats the retired attendant of assigned days (`staff`) as a studio attendant", () => {

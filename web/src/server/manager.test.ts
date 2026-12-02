@@ -99,7 +99,12 @@ describe("what the owners' switches open for a manager", () => {
 
     await allow("managerSeesPrices");
     expect((await getAppointment(world.db, mia, nearRef, NOW))!.money).toMatchObject({ totalCents: 7800 });
-    // The same switch for a photographer.
+    // A photographer has a switch of their own (question 153): the attendants' does not open it for them.
+    expect((await getAppointment(world.db, sam, nearRef, NOW))!.money).toBeNull();
+    await allow("photographerSeesPrices");
+    expect((await getAppointment(world.db, sam, nearRef, NOW))!.money).toMatchObject({ totalCents: 7800 });
+    await allow("managerSeesPrices", false);
+    expect((await getAppointment(world.db, mia, nearRef, NOW))!.money).toBeNull();
     expect((await getAppointment(world.db, sam, nearRef, NOW))!.money).toMatchObject({ totalCents: 7800 });
   });
 

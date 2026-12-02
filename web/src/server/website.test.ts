@@ -337,10 +337,13 @@ describe("who may change the website", () => {
     }
     expect(await world.db.select().from(siteDocuments)).toEqual([]);
 
-    // Every switch on: a photographer gets what an attendant gets; a customer still nothing.
+    // The attendants' switches on: a photographer, who has switches of their own (question 153), still nothing.
     await allow("managerEditsDesign");
     await allow("managerPublishesWebsite");
-    expect(await websiteAbilities(world.db, sam)).toEqual(await websiteAbilities(world.db, mia));
+    expect(await websiteAbilities(world.db, mia)).toEqual({ editDesign: true, editPages: false, publish: true });
+    expect(await websiteAbilities(world.db, sam)).toEqual({ editDesign: false, editPages: false, publish: false });
+    await allow("photographerEditsPages");
+    expect(await websiteAbilities(world.db, sam)).toEqual({ editDesign: false, editPages: true, publish: false });
     for (const viewer of [jane]) {
       expect(await websiteAbilities(world.db, viewer)).toEqual({ editDesign: false, editPages: false, publish: false });
       expect(await saveDraft(world.db, viewer, FRAME_DOC, DEFAULT_FRAME, { basedOn: 0, now: NOW })).toMatchObject({ ok: false, reason: "forbidden" });

@@ -207,6 +207,9 @@ describe("the two levels of the admin", () => {
       money: { totalCents: 7800 },
       may: { setLabels: true, move: true },
     });
+    // A photographer's is a switch of its own (question 153).
+    expect((await getAppointment(world.db, riley, morningRef, NOW))!.money).toBeNull();
+    await allow("photographerSeesPrices");
     expect((await getAppointment(world.db, riley, morningRef, NOW))!.money).toMatchObject({ totalCents: 7800 });
 
     expect(await setLabel(world.db, sam, nextDayRef, "rescheduled", NOW)).toEqual({ ok: true, label: "rescheduled" });

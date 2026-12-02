@@ -2018,7 +2018,10 @@ button { font-family: inherit; }
 .cal-grid {
   --ppm: 1.15px; --axis: 4rem; --lane-min: 8rem;
   border: 1px solid var(--color-border); background: #fff;
-  overflow: auto; max-height: calc(100dvh - 72px - 1rem); overscroll-behavior: contain;
+  overflow: auto; max-height: calc(100dvh - 72px - 1rem);
+  /* At the grid's top or bottom the page scrolls on (the owner, 2026-12-02: "when you scrolled to the end - the page
+     should start scrolling as well"); sideways it stays in the grid, so a swipe at its edge is not the browser's Back. */
+  overscroll-behavior-y: auto; overscroll-behavior-x: contain;
 }
 .cal-head, .cal-body {
   display: grid; grid-template-columns: var(--axis) repeat(var(--days), minmax(var(--lane-min), 1fr));

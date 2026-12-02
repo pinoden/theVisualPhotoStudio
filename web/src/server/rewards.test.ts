@@ -267,7 +267,9 @@ describe("an owner corrects a customer's stamps", () => {
     expectOk(await restoreReward(world.db, mia, reward.id, "It was right after all", NOW));
     expect((await listStampChanges(world.db, JANE))[0].actor).toBe("mia@studio.test");
     expect((await listRewardChanges(world.db, JANE)).map((change) => change.actor)).toEqual(["mia@studio.test", "mia@studio.test"]);
-    // The same switch for a photographer.
+    // A photographer's is a switch of its own (question 153).
+    expect(await ask(sam)).toEqual({ ok: false, message: "You cannot change stamps." });
+    await world.db.insert(settings).values({ key: "photographerCorrectsLoyalty", value: true });
     expect(await ask(sam)).toMatchObject({ ok: true });
   });
 
