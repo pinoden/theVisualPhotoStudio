@@ -44,13 +44,13 @@ export const ADMIN_PAGES = [
     words: "home dashboard today",
     sections: [
       { label: "Refunds", href: "/admin#refunds", words: "refund money back action required processing" },
-      { label: "Set-up still needed", href: "/admin", words: "setup missing test mode" },
+      { label: "Setup needed", href: "/admin", words: "setup set-up missing test mode" },
     ],
     help: {
-      what: "The studio today at a glance: the day’s bookings, refunds waiting for you, and anything the site still needs to work for real. Nothing here changes the website.",
+      what: "Today at a glance: the day’s bookings, refunds that need attention, and anything still to set up. Nothing here changes the website.",
       where: "Only here, in the admin.",
-      when: "Always as things stand now: reload the page to see the latest.",
-      check: "The links in the cards open what they count, such as the day sheet.",
+      when: "Shows the current state. Reload to see the latest.",
+      check: "Links in each section open the details, such as the day sheet.",
     },
   },
   {

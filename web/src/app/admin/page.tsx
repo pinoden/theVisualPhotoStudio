@@ -54,9 +54,9 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
   const schedulerProblem = lastRun
     ? scheduler.fresh
       ? null
-      : `The scheduled tasks last ran ${formatInstant(lastRun)}, more than ${SCHEDULER_STALE_MINUTES} minutes ago. Until they run again, free hours, review requests, refund retries and emails wait. Check the host's scheduler.`
+      : `Scheduled tasks last ran ${formatInstant(lastRun)}, more than ${SCHEDULER_STALE_MINUTES} minutes ago. Until they run, free hours, review requests, refund retries and emails are on hold. Check the host's scheduler.`
     : process.env.NODE_ENV === "production"
-      ? "The scheduled tasks have never run. The host's scheduler must call /api/cron/tick every few minutes: until it does, free hours, review requests, refund retries and emails wait."
+      ? "Scheduled tasks have never run. The host's scheduler needs to call /api/cron/tick every few minutes. Until then, free hours, review requests, refund retries and emails are on hold."
       : null;
   const { mode: payments, problem: paymentsProblem } = resolvePayments().client;
   const sandbox = processor === "square-sandbox";
@@ -88,27 +88,27 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
 
       {otherMoney && (
         <div className="admin-card">
-          <h3>Test money and real money</h3>
+          <h3>Test mode</h3>
           <p style={{ margin: 0 }}>{otherMoney}</p>
         </div>
       )}
 
       {(payments !== "square" || sandbox || email !== "resend" || schedulerProblem) && (
         <div className="admin-card">
-          <h3>Set-up still needed</h3>
+          <h3>Setup needed</h3>
           <ul style={{ margin: 0 }}>
-            {payments === "mock" && <li>Card payments are in test mode: no card is charged. Add the Square credentials to take real payments.</li>}
+            {payments === "mock" && <li>Card payments are in test mode, so no cards are charged. Add the Square credentials to take real payments.</li>}
             {sandbox && (
               <li>
-                Card payments go to Square&apos;s sandbox: no real card is charged. Set the live account&apos;s credentials to take
-                real payments.
+                Card payments go to Square&apos;s test sandbox, so no real cards are charged. Add the live account&apos;s credentials
+                to take real payments.
               </li>
             )}
             {payments === "disabled" && (
-              <li>{paymentsProblem ?? "No card processor is configured, so paid bookings are refused. Add the Square credentials."}</li>
+              <li>{paymentsProblem ?? "No card processor is set up, so paid bookings can't be made. Add the Square credentials."}</li>
             )}
-            {email === "log" && <li>Emails are written to the server log instead of being sent. Add an email service to send them.</li>}
-            {email === null && <li>No email service is configured, so emails (including sign-in codes) wait unsent.</li>}
+            {email === "log" && <li>Emails are saved to the server log instead of being sent. Add an email service to send them.</li>}
+            {email === null && <li>No email service is set up, so emails (including sign-in codes) aren&apos;t being sent.</li>}
             {schedulerProblem && <li>{schedulerProblem}</li>}
           </ul>
         </div>
@@ -121,9 +121,9 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
             <section id="refunds-action-required" aria-labelledby="refunds-action-required-title">
               <h4 id="refunds-action-required-title">Action required</h4>
               <p style={{ fontSize: ".875rem" }}>
-                Bookings paid for more than they cost now, after the studio moved or changed them. The client was told the difference
-                will be refunded. Nothing sends it by itself: open the booking and press &ldquo;Refund the remaining credit&rdquo;
-                under Payment.
+                Bookings where the client overpaid after staff rescheduled or changed them. The client was told they&apos;ll get the
+                difference back. This isn&apos;t automatic: open the booking and use &ldquo;Refund the remaining credit&rdquo; under
+                Payment.
               </p>
               <div className="data-table-wrap">
                 <table className="data-table">
@@ -155,8 +155,8 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
             <section id="refunds-processing" aria-labelledby="refunds-processing-title">
               <h4 id="refunds-processing-title">Processing</h4>
               <p style={{ fontSize: ".875rem" }}>
-                Refunds the site sends by itself that have not gone through yet. A failed one is tried again automatically. If one keeps
-                failing, refund it in Square, then press &ldquo;Refunded it in Square&rdquo; so the site stops trying.
+                Automatic refunds that haven&apos;t gone through yet. Failed refunds are retried automatically. If one keeps failing,
+                refund it in Square, then click &ldquo;Refunded it in Square&rdquo; so the site stops retrying.
               </p>
               <div className="data-table-wrap">
               <table className="data-table">
@@ -184,7 +184,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
                             <summary style={{ cursor: "pointer" }}>Refunded it in Square</summary>
                             <form action={recordRefundMadeInSquareAction} style={{ marginTop: ".5rem" }}>
                               <input type="hidden" name="refundId" value={p.refundId} />
-                              <p style={{ fontSize: ".8rem", margin: "0 0 .4rem" }}>Only once the money was sent back in Square.</p>
+                              <p style={{ fontSize: ".8rem", margin: "0 0 .4rem" }}>Only after you&apos;ve refunded it in Square.</p>
                               <button type="submit" className="btn btn-dark btn-small">
                                 Yes, I refunded {formatCents(p.amountCents)} in Square
                               </button>

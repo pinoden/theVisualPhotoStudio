@@ -20,29 +20,29 @@ const NEW_BOOKINGS = "At once, for bookings made from then on. Bookings already 
 export const SECTION_HELP: Record<string, SectionHelp[]> = {
   "/admin": [
     {
-      match: "Set-up still needed",
+      match: "Setup needed",
       help: {
-        what: "What the site still lacks to work for real: card payments in test mode, emails that are not sent yet, and the like. Nothing to change here.",
-        where: "Only here. Clients see the result: no real card charged while payments are in test mode, no email while the email service is missing.",
-        when: "The card goes away by itself once what it names is set up.",
-        check: "Reload this page after the set-up: the line is gone.",
+        what: "What still needs setting up before the site is fully live, such as test-mode payments or unsent emails. Nothing to change here.",
+        where: "Only here. Clients notice the effects: no real charges in test mode, no emails without an email service.",
+        when: "This box disappears once everything is set up.",
+        check: "Reload this page after setup: the line is gone.",
       },
     },
     {
       match: /^Refunds/,
       help: {
-        what: "Refunds the site could not make by itself, or that must be given back by hand (a booking paid at the studio and cancelled in time).",
-        where: "Only here, and in the email the studio got about each.",
-        when: "Each stays here until it is dealt with.",
-        check: "Open the booking: its payment summary shows the refund once it is made.",
+        what: "Refunds the site couldn’t make automatically, or that need to be done by hand (like a booking paid in the studio and canceled in time).",
+        where: "Only here, and in the email the studio received about each one.",
+        when: "Each stays here until it’s handled.",
+        check: "Open the booking: its payment summary shows the refund once it’s done.",
       },
     },
     {
-      match: "Test money and real money",
+      match: "Test mode",
       help: {
-        what: "Whether card payments are real or in Square’s test mode.",
+        what: "Whether card payments are real or in test mode.",
         where: "The payment step of every booking page.",
-        when: "As the site is set up: it changes only with the keys on the host.",
+        when: "Changes only when the payment keys on the host change.",
         check: "In test mode no real card is charged.",
       },
     },
