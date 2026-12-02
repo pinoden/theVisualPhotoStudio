@@ -269,10 +269,10 @@ test("a visitor's message reaches the owner, who can reply straight to the visit
   // The owners choose the inbox the messages go to (their note of 2026-11-22: hello@), and can go back to the default.
   await signIn(page, INBOX_OWNER, "/admin/settings");
   const inbox = onScreen(page.locator("#contact-inbox"));
-  await expect(inbox).toContainText(`Empty, so they go where the site's notices go: ${OWNER}.`);
-  await byLabel(page, "Send them to").fill("Front.Desk@Studio.test");
-  await page.getByRole("button", { name: "Save the address" }).click();
-  await expect(byText(page, "Saved. Messages from the contact form now go to front.desk@studio.test.")).toBeVisible();
+  await expect(inbox).toContainText(`Empty, so they go to the site's notification address: ${OWNER}.`);
+  await byLabel(page, "Send to").fill("Front.Desk@Studio.test");
+  await page.getByRole("button", { name: "Save email" }).click();
+  await expect(byText(page, "Saved. Contact form messages will go to front.desk@studio.test.")).toBeVisible();
   await page.goto("/contact");
   await byLabel(page, "Your name").fill("Vera Visitor");
   await byLabel(page, "Email address").fill("vera.e2e@example.com");
@@ -282,13 +282,13 @@ test("a visitor's message reaches the owner, who can reply straight to the visit
   await expect(page.getByRole("heading", { name: "Message Sent" })).toBeVisible();
   expect((await latestEmail(page, "contact_message", "front.desk@studio.test")).body).toContain("And do you have a makeup station?");
   await page.goto("/admin/settings");
-  await byLabel(page, "Send them to").fill("not an address");
-  await byLabel(page, "Send them to").evaluate((input: HTMLInputElement) => (input.type = "text"));
-  await page.getByRole("button", { name: "Save the address" }).click();
-  await expect(byText(page, "Not saved: that is not an email address.")).toBeVisible();
-  await byLabel(page, "Send them to").fill("");
-  await page.getByRole("button", { name: "Save the address" }).click();
-  await expect(byText(page, "Saved. Messages from the contact form go where the site's notices go.")).toBeVisible();
+  await byLabel(page, "Send to").fill("not an address");
+  await byLabel(page, "Send to").evaluate((input: HTMLInputElement) => (input.type = "text"));
+  await page.getByRole("button", { name: "Save email" }).click();
+  await expect(byText(page, "Not saved: please enter a valid email address.")).toBeVisible();
+  await byLabel(page, "Send to").fill("");
+  await page.getByRole("button", { name: "Save email" }).click();
+  await expect(byText(page, "Saved. Contact form messages will go to the site's notification address.")).toBeVisible();
 });
 
 test("the booking screen can be used from the keyboard", async ({ page }) => {
@@ -1034,6 +1034,8 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(page).not.toHaveURL(/open=/);
   // Book Another Appointment: a new booking for the same client, with their details filled in.
   await page.getByRole("link", { name: /Bob Brown/ }).click();
+  // Settled first: a press while the development server compiles is lost (the calendar test, twice on 2026-12-02).
+  await requestsSettled(page);
   await popup.getByRole("link", { name: "Book Another Appointment" }).click();
   await expect(byText(page, "Another appointment for Bob Brown: their details are filled in below.")).toBeVisible();
   await page.getByRole("checkbox", { name: "Studio Paris" }).check();
@@ -1070,6 +1072,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(page).toHaveURL(/#change$/);
   const change = page.getByRole("form", { name: "Change the booking" });
   await byLabel(change, "Extra guest ($5 each)").fill("1");
+  await requestsSettled(page);
   await change.getByRole("button", { name: "Save the change" }).click();
   await expect(byText(page, /^Booking changed: \$\d+ instead of \$\d+\. Still to pay: \$5\. Record it, or email a payment link, under Payment\. The client has been emailed\.$/)).toBeVisible();
   const changedMail = await latestEmail(page, "booking_changed", bob.email);
@@ -2087,8 +2090,8 @@ test("the owner sets how to get in, and only a customer with a confirmed booking
   expect(Math.max(...labels)).toBeGreaterThan(Math.min(...labels) * 1.5); // some label takes two lines
   for (const a of tops) for (const b of tops) if (Math.abs(a - b) < 40) expect(Math.abs(a - b)).toBeLessThan(1);
   await shot(page, "05x-settings-level");
-  await byLabel(page, "How customers get into the building").fill(GETTING_IN);
-  await page.getByRole("button", { name: "Save getting-in text" }).click();
+  await byLabel(page, "How clients get into the building").fill(GETTING_IN);
+  await page.getByRole("button", { name: "Save instructions" }).click();
   await expect(byText(page, /Saved\. New confirmation emails/)).toBeVisible();
 
   // Public pages say that the email explains it, and never contain the text itself. (The code alone, 4821, can
@@ -2692,10 +2695,10 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   // Loyalty switched off and on again starts every client's stamps over, and the free hours they hold stay valid
   // (the owner's answer of 2026-11-17). The fee for a further reschedule is on the same page, in dollars.
   await page.goto("/admin/settings");
-  await expect(byLabel(page, "Fee for each further reschedule ($)")).toHaveValue("20");
+  await expect(byLabel(page, "Fee for each extra reschedule ($)")).toHaveValue("20");
   // How long the copies of emails and the sign-in records are kept (the owner's answer of 2026-11-21).
-  await expect(byLabel(page, "Keep email copies and sign-in records for (years)")).toHaveValue("5");
-  const loyaltySwitch = page.getByRole("checkbox", { name: /Email a free hour to customers/ });
+  await expect(byLabel(page, "Keep email and sign-in history (years)")).toHaveValue("5");
+  const loyaltySwitch = page.getByRole("checkbox", { name: /Turn on the loyalty program/ });
   await expect(loyaltySwitch).toBeChecked();
   // The page settled before the box is changed: a press on a form not yet started, or one the development server
   // reloads while compiling, loses the save's message ("Settings saved." not shown once on master, 2026-11-30).
@@ -2707,13 +2710,13 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await expect(onScreen(page.locator("#loyalty"))).toContainText("Loyalty is switched off in Settings, so no stamps are counted and none can be changed.");
   await page.goto("/admin/settings");
   await expect(loyaltySwitch).not.toBeChecked();
-  await expect(byText(page, /Stamps are counted from/)).toHaveCount(0);
+  await expect(byText(page, /Stamps count from/)).toHaveCount(0);
   await requestsSettled(page);
   await loyaltySwitch.check();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, "Settings saved.")).toBeVisible();
-  await expect(byText(page, /Free hours already\s+sent stay valid\. Stamps are counted from \w+, \w+ \d+, \d{4}, \d+:\d\d [AP]M\./)).toBeVisible();
-  await expect(byLabel(page, "Fee for each further reschedule ($)")).toHaveValue("20");
+  await expect(byText(page, /Free hours already\s+sent stay valid\. Stamps count from \w+, \w+ \d+, \d{4}, \d+:\d\d [AP]M\./)).toBeVisible();
+  await expect(byLabel(page, "Fee for each extra reschedule ($)")).toHaveValue("20");
   // Saved, not only said: the box is still ticked when the page is read again.
   await page.reload();
   await expect(loyaltySwitch).toBeChecked();

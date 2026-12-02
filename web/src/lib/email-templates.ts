@@ -251,7 +251,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "review_request",
     title: "After a visit: review request and stamps",
     group: "Bookings",
-    when: "24 hours after a visit ends, once the visit is marked completed. It says the client's stamps when the visit earned one (Settings → Loyalty).",
+    when: "24 hours after a visit ends, once the visit is marked completed. It says the client's stamps when the visit earned one (Settings → Loyalty program).",
     subject: "How was your visit to {{studio_name}}?",
     body: lines(
       "Hi {{name}},",
@@ -668,7 +668,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "loyalty_code",
     title: "Free hour earned",
     group: "Codes and signing in",
-    when: "When a client's visits earn a free hour (Settings → Loyalty).",
+    when: "When a client's visits earn a free hour (Settings → Loyalty program).",
     subject: "You have earned a free hour in the studio",
     body: lines(
       "Hi {{name}},",

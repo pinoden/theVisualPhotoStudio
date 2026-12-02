@@ -389,25 +389,25 @@ export const ADMIN_PAGES = [
     group: "Team & settings",
     words: "rules notice cancel reschedule loyalty records switches",
     sections: [
-      { label: "Booking rules", href: "/admin/settings#booking", words: "notice advance minimum horizon start times reminder" },
-      { label: "Cancelling and rescheduling", href: "/admin/settings#cancelling-and-rescheduling", words: "cancellation refund credit late fee" },
-      { label: "Loyalty", href: "/admin/settings#loyalty", words: "free hour stamps regular" },
+      { label: "Booking rules", href: "/admin/settings#booking", words: "notice advance minimum horizon start times reminder guests" },
+      { label: "Cancellations and rescheduling", href: "/admin/settings#cancellations-and-rescheduling", words: "cancel cancelling refund credit late fee" },
+      { label: "Loyalty program", href: "/admin/settings#loyalty-program", words: "free hour stamps regular" },
       { label: "Membership rules", href: "/admin/settings#memberships", words: "weekend hours back" },
       { label: "Records", href: "/admin/settings#records", words: "delete keep years privacy" },
       { label: "Getting in", href: "/admin/settings#getting-in", words: "door code directions arrival building" },
-      { label: "Messages from the contact form", href: "/admin/settings#contact-inbox", words: "contact inbox email" },
+      { label: "Contact form messages", href: "/admin/settings#contact-inbox", words: "contact inbox email" },
     ],
     help: {
-      what: "The studio’s rules: how far ahead clients can book, cancelling and rescheduling, loyalty, memberships, records, the arrival instructions and where the contact form’s messages go.",
-      where: "The booking page and its policies, clients’ accounts and the emails that quote a rule. The FAQ and Policies pages show some of them.",
-      when: "At once, for bookings made from then on. A booking already made keeps the terms it was made under.",
-      check: "Start a booking on /book: its policies step says the rules as they are now.",
+      what: "The studio’s rules: booking notice, cancellations and rescheduling, loyalty, memberships, records, building access, the Book page message, and where contact form messages go.",
+      where: "The booking pages and their policies step, client accounts, and emails. The FAQ and Policies pages show some of these figures.",
+      when: "Right away, for new bookings. Existing bookings keep the rules they were made under.",
+      check: "Start a booking on /book: the policies step shows the current rules.",
     },
   },
 ] as const satisfies readonly AdminPage[];
 
 
-/** The anchor of a section named by its heading: "Cancelling and rescheduling" is "cancelling-and-rescheduling". */
+/** The anchor of a section named by its heading: "Cancellations and rescheduling" is "cancellations-and-rescheduling". */
 export const anchorOf = (heading: string) =>
   heading
     .toLowerCase()

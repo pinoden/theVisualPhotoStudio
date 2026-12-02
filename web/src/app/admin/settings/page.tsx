@@ -90,37 +90,37 @@ function SettingsGrid({ fields, settings }: { fields: SettingField[]; settings: 
 function CancellingAndRescheduling({ fields, settings }: { fields: SettingField[]; settings: SettingsValues }) {
   return (
     <>
-      <h4 className="settings-part">Cancelling</h4>
+      <h4 className="settings-part">Cancellations</h4>
       <SettingsGrid fields={fields.filter((field) => field.part === "cancel")} settings={settings} />
       <label className="settings-switch">
-        <input type="checkbox" name="cancelCodeEnabled" defaultChecked={settings.cancelCodeEnabled} /> Give a credit code for a late cancellation
+        <input type="checkbox" name="cancelCodeEnabled" defaultChecked={settings.cancelCodeEnabled} /> Give credit for late cancellations
       </label>
       <SwitchHelp
-        on="a client who cancels after the refund window, but before the credit code hours above, gets what they paid as a credit code."
-        off="a late cancellation gets nothing back."
+        on="clients who cancel after the refund window, but before the late cancellation deadline above, get their payment back as credit."
+        off="late cancellations get nothing back."
       />
       <label className="settings-switch">
-        <input type="checkbox" name="lateCancelKeepsCode" defaultChecked={settings.lateCancelKeepsCode} /> Give back a discount code, free hour or
-        studio credit after any cancellation
+        <input type="checkbox" name="lateCancelKeepsCode" defaultChecked={settings.lateCancelKeepsCode} /> Return discount codes, free hours and
+        credit on any cancellation
       </label>
       <SwitchHelp
-        on="whatever the client booked with comes back, however late they cancel."
-        off="it comes back only when they cancel within the refund window. For studio credit, they are asked to contact you."
-        note="When the studio cancels, it always comes back."
+        on="the code, free hour or credit the client used is returned, no matter how late they cancel."
+        off="it's returned only if they cancel within the refund window. For credit, they're asked to contact the studio."
+        note="If the studio cancels, it's always returned."
       />
       <h4 className="settings-part">Rescheduling</h4>
       <SettingsGrid fields={fields.filter((field) => field.part === "reschedule")} settings={settings} />
       <label className="settings-switch">
-        <input type="checkbox" name="weekdayCodeOnWeekdays" defaultChecked={settings.weekdayCodeOnWeekdays} /> A weekday studio rental can only be moved
-        to another weekday
+        <input type="checkbox" name="weekdayCodeOnWeekdays" defaultChecked={settings.weekdayCodeOnWeekdays} /> Weekday rentals can only be
+        rescheduled to a weekday
       </label>
       <SwitchHelp
-        on="the reschedule code from a weekday rental works Monday to Friday, not on holidays (Prices, “Holidays and special dates”)."
-        off="every reschedule code works on any day."
-        note="Weekend bookings and sessions can always move to any day."
+        on="a reschedule code from a weekday rental works Monday to Friday only, not on holidays (set under Prices → Holidays and special dates)."
+        off="reschedule codes work on any day."
+        note="Weekend bookings and photography or content sessions can always be rescheduled to any day."
       />
       <p className="switch-note settings-part-note">
-        Each booking keeps the rules that were in force when it was made. You can always move, change, cancel or refund any booking yourself from the
+        Each booking follows the rules in place when it was made. Staff can always reschedule, change, cancel or refund any booking from the
         calendar, whatever these settings say.
       </p>
     </>
@@ -137,24 +137,24 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
   return (
     <AdminFrame active="/admin/settings" title="Settings" query={await searchParams}>
       <form action={saveContactInboxAction} className="admin-card" id="contact-inbox">
-        <h3>Messages from the contact form</h3>
+        <h3>Contact form messages</h3>
         <label className="form-label" htmlFor="contactInbox">
-          Send them to
+          Send to
         </label>
         <input id="contactInbox" name="contactInbox" type="email" className="form-control" maxLength={200} defaultValue={inbox} autoComplete="off" />
         <div style={{ fontSize: ".78rem", margin: ".25rem 0 1rem" }}>
-          The inbox that gets what visitors write on the Contact page, such as hello@. A reply goes straight to the
-          visitor. {inbox ? `Now: ${inbox}.` : notices ? `Empty, so they go where the site's notices go: ${notices}.` : "Empty, and no address for the site's notices is set: messages cannot be sent."}
+          Where messages from the Contact page are sent, such as hello@. Replying answers the visitor directly.{" "}
+          {inbox ? `Currently: ${inbox}.` : notices ? `Empty, so they go to the site's notification address: ${notices}.` : "Empty, and no notification address is set, so messages can't be sent."}
         </div>
         <button type="submit" className="btn btn-dark btn-small">
-          Save the address
+          Save email
         </button>
       </form>
 
       <form action={saveAccessInstructionsAction} className="admin-card" id="getting-in">
         <h3>Getting in</h3>
         <label className="form-label" htmlFor="accessInstructions">
-          How customers get into the building
+          How clients get into the building
         </label>
         <textarea
           id="accessInstructions"
@@ -165,27 +165,26 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
           defaultValue={access}
         />
         <div style={{ fontSize: ".78rem", margin: ".25rem 0 1rem" }}>
-          For example the code for the building door and the floor. Customers with a confirmed booking get it in
-          their confirmation email and see it on their booking page until their visit ends. It is never shown on a
-          public page. Leave it empty to send nothing.
+          For example, the door code and which floor. Clients see it in their confirmation email and on their booking
+          page until their visit ends. It never appears on public pages. Leave empty to send nothing.
         </div>
         <button type="submit" className="btn btn-dark btn-small">
-          Save getting-in text
+          Save instructions
         </button>
       </form>
 
       <form action={saveBookingWelcomeAction} className="admin-card" id="book-page-note">
-        <h3>Note on the Book page</h3>
+        <h3>Book page message</h3>
         <label className="form-label" htmlFor="bookingWelcome">
-          The note at the top of the Book page
+          Message at the top of the Book page
         </label>
         <textarea id="bookingWelcome" name="bookingWelcome" className="form-control" rows={6} maxLength={BOOKING_WELCOME_MAX} defaultValue={welcome} />
         <div style={{ fontSize: ".78rem", margin: ".25rem 0 1rem" }}>
-          The first line is its heading; the rest are its paragraphs, with an empty line between two. Every visitor of
-          the Book page sees it above the booking steps. Leave it empty to show no note.
+          The first line is the heading. Separate paragraphs with a blank line. Shown above the booking steps. Leave
+          empty to show nothing.
         </div>
         <button type="submit" className="btn btn-dark btn-small">
-          Save the note
+          Save message
         </button>
       </form>
 
@@ -193,29 +192,29 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
         {SETTING_GROUPS.map((group) => (
           <div className="admin-card" key={group.title} id={anchorOf(group.title)}>
             <h3>{group.title}</h3>
-            {group.title.startsWith("Loyalty") && (
+            {group.title === "Loyalty program" && (
               <>
                 <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
-                  <input type="checkbox" name="loyaltyEnabled" defaultChecked={settings.loyaltyEnabled} /> Email a free
-                  hour to customers when their visits have earned one
+                  <input type="checkbox" name="loyaltyEnabled" defaultChecked={settings.loyaltyEnabled} /> Turn on
+                  the loyalty program
                 </label>
                 <SwitchHelp
-                  on="a free hour is emailed when a client's visits earn one."
-                  off="none is sent. Switched on again, every client's stamps start from nothing."
-                  note={<>Free hours already sent stay valid.{settings.loyaltyStartedAt && <> Stamps are counted from {formatInstant(new Date(settings.loyaltyStartedAt))}.</>}</>}
+                  on="clients earn stamps and get a free hour by email when they reach the number of visits below."
+                  off="no stamps or free hours. If turned back on, everyone's stamps start over at zero."
+                  note={<>Free hours already sent stay valid.{settings.loyaltyStartedAt && <> Stamps count from {formatInstant(new Date(settings.loyaltyStartedAt))}.</>}</>}
                 />
               </>
             )}
             {group.title === "Memberships" && (
               <>
                 <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
-                  <input type="checkbox" name="memberWeekendDifference" defaultChecked={settings.memberWeekendDifference} /> At
-                  weekends, members pay the difference to the weekend price
+                  <input type="checkbox" name="memberWeekendDifference" defaultChecked={settings.memberWeekendDifference} /> Members
+                  pay the weekend difference
                 </label>
-                <SwitchHelp on="their hours cover the weekday price; they pay the rest of the weekend price." off="their hours cover weekend time in full." />
+                <SwitchHelp on="membership hours cover the weekday price, and members pay the difference on weekends." off="membership hours cover weekends in full." />
               </>
             )}
-            {group.title === "Cancelling and rescheduling" ? (
+            {group.title === "Cancellations and rescheduling" ? (
               <CancellingAndRescheduling fields={group.fields} settings={settings} />
             ) : (
               <SettingsGrid fields={group.fields} settings={settings} />
@@ -228,7 +227,7 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
         </button>
       </form>
       <p style={{ fontSize: ".8rem", marginTop: "1rem" }}>
-        The discount for booking several studios together is on the Prices page.
+        The multi-studio discount is on the Prices page.
       </p>
     </AdminFrame>
   );

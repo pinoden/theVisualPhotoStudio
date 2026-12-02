@@ -582,14 +582,14 @@ export async function saveSettingsAction(formData: FormData): Promise<void> {
     const value = intInRange(text(formData, key), 0, 100000);
     if (value === null || !(await saveSetting(db, key, value))) {
       const [min, max] = NUMBER_SETTING_RANGES[key];
-      rejected.push(`${settingLabel(key)} is a whole number from ${min} to ${max}`);
+      rejected.push(`${settingLabel(key)} must be a whole number from ${min} to ${max}`);
     }
   }
   for (const key of MONEY_SETTINGS) {
     const cents = dollarsToCents(text(formData, key));
     if (cents === null || !(await saveSetting(db, key, cents))) {
       const [min, max] = MONEY_SETTING_RANGES[key];
-      rejected.push(`${settingLabel(key)} is an amount from ${formatCents(min)} to ${formatCents(max)}`);
+      rejected.push(`${settingLabel(key)} must be between ${formatCents(min)} and ${formatCents(max)}`);
     }
   }
   // Loyalty has a switch of its own: switching it on after it was off starts the stamps over (`switchLoyalty`).
@@ -600,7 +600,7 @@ export async function saveSettingsAction(formData: FormData): Promise<void> {
   await saveSetting(db, "cancelCodeEnabled", formData.get("cancelCodeEnabled") !== null);
   updateTag(CATALOG_TAG);
   if (rejected.length > 0) {
-    failed("/admin/settings", `Not saved: ${rejected.join("; ")}. Everything else was saved.`);
+    failed("/admin/settings", `Not saved: ${rejected.join("; ")}. All other settings were saved.`);
   }
   done("/admin/settings", "Settings saved.");
 }
@@ -608,10 +608,10 @@ export async function saveSettingsAction(formData: FormData): Promise<void> {
 export async function saveContactInboxAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/settings");
   const inbox = text(formData, "contactInbox");
-  if (!(await saveContactInbox(await getDb(), inbox))) failed("/admin/settings", "Not saved: that is not an email address.");
+  if (!(await saveContactInbox(await getDb(), inbox))) failed("/admin/settings", "Not saved: please enter a valid email address.");
   done(
     "/admin/settings",
-    inbox.trim() === "" ? "Saved. Messages from the contact form go where the site's notices go." : `Saved. Messages from the contact form now go to ${inbox.trim().toLowerCase()}.`,
+    inbox.trim() === "" ? "Saved. Contact form messages will go to the site's notification address." : `Saved. Contact form messages will go to ${inbox.trim().toLowerCase()}.`,
   );
 }
 
@@ -619,24 +619,24 @@ export async function saveBookingWelcomeAction(formData: FormData): Promise<void
   await requireOwner("/admin/settings");
   const welcome = text(formData, "bookingWelcome");
   if (!(await saveBookingWelcome(await getDb(), welcome))) {
-    failed("/admin/settings", `Not saved: the text is longer than ${BOOKING_WELCOME_MAX} characters.`);
+    failed("/admin/settings", `Not saved: the message can be up to ${BOOKING_WELCOME_MAX} characters.`);
   }
   updateTag(CATALOG_TAG);
-  done("/admin/settings", welcome === "" ? "Saved. The Book page shows no note now." : "Saved. The Book page shows the new note.");
+  done("/admin/settings", welcome === "" ? "Saved. The Book page no longer shows a message." : "Saved. The Book page shows the new message.");
 }
 
 export async function saveAccessInstructionsAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/settings");
   const instructions = text(formData, "accessInstructions");
   if (!(await saveAccessInstructions(await getDb(), instructions))) {
-    failed("/admin/settings", `Not saved: the text is longer than ${ACCESS_INSTRUCTIONS_MAX} characters.`);
+    failed("/admin/settings", `Not saved: the text can be up to ${ACCESS_INSTRUCTIONS_MAX} characters.`);
   }
   updateTag(CATALOG_TAG); // the guest information page says whether this is sent
   done(
     "/admin/settings",
     instructions === ""
-      ? "Saved. No getting-in text is sent or shown any more."
-      : "Saved. New confirmation emails and the page of every confirmed booking that has not ended now show it.",
+      ? "Saved. Clients will no longer see building access instructions."
+      : "Saved. New confirmation emails and upcoming bookings' pages now show these instructions.",
   );
 }
 
