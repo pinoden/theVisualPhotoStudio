@@ -1061,7 +1061,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(page).toHaveURL(new RegExp(`/admin/calendar\\?.*date=${NEAR}.*open=VS-`));
   await expect(popup).toContainText("2:00 PM - 3:00 PM");
   await expect(popup.getByRole("heading", { name: "Reschedule", exact: true })).toHaveCount(0);
-  await popup.getByRole("link", { name: "Edit" }).click();
+  await popup.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Bob Brown", level: 1 })).toBeVisible();
   await expect(onScreen(page.locator(".admin-card h3 .status-badge"))).toHaveText("Rescheduled");
   await expect(page.getByRole("row", { name: /Confirmed → Rescheduled/ })).toContainText("Moved from");
@@ -1154,7 +1154,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
 
   // Jane booked this day with her dog, and the dog is not coming: the owner returns the pet fee as studio credit.
   await page.getByRole("link", { name: /Jane Smith/ }).click();
-  await page.getByRole("dialog", { name: /Jane Smith/ }).getByRole("link", { name: "Edit" }).click();
+  await page.getByRole("dialog", { name: /Jane Smith/ }).getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Jane Smith", level: 1 })).toBeVisible();
   await expect(byText(page, /Pet fee: \$40\. It isn’t refundable to a card\./)).toBeVisible();
   const appointmentPath = new URL(page.url()).pathname;
@@ -1648,7 +1648,7 @@ test("the owners write a seasonal question and an agreement, a client answers an
   expect([allPdf.status(), allPdf.headers()["content-type"], (await allPdf.body()).subarray(0, 5).toString("latin1")]).toEqual([200, "application/pdf", "%PDF-"]);
   // A new version later: the booking keeps the one its client read.
   await page.goto("/admin/forms");
-  await page.locator("#agreements").getByRole("row", { name: /Equipment terms/ }).getByRole("link", { name: "Edit" }).click();
+  await page.locator("#agreements").getByRole("row", { name: /Equipment terms/ }).getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Change Equipment terms" })).toBeVisible();
   await expect(byLabel(page, "Text")).toHaveValue("Please handle the lights and stands with care.\n\nTell us at once if anything breaks.");
   await byLabel(page, "Text").fill("Please handle the lights and stands with care. A damaged stand costs $40.");
@@ -2777,7 +2777,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   const janesWords = (await janes.textContent()) ?? "";
   expect(janesWords).toContain("Jane Smith");
   expect(janesWords).not.toContain("$");
-  await janes.getByRole("link", { name: "Edit" }).click();
+  await janes.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Jane Smith", level: 1 })).toBeVisible();
   const appointment = onScreen(page.locator(".admin-main"));
   await expect(appointment).toContainText(jane.email);

@@ -95,7 +95,7 @@ test("a payment link is paid with the Fake Payment button", async ({ page }) => 
   await page.getByRole("button", { name: "Book for the client" }).click();
   await expect(page.getByRole("heading", { name: "Lee Link" })).toBeVisible();
   await page.getByRole("button", { name: /^Email a payment link for/ }).click();
-  await expect(byText(page, /A payment link for .* was emailed to the client\./)).toBeVisible();
+  await expect(byText(page, /Payment link for .* emailed to the client\./)).toBeVisible();
   const mail = await latestEmail(page, "payment_link", "lee.link.e2e@example.com");
   const payPath = new URL(/https?:\/\/\S+\/pay\/[0-9a-f-]{36}/.exec(mail.body)![0]).pathname;
 

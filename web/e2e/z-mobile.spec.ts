@@ -703,7 +703,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   expect(await hardToTouch(page), "an appointment's pop-up: hard to use by touch").toEqual([]);
   expect(await tooSmallToRead(page), "an appointment's pop-up: text too small").toEqual([]);
   await shot(page, "m-390-appointment-popup");
-  await popup.getByRole("link", { name: "Edit" }).click();
+  await popup.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Mia Mobile", level: 1 })).toBeVisible();
   await expectFits(page, "an appointment");
   await shot(page, "m-390-appointment");
@@ -728,7 +728,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   expect(await hardToTouch(page), "the form that marks a booking as paid: hard to use by touch").toEqual([]);
   await shot(page, "m-390-mark-as-paid");
   await page.getByRole("button", { name: "Email a payment link for $68" }).click();
-  await expect(byText(page, /A payment link for \$68 was emailed to the client\./)).toBeVisible();
+  await expect(byText(page, /Payment link for \$68 emailed to the client\./)).toBeVisible();
   await expect(onScreen(page.locator("#payment-link"))).toContainText("Not paid yet.");
   await expectFits(page, "an appointment with an open payment link");
   expect(await hardToTouch(page), "the payment link's buttons: hard to use by touch").toEqual([]);
