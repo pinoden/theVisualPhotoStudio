@@ -83,8 +83,8 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
       <div className="admin-card" id="code-check">
         <h3>Check a code&rsquo;s balance</h3>
         <p style={{ fontSize: ".875rem" }}>
-          Any code of the site: studio credit, a reschedule code, a free hour, a discount or a membership. Checking spends
-          nothing. Clients can check their own on the booking page.
+          Look up any code: studio credit, reschedule code, free hour, discount or membership. Checking doesn&rsquo;t use
+          it. Clients can check their own on the booking page.
         </p>
         <form action="/admin/codes#code-check" className="admin-form-row" style={{ marginBottom: 0 }}>
           <div className="form-group">
@@ -171,8 +171,8 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
           <fieldset className="admin-fieldset code-days">
             <legend className="form-label">Booking days (optional)</legend>
             <p className="code-days-help">
-              The days a booking with this code may be on: a season, some days of the week, not on holidays. &ldquo;Valid for&rdquo; is how long
-              clients can enter it; a client who books outside these days is told which days it is for, and keeps the code.
+              Limit which dates the code can be used for: a season, certain days of the week, or no holidays. &ldquo;Expires&rdquo; is how long clients
+              can enter it. If a client picks a date outside these days, they&rsquo;re told which days it&rsquo;s for and keep the code.
             </p>
             <div className="admin-form-row" style={{ marginBottom: ".5rem" }}>
               <div className="form-group">
@@ -202,7 +202,7 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
           </fieldset>
           {/* The studios, bundles and lengths it is for (item 21). Nothing ticked: any. */}
           <fieldset className="admin-fieldset code-for">
-            <legend className="form-label">For (optional: nothing ticked is any)</legend>
+            <legend className="form-label">Applies to (optional, none checked = all)</legend>
             <div role="group" aria-label="Studios and bundles the code is for" className="code-for-list">
               {studioChoices.map((choice) => (
                 <label key={choice.key} className="admin-check">
@@ -226,7 +226,7 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
 
       <div className="admin-card" id="pet-fee-credit">
         <h3>Return a pet fee as studio credit</h3>
-        <p>Use this once you know the pet did not attend. The client receives the credit code by email.</p>
+        <p>Use this once you know the pet didn&rsquo;t come. The client gets the credit code by email.</p>
         <form action={petCreditAction} className="admin-form-row" style={{ marginBottom: 0 }}>
           <div className="form-group">
             <label className="form-label" htmlFor="pet-credit-booking">Booking reference</label>
