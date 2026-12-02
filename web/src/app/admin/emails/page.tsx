@@ -40,8 +40,8 @@ async function EmailList({ searchParams }: Pick<PageProps<"/admin/emails">, "sea
         inserted into each email.
       </p>
       <p className="admin-intro">
-        &ldquo;Sent&rdquo;: an email that is not essential can be turned off, and nothing is sent in its place. Those marked
-        &ldquo;Always&rdquo; are what a client needs for their booking, their payments and signing in.
+        Optional emails can be turned off. Emails marked &ldquo;Always&rdquo; are required for bookings, payments and
+        signing in, and can&apos;t be turned off.
       </p>
       {TEMPLATE_GROUPS.map((group) => (
         <div className="admin-card" key={group} id={anchorOf(group)}>
@@ -51,9 +51,9 @@ async function EmailList({ searchParams }: Pick<PageProps<"/admin/emails">, "sea
               <thead>
                 <tr>
                   <th>Email</th>
-                  <th>When it is sent</th>
-                  <th>Wording</th>
-                  <th>Sent</th>
+                  <th>Sent when</th>
+                  <th>Template</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>

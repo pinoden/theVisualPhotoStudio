@@ -119,7 +119,7 @@ export function EmailTemplateEditor(props: {
         </div>
         {problems.length > 0 && (
           <div className="flash flash-error" role="alert">
-            This wording cannot be sent:
+            Please fix the following:
             <ul className="email-problems">
               {problems.map((problem) => (
                 <li key={problem}>{problem}</li>
@@ -140,24 +140,24 @@ export function EmailTemplateEditor(props: {
           {state.own &&
             (confirming ? (
               <span className="editor-confirm">
-                Send this email in the site&apos;s wording again? Yours is not kept.{" "}
+                Switch back to the default template? Your custom text will be deleted.{" "}
                 <button type="submit" name="intent" value="restore" className="btn btn-outline btn-small" disabled={pending}>
-                  Yes, use the site&apos;s wording
+                  Yes, use the default
                 </button>{" "}
                 <button type="button" className="btn btn-outline btn-small" onClick={() => setConfirming(false)}>
-                  Keep mine
+                  Cancel
                 </button>
               </span>
             ) : (
               <button type="button" className="btn btn-outline btn-small" disabled={pending} onClick={() => setConfirming(true)}>
-                Use the site&apos;s wording
+                Use the default template
               </button>
             ))}
         </div>
         {!isSites && (
           <details className="email-site-wording">
-            <summary>The site&apos;s wording of this email</summary>
-            <p>To copy from. Saving it as it is sends the email in the site&apos;s wording again.</p>
+            <summary>Default template</summary>
+            <p>For reference. Saving it unchanged switches back to the default.</p>
             <pre>{`${spec.subject}\n\n${spec.body}`}</pre>
           </details>
         )}
@@ -166,10 +166,10 @@ export function EmailTemplateEditor(props: {
       <section className="admin-card email-preview" aria-labelledby="email-preview-title">
         <h3 id="email-preview-title">Preview</h3>
         <label className="email-preview-switch">
-          <input type="checkbox" checked={!plain} onChange={(event) => setPlain(!event.target.checked)} /> Show the parts only some of these emails
-          have
+          <input type="checkbox" checked={!plain} onChange={(event) => setPlain(!event.target.checked)} /> Show optional details
+          (only some emails include them)
         </label>
-        <p className="email-preview-note">With made-up details. Each email has its own booking&apos;s.</p>
+        <p className="email-preview-note">Sample details. Real emails use each booking&apos;s own.</p>
         <div className="email-preview-subject">{preview.subject || "(no subject)"}</div>
         <pre className="email-preview-body" data-testid="email-preview">
           {preview.body}
@@ -177,21 +177,21 @@ export function EmailTemplateEditor(props: {
       </section>
 
       <section className="admin-card email-parts" aria-labelledby="email-parts-title">
-        <h3 id="email-parts-title">What the site fills in</h3>
+        <h3 id="email-parts-title">Placeholders</h3>
         <p>
-          Write a part with its double braces wherever it should go, or press it to put it where the cursor is. A line
-          that holds nothing but parts this email has nothing for is left out, with its empty line.
+          Type a placeholder with its double braces, or click one to insert it at the cursor. The site replaces it with
+          the booking&apos;s details. A line with only empty placeholders is left out.
         </p>
         <ul>
           {[...spec.parts, ...STUDIO_PARTS].map((part) => (
             <li key={part.key}>
-              <button type="button" className="email-part" onClick={() => insert(part)} aria-label={`Put {{${part.key}}} in: ${part.label}`}>
+              <button type="button" className="email-part" onClick={() => insert(part)} aria-label={`Insert {{${part.key}}}: ${part.label}`}>
                 {`{{${part.key}}}`}
               </button>
-              {part.required && <span className="badge badge-pending">Must stay</span>}
+              {part.required && <span className="badge badge-pending">Required</span>}
               <div>
                 {part.label}.{part.only ? ` ${part.only}.` : ""}
-                {part.lines ? " Several lines: in the text, not in the subject." : ""}
+                {part.lines ? " Can span several lines, so text only, not the subject." : ""}
               </div>
             </li>
           ))}

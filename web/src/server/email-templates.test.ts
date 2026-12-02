@@ -67,7 +67,7 @@ describe("the owners' wording of an email", () => {
     expect(await saveEmailTemplate(world.db, OWNER, "booking_confirmation", { subject: "Hi {{nmae}}", body: "{{payment}}" }, 1, NOW)).toEqual({
       ok: false,
       code: "invalid",
-      message: "Not saved. {{nmae}} is not one of this email's parts. The parts it has are listed beside the text. {{booking_link}} must stay in this email.",
+      message: "Not saved. {{nmae}} isn't available in this email. See the list of placeholders next to the text. {{booking_link}} is required in this email.",
     });
     expect(await getEmailTemplate(world.db, "booking_confirmation")).toMatchObject({ wording: "site", revision: 1 });
   });
@@ -94,7 +94,7 @@ describe("the owners' wording of an email", () => {
       wording: "unusable",
       subject: "Hi {{name}}",
       body: "{{gone}} Thanks",
-      problems: ["{{gone}} is not one of this email's parts. The parts it has are listed beside the text."],
+      problems: ["{{gone}} isn't available in this email. See the list of placeholders next to the text."],
     });
     await emails.queueEmail(world.db, emails.reviewRequestEmail({ email: "jane@example.com", name: "Jane Smith", ref: "VS-1" }));
     expect((await world.emails("review_request"))[0].subject).toBe(`How was your visit to ${STUDIO}?`);
@@ -132,11 +132,11 @@ describe("a notice to the studio (question 40, answered 2026-11-18: every email 
     expect(await saveEmailTemplate(world.db, OWNER, "contact_message", { subject: "From {{name}}", body: "Someone wrote." }, 0, NOW)).toMatchObject({
       ok: false,
       code: "invalid",
-      message: "Not saved. {{message}} must stay in this email.",
+      message: "Not saved. {{message}} is required in this email.",
     });
     expect(await saveEmailTemplate(world.db, OWNER, "owner_reservation_lapsed", { subject: "{{reference}} lapsed", body: "{{amount}} lapsed for {{customer}}." }, 0, NOW)).toMatchObject({
       ok: false,
-      message: "Not saved. {{due}} must stay in this email.",
+      message: "Not saved. {{due}} is required in this email.",
     });
 
     const body = "{{first_name}} ({{email}}) asks about: {{topic}}\n\n{{message}}\n\nAnswer by replying.";
@@ -147,7 +147,7 @@ describe("a notice to the studio (question 40, answered 2026-11-18: every email 
     expect(mail.body).toBe("Ann (ann@example.com) asks about: After-hours booking\n\nFriday at 9 p.m.?\n\nThanks\n\nAnswer by replying.");
     const replies = await world.db.select({ replyTo: emailOutbox.replyTo }).from(emailOutbox).where(eq(emailOutbox.kind, "contact_message"));
     expect(replies.map((row) => row.replyTo)).toEqual(["ann@example.com", "ann@example.com"]);
-    expect((await listEmailTemplates(world.db)).find((item) => item.spec.key === "contact_message")).toMatchObject({ wording: "owners", spec: { group: "Notices to the studio" } });
+    expect((await listEmailTemplates(world.db)).find((item) => item.spec.key === "contact_message")).toMatchObject({ wording: "owners", spec: { group: "Studio notifications" } });
   });
 });
 

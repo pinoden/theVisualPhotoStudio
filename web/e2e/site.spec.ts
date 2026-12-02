@@ -804,7 +804,7 @@ test("the owner adds a staff member, a Studio Attendant at first", async ({ page
   await byLabel(page, "Email").fill(STAFF);
   await byLabel(page, "Name").fill("Sam");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Studio Attendant.")).toBeVisible();
+  await expect(byText(page, "Added as Studio Attendant. They can sign in at /account with their email address.")).toBeVisible();
 
   // The owners' levels of 2026-12-01: Studio Attendant or Photographer, and no days to assign.
   const sam = onScreen(page.locator(".admin-card", { hasText: STAFF }));
@@ -920,11 +920,11 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
 
   // One switch: prices on. It is off by default. Attendants and photographers have a set each (question 153).
   await page.getByRole("link", { name: "Staff", exact: true }).click();
-  const prices = attendants(page).getByRole("checkbox", { name: "See what bookings cost, and customers' payments and receipts" });
+  const prices = attendants(page).getByRole("checkbox", { name: "See booking prices, payments and receipts" });
   await expect(prices).not.toBeChecked();
   await prices.check();
-  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
+  await attendants(page).getByRole("button", { name: "Save" }).click();
+  await expect(byText(page, "Saved for every Studio Attendant.")).toBeVisible();
   await shot(page, "17b-admin-staff-abilities");
 
   // Staff see it the next time they look. Nothing was redeployed.
@@ -946,8 +946,8 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   // The owners switch prices off again: the manager's test below expects them off.
   await page.reload();
   await prices.uncheck();
-  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
+  await attendants(page).getByRole("button", { name: "Save" }).click();
+  await expect(byText(page, "Saved for every Studio Attendant.")).toBeVisible();
 });
 
 test("the calendar shows a day, a week and a month, one studio or all, and a booking is moved and made from it", async ({ page }) => {
@@ -2121,7 +2121,7 @@ test("the owner sets how to get in, and only a customer with a confirmed booking
 test("the owners change an email's wording, and the next one is written in it until they go back to the site's", async ({ page }) => {
   const erin = { name: "Erin Hale", email: "erin.e2e@example.com", phone: "407-555-0122" };
   await signIn(page, EMAILS_OWNER, "/admin/emails");
-  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("The site's wording");
+  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("Default");
   await page.getByRole("link", { name: "Booking confirmed" }).click();
   await expect(page.getByRole("heading", { name: "Booking confirmed" })).toBeVisible();
   const text = byLabel(page, "Text");
@@ -2132,14 +2132,14 @@ test("the owners change an email's wording, and the next one is written in it un
 
   // A part the email does not have is named as it is typed, and nothing is saved until it is put right.
   await text.fill(original.replace(opening, `Thank you, {{frist_name}}! ${opening}`));
-  await expect(byText(page, "{{frist_name}} is not one of this email's parts. The parts it has are listed beside the text.")).toBeVisible();
+  await expect(byText(page, "{{frist_name}} isn't available in this email. See the list of placeholders next to the text.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await text.fill(original.replace(opening, `Thank you, {{first_name}}! ${opening}`));
   await expect(preview).toContainText("Thank you, Jane! Your booking at The Visuals Photo Studio is confirmed.");
   await shot(page, "19-email-editor");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(byText(page, "Saved. Emails sent from now on use this wording.")).toBeVisible();
-  await expect(byText(page, /It is sent in your wording, saved .* by owner13@studio\.test\./)).toBeVisible();
+  await expect(byText(page, "Saved. Future emails will use this template.")).toBeVisible();
+  await expect(byText(page, /Uses your custom template, saved .* by owner13@studio\.test\./)).toBeVisible();
 
   // The next confirmation is written in it, with the client's own details.
   await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date: EMAIL_DAY, duration: "1 hr", time: "3:00 PM", customer: erin });
@@ -2150,12 +2150,12 @@ test("the owners change an email's wording, and the next one is written in it un
 
   // Back to the site's wording, which the emails after it are written in.
   await page.goto("/admin/emails/booking_confirmation");
-  await page.getByRole("button", { name: "Use the site's wording" }).click();
-  await page.getByRole("button", { name: "Yes, use the site's wording" }).click();
-  await expect(byText(page, "Done. This email is sent in the site's wording again.")).toBeVisible();
+  await page.getByRole("button", { name: "Use the default template" }).click();
+  await page.getByRole("button", { name: "Yes, use the default" }).click();
+  await expect(byText(page, "Done. This email uses the default template again.")).toBeVisible();
   await expect(text).toHaveValue(original);
   await page.goto("/admin/emails");
-  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("The site's wording");
+  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("Default");
 });
 
 test("the owners change a membership plan, and stop offering it and offer it again", async ({ page }) => {
@@ -2745,12 +2745,12 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await byLabel(page, "Name").fill("Mia");
   await onScreen(page.locator("#staff-level")).selectOption({ label: "Studio Attendant" });
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Studio Attendant.")).toBeVisible();
+  await expect(byText(page, "Added as Studio Attendant. They can sign in at /account with their email address.")).toBeVisible();
   await byLabel(page, "Email").fill(PHOTOGRAPHER);
   await byLabel(page, "Name").fill("Pat");
   await onScreen(page.locator("#staff-level")).selectOption({ label: "Photographer" });
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Photographer.")).toBeVisible();
+  await expect(byText(page, "Added as Photographer. They can sign in at /account with their email address.")).toBeVisible();
   const mia = onScreen(page.locator(".admin-card", { hasText: MANAGER }));
   await expect(mia).toContainText("Studio Attendant");
   await expect(onScreen(page.locator(".admin-card", { hasText: PHOTOGRAPHER }))).toContainText("Photographer");

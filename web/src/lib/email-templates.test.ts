@@ -62,27 +62,27 @@ describe("what stops a template from being used", () => {
   });
 
   it("needs a subject on one line and a text, within their lengths", () => {
-    expect(check(" ", fine)).toEqual(["The subject is empty."]);
-    expect(check("One\nTwo", fine)).toEqual(["The subject must be on one line."]);
-    expect(check("x".repeat(SUBJECT_MAX + 1), fine)).toEqual([`The subject is longer than ${SUBJECT_MAX} characters.`]);
-    expect(check("S", "  \n ")).toContain("The email has no text.");
-    expect(check("S", fine + "x".repeat(BODY_MAX))).toEqual(["The text is longer than 10,000 characters."]);
+    expect(check(" ", fine)).toEqual(["Please enter a subject."]);
+    expect(check("One\nTwo", fine)).toEqual(["The subject must be one line."]);
+    expect(check("x".repeat(SUBJECT_MAX + 1), fine)).toEqual([`The subject can be up to ${SUBJECT_MAX} characters.`]);
+    expect(check("S", "  \n ")).toContain("Please enter the email text.");
+    expect(check("S", fine + "x".repeat(BODY_MAX))).toEqual(["The text can be up to 10,000 characters."]);
   });
 
   it("names a part the email does not have, and braces that are not a part", () => {
-    expect(check("S {{nmae}}", fine)).toEqual(["{{nmae}} is not one of this email's parts. The parts it has are listed beside the text."]);
-    expect(check("S", `${fine} {{code}}`)).toEqual(["{{code}} is not one of this email's parts. The parts it has are listed beside the text."]);
+    expect(check("S {{nmae}}", fine)).toEqual(["{{nmae}} isn't available in this email. See the list of placeholders next to the text."]);
+    expect(check("S", `${fine} {{code}}`)).toEqual(["{{code}} isn't available in this email. See the list of placeholders next to the text."]);
     for (const stray of ["{{name}", "{{ first name }}", "{name}}", "{{}}"]) {
       expect(check("S", `${fine} ${stray}`)).toEqual([
-        "A part is written with two braces on each side and only letters, numbers and _ between them, for example {{name}}.",
+        "Placeholders use two braces on each side with only letters, numbers and _ inside, for example {{name}}.",
       ]);
     }
     expect(check("S {{Studio_Name}}", `${fine} {{STUDIOS}}`)).toEqual([]);
   });
 
   it("keeps a part of several lines out of the subject, and a part the email needs in it", () => {
-    expect(check("{{payment}}", "{{booking_link}}")).toEqual(["{{payment}} can be several lines long, so it can go in the text but not in the subject."]);
-    expect(check("S", "Hi {{name}}")).toEqual(["{{payment}} must stay in this email.", "{{booking_link}} must stay in this email."]);
+    expect(check("{{payment}}", "{{booking_link}}")).toEqual(["{{payment}} can span several lines, so it can be used in the text but not in the subject."]);
+    expect(check("S", "Hi {{name}}")).toEqual(["{{payment}} is required in this email.", "{{booking_link}} is required in this email."]);
     // In the subject is in the email.
     expect(templateProblems(EMAIL_TEMPLATES.login_code, { subject: "Code {{code}}", body: "Hello" })).toEqual([]);
   });
@@ -107,7 +107,7 @@ describe("what stops a template from being used", () => {
     for (const [key, part] of money) {
       const spec = EMAIL_TEMPLATES[key];
       const without = { subject: spec.subject, body: spec.body.split("\n").filter((line) => !line.includes(`{{${part}}}`)).join("\n") };
-      expect(templateProblems(spec, without), `${key} without {{${part}}}`).toContain(`{{${part}}} must stay in this email.`);
+      expect(templateProblems(spec, without), `${key} without {{${part}}}`).toContain(`{{${part}}} is required in this email.`);
     }
   });
 });

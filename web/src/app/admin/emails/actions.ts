@@ -31,10 +31,10 @@ export async function saveEmailTemplateAction(previous: TemplateFormState, formD
   return {
     status: "saved",
     message: restore
-      ? "Done. This email is sent in the site's wording again."
+      ? "Done. This email uses the default template again."
       : result.wording === "site"
-        ? "Saved. This is the site's own wording, so the email is sent in it."
-        : "Saved. Emails sent from now on use this wording.",
+        ? "Saved. This matches the default template."
+        : "Saved. Future emails will use this template.",
     revision: result.revision,
     own: result.wording === "owners",
     wording: { subject: result.subject, body: result.body },

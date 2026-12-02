@@ -40,13 +40,13 @@ async function EmailTemplateDetails({ params, searchParams }: Pick<PageProps<"/a
       <p className="admin-intro">
         {template.spec.when}{" "}
         {template.wording === "owners"
-          ? `It is sent in your wording, saved ${template.updatedAt ? formatInstant(template.updatedAt) : ""}${template.updatedBy ? ` by ${template.updatedBy}` : ""}.`
-          : "It is sent in the site's wording."}
+          ? `Uses your custom template, saved ${template.updatedAt ? formatInstant(template.updatedAt) : ""}${template.updatedBy ? ` by ${template.updatedBy}` : ""}.`
+          : "Uses the default template."}
       </p>
       {template.wording === "unusable" && (
         <div className="flash flash-warning" role="status">
-          Your saved wording of this email cannot be sent, as the parts the site fills in have changed since you saved
-          it, so the site&apos;s wording is sent instead. Put yours right below, or use the site&apos;s wording.
+          Your custom template can&apos;t be used because the details the site fills in have changed since you saved it.
+          The default template is being sent instead. Fix your template below, or switch back to the default.
         </div>
       )}
       <EmailTemplateEditor

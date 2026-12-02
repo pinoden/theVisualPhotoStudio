@@ -78,7 +78,7 @@ export type SaveTemplateResult =
   | { ok: false; code: "forbidden" | "not_found" | "invalid" | "changed"; message: string };
 
 export const TEMPLATE_CHANGED =
-  "Not saved: someone else saved this email after you opened it. Copy what you wrote if you want to keep it, then open the email again to see theirs.";
+  "Not saved: someone else changed this email after you opened it. Copy your text if you want to keep it, then reopen the email to see their version.";
 
 /**
  * Save the owners' wording of an email; with `wording` null, go back to the site's. Wording that is the site's, word
