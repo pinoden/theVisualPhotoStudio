@@ -1058,7 +1058,7 @@ test("a page shows the studios, prices, contact details and form from the studio
 
   // A change of the settings shows on the page by itself.
   await page.goto("/admin/settings");
-  await byLabel(page, "Refund window (hours before start)").fill("240");
+  await byLabel(page, "Full refund window (hours)").fill("240");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, /saved/i).first()).toBeVisible();
   await requestsSettled(page);
@@ -1066,7 +1066,7 @@ test("a page shows the studios, prices, contact details and form from the studio
   await expect(guest.getByRole("heading", { name: "Cancel 10 days ahead", level: 1 })).toBeVisible();
   // Back as it was, for the tests that follow.
   await page.goto("/admin/settings");
-  await byLabel(page, "Refund window (hours before start)").fill("168");
+  await byLabel(page, "Full refund window (hours)").fill("168");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, /saved/i).first()).toBeVisible();
   await requestsSettled(page);

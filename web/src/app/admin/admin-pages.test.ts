@@ -35,7 +35,7 @@ describe("the admin's pages", () => {
     expect(sectionHelpFor("/admin/prices", "Studio Blanche")?.help.what).toMatch(/price list/);
     expect(sectionHelpFor("/admin/hours", "Studio Paris: opening hours")?.help.what).toMatch(/opens and closes/);
     expect(sectionHelpFor("/admin/availability", "December 2026")?.help.what).toMatch(/month/);
-    expect(sectionHelpFor("/admin/settings", "Loyalty: a free hour for regular visitors")?.help.what).toMatch(/free hour/);
+    expect(sectionHelpFor("/admin/settings", "Loyalty program")?.help.what).toMatch(/free hour/);
     expect(sectionHelpFor("/admin/settings", "Something new")).toBeUndefined();
     expect(sectionHelpFor("/admin/bookings", "Anything")).toBeUndefined();
     // The pages of one booking, customer or email share their sections' words.

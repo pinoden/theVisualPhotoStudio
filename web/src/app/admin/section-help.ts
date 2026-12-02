@@ -623,55 +623,64 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
   ],
   "/admin/settings": [
     {
-      match: "Messages from the contact form",
+      match: "Contact form messages",
       help: {
-        what: "The inbox that gets what visitors write on the Contact page.",
-        where: "Messages from /contact go there; a reply reaches the visitor.",
+        what: "The email address that receives messages from the Contact page.",
+        where: "Messages sent through /contact go here. Replying answers the visitor directly.",
         when: "For messages sent after you save.",
-        check: "Ask someone to write through /contact.",
+        check: "Send a test message through /contact.",
       },
     },
     {
       match: "Getting in",
       help: {
-        what: "How clients get into the building: the door code and directions.",
-        where: "Confirmation emails, and the client’s booking page until their visit ends. Never on a public page.",
-        when: "For confirmations sent after you save; booking pages at once.",
+        what: "How clients get into the building, such as the door code and directions.",
+        where: "Confirmation emails, and the client’s booking page until their visit ends. Never on public pages.",
+        when: "Confirmation emails sent after you save. Booking pages update right away.",
         check: "Open a confirmed booking’s page from its email.",
+      },
+    },
+    {
+      match: "Book page message",
+      help: {
+        what: "The message at the top of the Book page.",
+        where: "/book, above the booking steps.",
+        when: AT_ONCE,
+        check: "Open /book.",
       },
     },
     {
       match: "Booking",
       help: {
-        what: "How far ahead bookings must be made and can be made, the start times offered, how long a time is held while paying, and the reminder email.",
-        where: "The times and days offered on the booking pages, and the reminder emails.",
+        what: "Minimum notice, how far ahead clients can book, start times, checkout hold, reminder emails and guest limits.",
+        where: "The days and times offered on /book, and reminder emails.",
         when: NEW_BOOKINGS,
-        check: "Start a booking on /book: the first day and times follow these.",
+        check: "Start a booking on /book and look at the first available day and times.",
       },
     },
     {
-      match: "Cancelling and rescheduling",
+      match: "Cancellations and rescheduling",
       help: {
-        what: "Refund windows, late-cancellation credit, reschedule fees and what comes back after a cancellation.",
-        where: "What clients get when they cancel or move a booking, the policies step of /book, and the FAQ and Policies pages where they quote these figures.",
-        when: "For bookings made from then on: a booking keeps the rules it was made under.",
-        check: "Open /policies: the figures follow these settings.",
+        what: "Refund windows, late cancellation credit, rescheduling limits and fees, and what's returned after a cancellation.",
+        where: "What clients get when they cancel or reschedule, the policies step of /book, and the figures on the FAQ and Policies pages.",
+        when: NEW_BOOKINGS,
+        check: "Open /policies: the figures match these settings.",
       },
     },
     {
-      match: /^Loyalty/,
+      match: "Loyalty program",
       help: {
-        what: "The free hour regular clients earn: how many visits, how long it is valid, and when a visit counts.",
-        where: "Emails to clients (a stamp, a free hour) and their account page (/account/rewards).",
+        what: "The free hour regular clients earn: how many visits it takes, when it expires, and when a visit counts.",
+        where: "Client emails (stamps and free hours) and their account page (/account/rewards).",
         when: "From the next visit counted.",
-        check: "A client’s page under Customers shows their stamps.",
+        check: "Open a client under Customers to see their stamps.",
       },
     },
     {
       match: "Memberships",
       help: {
-        what: "How members pay at weekends, and when cancelled hours come back.",
-        where: "Members’ bookings on /book and their hours.",
+        what: "What members pay on weekends, and when canceled hours are returned.",
+        where: "Member bookings on /book and their hour balance.",
         when: NEW_BOOKINGS,
         check: "Book a weekend time on /book as a member.",
       },
@@ -679,9 +688,9 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "Records",
       help: {
-        what: "How long copies of emails, sign-in records and the log of who opened a client’s page are kept.",
-        where: "Only the admin. Bookings, payments and clients are always kept.",
-        when: "Older records are deleted once a day.",
+        what: "How long sent emails, sign-in history and the client-details access log are kept.",
+        where: "Admin only. Bookings, payments and clients are always kept.",
+        when: "Older entries are deleted daily.",
         check: "-",
       },
     },
@@ -720,7 +729,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       match: "Status label",
       help: {
         what: "The appointment’s label: Checked In, Completed, No Show, Rescheduled, Reschedule Pending, or none. Each is explained under its button.",
-        where: "The calendar and the day sheet. A visit becomes Completed by itself a set time after it ends (30 minutes at first: Settings → Loyalty, “A visit counts after”), unless it was marked No Show first: a completed visit earns a loyalty stamp and the review request, a no-show neither.",
+        where: "The calendar and the day sheet. A visit becomes Completed by itself a set time after it ends (30 minutes by default: Settings → Loyalty program, “Count a visit after”), unless it was marked No Show first: a completed visit earns a loyalty stamp and the review request, a no-show neither.",
         when: AT_ONCE,
         check: "The calendar shows the label on the appointment.",
       },
