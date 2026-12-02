@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { count } from "@/lib/words";
 import { COLLECTION_LIMITS, listCollections, showsInWords } from "@/server/collections";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { localDateOf } from "@/server/tz";
 import { AdminFrame, AdminLoading } from "../../../frame";
@@ -27,7 +27,7 @@ export default function CollectionsPage(props: PageProps<"/admin/website/media/c
 /** The collections of the media library. For an owner, or a manager who may change the website. */
 async function Collections({ searchParams }: Pick<PageProps<"/admin/website/media/collections">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/website/media/collections");
+  const viewer = await requireStaff("/admin/website/media/collections");
   const db = await getDb();
   const [collections, settings] = await Promise.all([listCollections(db, viewer), loadSettings(db)]);
   if (!collections) notFound();

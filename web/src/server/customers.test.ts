@@ -28,7 +28,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
 });
 
@@ -86,8 +86,10 @@ describe("the list of customers", () => {
     expect(await found("")).toHaveLength(3);
   });
 
-  it("is the owners' alone", async () => {
+  it("is the owners', and a studio attendant's while the owners allow it", async () => {
     expectOk(await world.book());
+    expect(await listCustomers(world.db, sam, { now: NOW })).not.toBeNull();
+    await world.db.insert(settings).values({ key: "managerSeesCustomers", value: false });
     expect(await listCustomers(world.db, sam, { now: NOW })).toBeNull();
     expect(await listCustomers(world.db, jane, { now: NOW })).toBeNull();
   });
@@ -160,14 +162,15 @@ describe("one customer's page", () => {
     expect(await getCustomer(world.db, owner, "not an address", NOW)).toBeNull();
   });
 
-  it("is the owners' alone: staff and customers get nothing, also for their own address", async () => {
+  it("is the owners', and staff's only while the owners allow it; a customer gets nothing, also for their own address", async () => {
     expectOk(await world.book());
-    expect(await getCustomer(world.db, sam, JANE, NOW)).toBeNull();
     expect(await getCustomer(world.db, jane, JANE, NOW)).toBeNull();
-    // A member of staff with every ability the owners can switch on still cannot.
-    for (const key of ["staffSeesContact", "staffSeesPrices", "staffSeesAllDays", "staffRecordsPayments"]) {
+    expect(await getCustomer(world.db, sam, JANE, NOW)).not.toBeNull();
+    // With every other switch on, the customers' own switch still decides.
+    for (const key of ["managerSeesPrices", "managerRecordsPayments", "managerRefunds", "managerCorrectsLoyalty"]) {
       await world.db.insert(settings).values({ key, value: true }).onConflictDoUpdate({ target: settings.key, set: { value: true } });
     }
+    await world.db.insert(settings).values({ key: "managerSeesCustomers", value: false });
     expect(await getCustomer(world.db, sam, JANE, NOW)).toBeNull();
     expect(await listCustomers(world.db, sam, { now: NOW })).toBeNull();
   });

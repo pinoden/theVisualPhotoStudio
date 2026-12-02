@@ -87,7 +87,7 @@ export const SETTING_GROUPS: { title: string; fields: SettingField[] }[] = [
     fields: [
       { key: "loyaltyVisits", label: "Visits that earn a free hour", help: "Counted on separate days. A visit made with a free hour does not count." },
       { key: "loyaltyValidDays", label: "Free hour valid for (days)", help: "" },
-      { key: "loyaltyDelayHours", label: "A visit counts after (hours)", help: "Time after the visit ends, so staff can mark a no-show first." },
+      { key: "loyaltyDelayMinutes", label: "A visit counts after (minutes)", help: "Time after the visit ends, so staff can mark a no-show first. 30 is half an hour; 120, two hours." },
     ],
   },
   {

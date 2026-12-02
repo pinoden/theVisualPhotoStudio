@@ -77,10 +77,13 @@ const SALE_OWNER = "owner19@studio.test";
 const HOLIDAY_OWNER = "owner23@studio.test";
 /** The back arrow (Website Fixes of 2026-11-30, item 12). */
 const BACK_OWNER = "owner24@studio.test";
+/** The equipment, an add-on added from the calendar and signing in person (the owners' Website Fixes of 2026-12-01). */
+const IPAD_OWNER = "owner25@studio.test";
 /** The owner who adds a seasonal decor setup (question 101). */
 const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
 const MANAGER = "mia.e2e@studio.test";
+const PHOTOGRAPHER = "pat.e2e@studio.test";
 
 let rescheduleCode = "";
 // Three free hours the owner hands Jane: two are used in a later test, the third stays available.
@@ -789,7 +792,7 @@ test("a pet fee is not refunded to the card: it comes back as studio credit", as
   await confirmAndGetRef(page, "Confirm & pay $118");
 });
 
-test("the owner adds a staff member and assigns one day", async ({ page }) => {
+test("the owner adds a staff member, a Studio Attendant at first", async ({ page }) => {
   await signIn(page, OWNER, "/admin");
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(byText(page, /Card payments are in test mode/)).toBeVisible();
@@ -802,11 +805,10 @@ test("the owner adds a staff member and assigns one day", async ({ page }) => {
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(byText(page, "Staff member added as Studio Attendant.")).toBeVisible();
 
+  // The owners' levels of 2026-12-01: Studio Attendant or Photographer, and no days to assign.
   const sam = onScreen(page.locator(".admin-card", { hasText: STAFF }));
-  await expect(byText(sam, "No days assigned: this person sees nothing.")).toBeVisible();
-  await byLabel(sam, "Assign a day").fill(NEAR);
-  await sam.getByRole("button", { name: "Assign" }).click();
-  await expect(byText(page, "Day assigned.")).toBeVisible();
+  await expect(sam).toContainText("Studio Attendant");
+  await expect(byLabel(sam, "Assign a day")).toHaveCount(0);
   await shot(page, "14-admin-staff");
 
   // The owner's bookings list shows money; staff will not see any of it.
@@ -815,18 +817,19 @@ test("the owner adds a staff member and assigns one day", async ({ page }) => {
   await shot(page, "15-admin-bookings");
 });
 
-test("staff see the day sheet of their assigned day and nothing else", async ({ page }) => {
+test("a Studio Attendant sees the day sheet of any day, changes a label, and none of the owners' pages", async ({ page }) => {
   await signIn(page, STAFF);
-  await page.getByRole("link", { name: "Staff day sheet" }).click();
+  await expect(page.getByRole("link", { name: "Day sheet" })).toBeVisible();
+  await page.goto(`/staff?date=${NEAR}`);
   await expect(page.getByRole("heading", { name: "Day Sheet" })).toBeVisible();
 
-  // The assigned day opens by default and lists Bob's Blanche booking.
+  // Bob's Blanche booking.
   const row = page.getByRole("row", { name: /Bob Brown/ });
   await expect(row).toContainText("10:00 AM - 11:00 AM");
   await expect(row).toContainText("Studio Blanche");
   await shot(page, "16-staff-day-sheet");
 
-  // No prices. Phone numbers and emails are shown to staff unless the owners switch that off.
+  // No prices until the owners switch them on. Phone numbers and emails are always shown to staff.
   const table = await onScreen(page.locator("table.data-table")).innerText();
   expect(table).not.toContain("$");
   expect(table).toContain(bob.phone);
@@ -836,10 +839,6 @@ test("staff see the day sheet of their assigned day and nothing else", async ({ 
   await row.getByRole("button", { name: "Set" }).click();
   await expect(byText(page, "Marked Reschedule Pending.")).toBeVisible();
   await expect(onScreen(page.locator(".status-reschedule_pending"))).toHaveText("Reschedule Pending");
-  // A visit that has not started cannot be marked as finished.
-  await page.getByRole("row", { name: /Bob Brown/ }).getByRole("combobox").selectOption({ label: "Completed" });
-  await page.getByRole("row", { name: /Bob Brown/ }).getByRole("button", { name: "Set" }).click();
-  await expect(onScreen(page.locator(".flash-error"))).toContainText("can be set once the appointment has started");
 
   // The appointment page: details, the label, and the history of its changes. Still no price.
   await page.getByRole("link", { name: "Bob Brown" }).click();
@@ -849,19 +848,18 @@ test("staff see the day sheet of their assigned day and nothing else", async ({ 
   const appointment = await onScreen(page.locator(".admin-main")).innerText();
   expect(appointment).not.toContain("$");
   expect(appointment).toContain(bob.email);
-  // The second level of the admin has its own short menu.
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheet");
+  // An attendant's menu: the pages they can open, no Photography and no Content Creation (the owners' levels of 2026-12-01).
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked Time");
   await shot(page, "16b-staff-appointment");
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await expect(byText(page, "Marked Confirmed.")).toBeVisible();
   await expect(page.getByRole("row", { name: /Reschedule Pending → Confirmed/ })).toContainText(STAFF);
 
-  // Any other day is refused, and so are the owner's pages.
+  // Any day opens; the owners' pages do not.
   await page.goto(`/staff?date=${FAR}`);
-  await expect(onScreen(page.locator(".flash-error"))).toContainText("is not assigned to you");
-  await expect(byText(page, "Bob Brown")).toHaveCount(0);
+  await expect(page.locator(".flash-error")).toHaveCount(0);
   const bobsPage = `/admin/customers/${encodeURIComponent(bob.email)}`;
-  for (const path of ["/admin/bookings", "/admin/prices", "/admin/staff", "/admin/customers", bobsPage]) {
+  for (const path of ["/admin/bookings", "/admin/prices", "/admin/staff", "/admin/photography", "/admin/content", "/admin/addons"]) {
     await openNotFound(page, path);
     await expect(byText(page, "Studio Admin")).toHaveCount(0);
   }
@@ -869,11 +867,8 @@ test("staff see the day sheet of their assigned day and nothing else", async ({ 
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/calendar$/);
   await expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
-  // On the calendar, Bob's appointment says what it is, but no "$": paid or owing is for those who may see prices or
-  // record payments (the owner, 2026-11-30).
   await page.goto("/admin/calendar?view=agenda");
   await expect(onScreen(page.locator(".cal-agenda-view")).getByRole("link", { name: /Bob Brown/ })).toBeVisible();
-  await expect(page.locator(".money-mark")).toHaveCount(0);
   // A customer's payments are not for staff to see, as a page or as a file.
   expect((await page.request.get(`${bobsPage}/receipts/year/${todayInStudio().slice(0, 4)}/pdf`)).status()).toBe(404);
 });
@@ -913,7 +908,7 @@ test("a customer cannot open the staff or owner areas", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
-test("the owners switch on what staff can do, and it applies at once", async ({ page }) => {
+test("the owners switch on what staff can do, and it applies at once", async ({ page, browser }) => {
   await signIn(page, THIRD_OWNER, "/admin/staff");
   // What staff did is in the booking's history, with their address.
   await page.getByRole("link", { name: "Bookings", exact: true }).click();
@@ -922,33 +917,36 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   await expect(onScreen(page.locator(".admin-main"))).toContainText("$88");
   await expect(onScreen(page.locator(".admin-main"))).toContainText(bob.email);
 
-  // Two switches: contact details off (they are on by default), and prices on.
+  // One switch: prices on. It is off by default, for attendants and photographers alike.
   await page.getByRole("link", { name: "Staff", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "See customers' phone numbers and email addresses" })).toBeChecked();
-  await page.getByRole("checkbox", { name: "See customers' phone numbers and email addresses" }).uncheck();
-  await page.getByRole("checkbox", { name: "See what a booking cost" }).check();
-  await page.getByRole("button", { name: "Save what attendants can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
+  const prices = page.getByRole("checkbox", { name: "See what bookings cost, and customers' payments and receipts" });
+  await expect(prices).not.toBeChecked();
+  await prices.check();
+  await page.getByRole("button", { name: "Save what they can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
   await shot(page, "17b-admin-staff-abilities");
 
-  // Staff see both the next time they look. Nothing was redeployed.
-  await page.goto("/account");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await page.waitForURL((url) => url.pathname === "/");
-  await signIn(page, STAFF, `/staff?date=${NEAR}`);
-  await expect(page.getByRole("row", { name: /Bob Brown/ })).toBeVisible();
-  expect(await onScreen(page.locator("table.data-table")).innerText()).not.toContain(bob.phone);
-  await page.getByRole("link", { name: "Bob Brown" }).click();
-  await expect(page.getByRole("heading", { name: "Bob Brown" })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-main"))).toContainText("$88");
-  expect(await onScreen(page.locator(".admin-main")).innerText()).not.toContain(bob.email);
+  // Staff see it the next time they look. Nothing was redeployed.
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+  await signIn(staff, STAFF, `/staff?date=${NEAR}`);
+  await expect(staff.getByRole("row", { name: /Bob Brown/ })).toBeVisible();
+  await staff.getByRole("link", { name: "Bob Brown" }).click();
+  await expect(staff.getByRole("heading", { name: "Bob Brown" })).toBeVisible();
+  await expect(onScreen(staff.locator(".admin-main"))).toContainText("$88");
+  await expect(onScreen(staff.locator(".admin-main"))).toContainText(bob.email);
 
-  // Their calendar shows the days they may see, and says so for the others.
-  await page.goto("/admin/calendar?view=agenda");
-  await expect(onScreen(page.locator(".cal-agenda-view")).getByRole("link", { name: /Bob Brown/ })).toBeVisible();
-  await page.goto(`/admin/calendar?view=day&date=${FAR}`);
-  await expect(byText(page, /None of these days is assigned to you/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "New booking" })).toHaveCount(0); // not switched on for staff
+  // Their calendar shows every day, and lets them book for a client.
+  await staff.goto(`/admin/calendar?view=day&date=${FAR}`);
+  await expect(staff.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+  await expect(staff.getByRole("link", { name: "New booking" })).toBeVisible();
+  await staffContext.close();
+
+  // The owners switch prices off again: the manager's test below expects them off.
+  await page.reload();
+  await prices.uncheck();
+  await page.getByRole("button", { name: "Save what they can do" }).click();
+  await expect(byText(page, "Saved. It applies to every Studio Attendant and Photographer from now on.")).toBeVisible();
 });
 
 test("the calendar shows a day, a week and a month, one studio or all, and a booking is moved and made from it", async ({ page }) => {
@@ -1744,7 +1742,7 @@ test("one pair of angel wings is booked once for any overlapping time, and the o
   await page.getByRole("button", { name: "Angel wings: available again" }).click();
   await expect(byText(page, "Angel wings can be booked again on every day.")).toBeVisible();
   // Taken off again: the tests after this one offer every add-on.
-  await page.goto("/admin/studios");
+  await page.goto("/admin/addons");
   await page.getByRole("button", { name: "Stop offering Angel wings" }).click();
   await expect(page.getByRole("button", { name: "Offer Angel wings again" })).toBeVisible();
 });
@@ -2286,8 +2284,8 @@ test("a client buys a membership, gets its code, sees it in their account and ca
 });
 
 test("the owner changes an add-on's price and a studio's guest number, and customers see both", async ({ page }) => {
-  await signIn(page, SECOND_OWNER, "/admin/studios");
-  await expect(page.getByRole("heading", { name: "Studios & add-ons" })).toBeVisible();
+  await signIn(page, SECOND_OWNER, "/admin/addons");
+  await expect(page.getByRole("heading", { name: "Add-ons", level: 1 })).toBeVisible();
 
   // A decimal comma is pointed out by the browser before anything is sent: it is never saved as $1,250.
   await onScreen(page.locator("#addon-pet-fee-price")).fill("12,50");
@@ -2302,6 +2300,9 @@ test("the owner changes an add-on's price and a studio's guest number, and custo
   await requestsSettled(page);
 
   // A description of several paragraphs, at the box's limit of 2,000 characters, is saved and keeps its paragraphs.
+  // Studios are on a page of their own, each in a part that opens (the owners' Website Fixes of 2026-12-01, items 2 and 6).
+  await page.goto("/admin/studios");
+  await page.locator("summary", { hasText: "Studio Paris" }).click();
   const opening = "A vintage Parisian apartment.\n\nNatural light all day.\n\n";
   const description = opening + "x".repeat(2000 - opening.length);
   await onScreen(page.locator("#studio-paris-description")).fill(description);
@@ -2326,7 +2327,7 @@ test("the owner changes an add-on's price and a studio's guest number, and custo
   await expect(pets.locator(".faq-answer")).toContainText("A pet fee of $45 applies");
 
   // The answer about pets follows what the owner says an add-on is for, whatever it is called.
-  await page.goto("/admin/studios");
+  await page.goto("/admin/addons");
   await onScreen(page.locator("#addon-new-name")).fill("Animal guest");
   await onScreen(page.locator("#addon-new-price")).fill("30");
   await onScreen(page.locator("#addon-new-kind")).selectOption({ label: "Bringing a pet" });
@@ -2355,7 +2356,7 @@ test("the owner changes an add-on's price and a studio's guest number, and custo
   await expect(shop.getByRole("button", { name: "Confirm & pay $123" })).toBeVisible();
 
   // ...when the owner stops offering it. It disappears for customers, and stays in the admin.
-  await page.goto("/admin/studios");
+  await page.goto("/admin/addons");
   await page.getByRole("button", { name: "Stop offering Pet fee" }).click();
   await expect(byText(page, /The add-on is no longer offered/)).toBeVisible();
   // The pet fee's own form says so (an add-on another test took off says it too).
@@ -2733,17 +2734,22 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await expect(log.locator("li").first()).toContainText("(Owner");
 });
 
-test("a Studio Manager runs the calendar and looks clients up, and sees no prices until the owners say so", async ({ page }) => {
-  // The owners add a manager. (The second sign-in code of the fifth owner.)
+test("a Studio Attendant runs the calendar and looks clients up, and a Photographer sets the photographer's time too", async ({ page, browser }) => {
+  // The owners add an attendant and a photographer. (The second sign-in code of the fifth owner.)
   await signIn(page, FIFTH_OWNER, "/admin/staff");
   await byLabel(page, "Email").fill(MANAGER);
   await byLabel(page, "Name").fill("Mia");
-  await onScreen(page.locator("#staff-level")).selectOption({ label: "Studio Manager" });
+  await onScreen(page.locator("#staff-level")).selectOption({ label: "Studio Attendant" });
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Studio Manager.")).toBeVisible();
+  await expect(byText(page, "Staff member added as Studio Attendant.")).toBeVisible();
+  await byLabel(page, "Email").fill(PHOTOGRAPHER);
+  await byLabel(page, "Name").fill("Pat");
+  await onScreen(page.locator("#staff-level")).selectOption({ label: "Photographer" });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(byText(page, "Staff member added as Photographer.")).toBeVisible();
   const mia = onScreen(page.locator(".admin-card", { hasText: MANAGER }));
-  await expect(mia).toContainText("Studio Manager");
-  await expect(mia).toContainText("A manager sees every day: none has to be assigned.");
+  await expect(mia).toContainText("Studio Attendant");
+  await expect(onScreen(page.locator(".admin-card", { hasText: PHOTOGRAPHER }))).toContainText("Photographer");
   await shot(page, "20c-admin-staff-levels");
   await page.goto("/account");
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -2753,7 +2759,7 @@ test("a Studio Manager runs the calendar and looks clients up, and sees no price
   await signIn(page, MANAGER);
   await page.getByRole("link", { name: "Studio calendar" }).click();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked TimeWhat you offerPhotographyContent Creation");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked Time");
 
   // She sees a day nobody assigned to her, with the client's contact details, and no price.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
@@ -2791,16 +2797,29 @@ test("a Studio Manager runs the calendar and looks clients up, and sees no price
   await expect(byText(page, /opening hours/)).toHaveCount(0);
 
   // What the owners keep, and what they have not switched on for managers, cannot be found.
-  for (const path of ["/admin/bookings", "/admin/prices", "/admin/studios", "/admin/staff", "/admin/codes", "/admin/settings"]) {
+  for (const path of ["/admin/bookings", "/admin/prices", "/admin/studios", "/admin/addons", "/admin/staff", "/admin/codes", "/admin/settings", "/admin/photography", "/admin/content"]) {
     await openNotFound(page, path);
     await expect(byText(page, "Studio Admin")).toHaveCount(0);
   }
-  // The admin's own address leads a manager to the calendar, not to "not found" (the owners' decision of 2026-11-27).
+  // The admin's own address leads an attendant to the calendar, not to "not found" (the owners' decision of 2026-11-27).
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/calendar$/);
   await expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
   const janesPage = `/admin/customers/${encodeURIComponent(jane.email)}`;
   expect((await page.request.get(`${janesPage}/receipts/year/${todayInStudio().slice(0, 4)}/pdf`)).status()).toBe(404);
+
+  // The photographer has the same menu, and Photography: the photographer's hours, days off and blocked time, without
+  // the sessions on sale. Content Creation stays the owners'.
+  const photographerContext = await browser.newContext();
+  const pat = await photographerContext.newPage();
+  await signIn(pat, PHOTOGRAPHER, "/admin/calendar");
+  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked TimeWhat you offerPhotography");
+  await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
+  await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
+  await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
+  await expect(pat.getByRole("heading", { name: "Sessions on sale" })).toHaveCount(0);
+  await openNotFound(pat, "/admin/content");
+  await photographerContext.close();
 });
 
 test("a client without a photographer books a session, and the photographer cannot be booked twice", async ({ page }) => {
@@ -3212,4 +3231,78 @@ test("a back arrow at the top left of each subpage goes back to the page before,
   await expect(page).toHaveURL(/view=day/);
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === week);
+});
+
+test("the owners list their equipment beside the paid add-ons, staff add an add-on from the calendar, and the client signs in person on the iPad", async ({ page }) => {
+  // The owners' Website Fixes of 2026-12-01, items 1, 3 and 5. A client books Studio Paris online.
+  const pia = { name: "Pia Park", email: "pia.e2e@example.com", phone: "407-555-0177" };
+  const date = dateAhead(152);
+  await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date, duration: "1 hr", time: "2:00 PM", customer: pia });
+  const ref = await confirmAndGetRef(page, /^Confirm & pay/);
+
+  // Item 1: an item of equipment, shown under Info with the paid add-ons.
+  await signIn(page, IPAD_OWNER, "/admin/equipment");
+  await byLabel(page.locator("#new-item"), "Name").fill("Softbox");
+  await byLabel(page.locator("#new-item"), "Description").fill("Two large softboxes with stands.");
+  await page.getByRole("button", { name: "Add the item" }).click();
+  await expect(byText(page, "Softbox added. Choose its picture below.")).toBeVisible();
+  await page.goto("/");
+  await page.locator(".site-nav").getByRole("button", { name: "Info" }).click();
+  await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Equipment & Add-ons" }));
+  await expect(page.getByRole("heading", { name: "Complimentary Equipment" })).toBeVisible();
+  await expect(page.locator(".equipment-card", { hasText: "Softbox" })).toContainText("Two large softboxes with stands.");
+  await expect(page.getByRole("heading", { name: "Paid Add-ons" })).toBeVisible();
+  await expect(page.locator(".addon-cards .equipment-card", { hasText: "Extra guest" })).toContainText("$");
+
+  // Item 3: an extra guest added to her appointment from the calendar's pop-up, on an iPad held upright.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const popup = `/admin/calendar?view=day&date=${date}&open=${ref}`;
+  await page.goto(popup);
+  const dialog = page.getByRole("dialog", { name: /Pia Park/ });
+  await expect(dialog.getByRole("heading", { name: "Change add-ons" })).toBeVisible();
+  const addonChoice = dialog.getByLabel("Add-on", { exact: true });
+  await addonChoice.selectOption({ label: (await addonChoice.locator("option", { hasText: "Extra guest" }).first().innerText()).trim() });
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(byText(page, /Extra guest added\./)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Pia Park/ }).locator(".appt-addon-list")).toContainText("Extra guest");
+
+  // Item 5: the client signs in person. One press opens the screen; it covers the website and names her booking.
+  await expect(page.getByRole("dialog", { name: /Pia Park/ })).toContainText("Not signed in person yet.");
+  await page.getByRole("dialog", { name: /Pia Park/ }).getByRole("button", { name: "Sign Agreement" }).click();
+  await page.waitForURL(/\/sign\/[A-Za-z0-9_-]+$/);
+  await expect(page.getByRole("heading", { name: "Studio Agreement" })).toBeVisible();
+  await expect(byLabel(page, "First name")).toHaveValue("Pia");
+  await expect(byLabel(page, "Last name")).toHaveValue("Park");
+  await expect(byLabel(page, "Email")).toHaveValue(pia.email);
+  await expect(page.locator(".kiosk")).toContainText("Studio Paris, 1 hour");
+  // Nothing of the admin is on it.
+  await expect(page.locator(".kiosk").getByRole("link")).toHaveCount(0);
+  // Signing without initials and a signature is refused, and what she typed stays.
+  await page.getByRole("button", { name: "Sign the agreement" }).click();
+  await expect(page.locator(".kiosk .flash-error")).toBeVisible();
+  await expect(byLabel(page, "First name")).toHaveValue("Pia");
+  for (const box of await page.locator(".kiosk .initials-item input[type=checkbox]").all()) await box.check();
+  const pad = (await page.locator(".signature-pad-box").boundingBox())!;
+  await page.mouse.move(pad.x + 20, pad.y + pad.height * 0.7);
+  await page.mouse.down();
+  await page.mouse.move(pad.x + pad.width * 0.4, pad.y + pad.height * 0.3, { steps: 8 });
+  await page.mouse.move(pad.x + pad.width * 0.8, pad.y + pad.height * 0.6, { steps: 8 });
+  await page.mouse.up();
+  await expect(byText(page, "Signed.")).toBeVisible();
+  await shot(page, "40-sign-in-person");
+  await page.getByRole("button", { name: "Sign the agreement" }).click();
+  // A neutral screen: no name, no booking.
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible();
+  await expect(page).toHaveURL(/\/sign\/done$/);
+  expect(await page.locator(".kiosk").innerText()).not.toContain("Pia");
+
+  // Back in the admin: the appointment says it is signed, the record shows her signature, and its PDF opens.
+  await page.goto(popup);
+  await expect(page.getByRole("dialog", { name: /Pia Park/ })).toContainText(/Signed in person on .*, by Pia Park\./);
+  await page.goto(`/admin/appointments/${ref}?agreements=1`);
+  const signed = page.locator(".signed-in-person");
+  await expect(signed.getByRole("img", { name: "Signature of Pia Park" })).toBeVisible();
+  const pdf = await page.request.get(await signed.getByRole("link", { name: "Download this as a PDF" }).getAttribute("href").then((href) => href!));
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
 });

@@ -16,7 +16,6 @@ import {
   saveBundlePrice,
   savePrice,
   saveStudioHours,
-  setShift,
   setSpecialDate,
   setStaffLevel,
   voidCode,
@@ -49,78 +48,59 @@ async function freeStarts(studio: string, date: string, durationMinutes = 60) {
   );
 }
 
-describe("staff and shifts", () => {
-  it("gives an address staff access, assigns days, and shows the roster", async () => {
+describe("staff", () => {
+  it("gives an address access as a Studio Attendant, and shows the roster", async () => {
     const added = expectOk(await addStaff(world.db, " Sam@Studio.test ", "Sam"));
-    expect(await setShift(world.db, added.id, NEAR, true)).toBe(true);
-    expect(await setShift(world.db, added.id, NEAR, true)).toBe(true); // assigning twice is harmless
-    expect(await setShift(world.db, added.id, "2026-11-25", true)).toBe(true);
-    expect(await setShift(world.db, added.id, "2026-11-01", true)).toBe(true); // already past
-    expect(await listStaff(world.db, "2026-11-14")).toEqual([
-      { id: added.id, email: "sam@studio.test", name: "Sam", level: "staff", days: [NEAR, "2026-11-25"] },
-    ]);
-
-    expect(await setShift(world.db, added.id, NEAR, false)).toBe(true);
-    expect((await listStaff(world.db, "2026-11-14"))[0].days).toEqual(["2026-11-25"]);
+    expect(await listStaff(world.db)).toEqual([{ id: added.id, email: "sam@studio.test", name: "Sam", level: "manager" }]);
   });
 
-  it("adds a Studio Manager, lists managers first, and changes a person's level without signing them out", async () => {
+  it("adds a Photographer, lists photographers first, and changes a person's level without signing them out", async () => {
     const sam = expectOk(await addStaff(world.db, "sam@studio.test", "Sam"));
-    const mia = expectOk(await addStaff(world.db, "mia@studio.test", "Mia", "manager"));
-    expect((await listStaff(world.db, "2026-11-14")).map((person) => [person.email, person.level])).toEqual([
-      ["mia@studio.test", "manager"],
-      ["sam@studio.test", "staff"],
+    expectOk(await addStaff(world.db, "mia@studio.test", "Mia", "photographer"));
+    expect((await listStaff(world.db)).map((person) => [person.email, person.level])).toEqual([
+      ["mia@studio.test", "photographer"],
+      ["sam@studio.test", "manager"],
     ]);
-    // A manager sees every day, so none can be assigned to one.
-    expect(await setShift(world.db, mia.id, NEAR, true)).toBe(false);
 
-    // Sam is signed in as an attendant when the owners make him a manager: his next request is a manager's.
+    // Sam is signed in as an attendant when the owners make him a photographer: his next request is a photographer's.
     expectOk(await requestLoginCode(world.db, "sam@studio.test", NOW));
     const code = /code: (\d{6})/.exec((await world.emails("login_code")).at(-1)!.subject)![1];
     const signedIn = expectOk(await verifyLoginCode(world.db, "sam@studio.test", code, { now: NOW, ownerEmails: [] }));
-    expect(signedIn.user.role).toBe("staff");
-    expect(await setShift(world.db, sam.id, NEAR, true)).toBe(true);
+    expect(signedIn.user.role).toBe("manager");
+    expect(await setStaffLevel(world.db, sam.id, "photographer")).toBe(true);
+    expect((await getSessionUser(world.db, signedIn.sessionToken, NOW, []))?.role).toBe("photographer");
     expect(await setStaffLevel(world.db, sam.id, "manager")).toBe(true);
-    expect((await getSessionUser(world.db, signedIn.sessionToken, NOW, []))?.role).toBe("manager");
-    // Back to attendant: the day assigned before is still his.
-    expect(await setStaffLevel(world.db, sam.id, "staff")).toBe(true);
-    expect((await listStaff(world.db, "2026-11-14")).find((person) => person.id === sam.id)).toMatchObject({ level: "staff", days: [NEAR] });
 
-    // Only an attendant or a manager has a level, and only those two levels exist.
+    // Only an attendant or a photographer has a level, and only those two levels can be given.
     const customer = await world.addUser("jane@example.com", "customer");
     expect(await setStaffLevel(world.db, customer.id, "manager")).toBe(false);
     expect(await setStaffLevel(world.db, sam.id, "owner")).toBe(false);
+    expect(await setStaffLevel(world.db, sam.id, "staff")).toBe(false);
     expect(await setStaffLevel(world.db, "not-an-id", "manager")).toBe(false);
-    expect(await addStaff(world.db, "eve@studio.test", "Eve", "owner" as never)).toEqual({ ok: false, message: "Choose Studio Manager or Studio Attendant." });
+    expect(await addStaff(world.db, "eve@studio.test", "Eve", "owner" as never)).toEqual({ ok: false, message: "Choose Studio Attendant or Photographer." });
+  });
 
-    // Removing access works for a manager as for an attendant, and signs them out.
-    await removeStaff(world.db, mia.id);
-    expect((await world.db.select().from(users).where(eq(users.id, mia.id)))[0].role).toBe("customer");
-    expect((await listStaff(world.db, "2026-11-14")).map((person) => person.email)).toEqual(["sam@studio.test"]);
+  it("lists, changes and removes a retired attendant of assigned days (`staff`) as a Studio Attendant", async () => {
+    const old = await world.addUser("old@studio.test", "staff", "Old");
+    expect(await listStaff(world.db)).toEqual([{ id: old.id, email: "old@studio.test", name: "Old", level: "manager" }]);
+    expect(await setStaffLevel(world.db, old.id, "photographer")).toBe(true);
+    await removeStaff(world.db, old.id);
+    expect((await world.db.select().from(users).where(eq(users.id, old.id)))[0].role).toBe("customer");
   });
 
   it("turns an existing customer into staff but never touches an owner", async () => {
     const customer = await world.addUser("jane@example.com", "customer", "Jane");
     expect(expectOk(await addStaff(world.db, "jane@example.com", "")).id).toBe(customer.id);
-    expect((await world.db.select().from(users).where(eq(users.id, customer.id)))[0]).toMatchObject({ role: "staff", name: "Jane" });
+    expect((await world.db.select().from(users).where(eq(users.id, customer.id)))[0]).toMatchObject({ role: "manager", name: "Jane" });
 
     await world.addUser("owner@studio.test", "owner");
     expect(await addStaff(world.db, "owner@studio.test", "")).toEqual({ ok: false, message: "That address belongs to an owner." });
     expect(await addStaff(world.db, "not-an-email", "")).toEqual({ ok: false, message: "Enter a valid email address." });
   });
 
-  it("only assigns days to staff, and only real dates", async () => {
-    const customer = await world.addUser("jane@example.com", "customer");
-    const staff = expectOk(await addStaff(world.db, "sam@studio.test", "Sam"));
-    expect(await setShift(world.db, customer.id, NEAR, true)).toBe(false);
-    expect(await setShift(world.db, staff.id, "2026-02-30", true)).toBe(false);
-    expect(await setShift(world.db, "3f2c1e9a-6b7d-4c8e-9f10-112233445566", NEAR, true)).toBe(false);
-    expect(await world.db.select().from(staffShifts)).toHaveLength(0);
-  });
-
   it("removes access at once: the open session, the shifts and the day sheet", async () => {
-    const staff = expectOk(await addStaff(world.db, "sam@studio.test", "Sam"));
-    await setShift(world.db, staff.id, NEAR, true);
+    const staff = expectOk(await addStaff(world.db, "sam@studio.test", "Sam", "photographer"));
+    await world.db.insert(staffShifts).values({ userId: staff.id, day: NEAR });
     await requestLoginCode(world.db, "sam@studio.test", NOW);
     const code = /code: (\d{6})/.exec((await world.emails("login_code"))[0].subject)![1];
     const session = expectOk(await verifyLoginCode(world.db, "sam@studio.test", code, { now: NOW, ownerEmails: [] }));
@@ -130,9 +110,7 @@ describe("staff and shifts", () => {
     expect(await getSessionUser(world.db, session.sessionToken, NOW)).toBeNull();
     expect(await world.db.select().from(sessions)).toHaveLength(0);
     expect(await world.db.select().from(staffShifts)).toHaveLength(0);
-    expect(await listStaff(world.db, "2026-11-14")).toEqual([]);
-    // Even with a stale copy of the user object, the day is no longer theirs.
-    expect(await getDaySheet(world.db, session.user, NEAR)).toEqual({ ok: false, reason: "forbidden" });
+    expect(await listStaff(world.db)).toEqual([]);
   });
 });
 

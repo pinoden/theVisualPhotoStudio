@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { PageBlocks } from "@/components/site/PageBlocks";
 import { getDb } from "@/db/client";
 import { loadPageForEditing, loadPublishedPage } from "@/server/pages";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Phone check", robots: { index: false } };
 
@@ -28,7 +28,7 @@ export default function PhoneCheckPage(props: PageProps<"/admin/website/pages/[i
 async function Check({ params, searchParams }: Pick<PageProps<"/admin/website/pages/[id]/check">, "params" | "searchParams">) {
   await connection();
   const { id } = await params;
-  const viewer = await requireManager(`/admin/website/pages/${encodeURIComponent(id)}`);
+  const viewer = await requireStaff(`/admin/website/pages/${encodeURIComponent(id)}`);
   const db = await getDb();
   const now = new Date();
   const state = await loadPageForEditing(db, viewer, id, now);

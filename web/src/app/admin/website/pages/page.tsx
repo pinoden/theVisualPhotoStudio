@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { PAGE_LIMITS } from "@/lib/site/page";
 import { listPages, listRedirects, listTrash, TRASH_DAYS, type PageSummary } from "@/server/pages";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { formatInstant } from "@/server/tz";
 import { websiteAbilities } from "@/server/website";
@@ -37,7 +37,7 @@ const STATE: Record<PageSummary["state"], string> = {
  */
 async function Pages({ searchParams }: Pick<PageProps<"/admin/website/pages">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/website/pages");
+  const viewer = await requireStaff("/admin/website/pages");
   const db = await getDb();
   const [pages, trash, redirects, settings, may] = await Promise.all([listPages(db, viewer), listTrash(db, viewer), listRedirects(db, viewer), loadSettings(db), websiteAbilities(db, viewer)]);
   if (!pages || !trash || !redirects) notFound();

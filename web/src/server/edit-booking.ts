@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { worksInAdmin } from "@/lib/abilities";
 import { bookingAddons, bookings, promoCodes, studioHolds } from "@/db/schema";
 import { PG_EXCLUSION_VIOLATION, pgErrorCode, together, type Db, type DbLike } from "@/db/client";
 import { extraGuestsFor, studioCombinationError } from "@/lib/catalog-view";
@@ -65,12 +66,28 @@ function whatText(catalog: Catalog, studioIds: string[], minutes: number, addons
   return [names.join(" + ") || "A studio taken off the site", durationLabel(minutes), ...extras].join(", ");
 }
 
-export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: EditInput, now: Date, notice?: OwnerNotice): Promise<EditResult> {
-  if (viewer.role !== "owner") return refuse("Only an owner can change a booking's studios, length, guests or add-ons: it changes its price.");
+/**
+ * Only a booking's add-ons and extra guests changed, at the prices offered (the owners' Website Fixes of 2026-12-01,
+ * item 3: "add or remove add-ons directly from the appointment pop-up window, regardless of whether the appointment is
+ * upcoming or already in progress"): by the owners and by staff, who run the bookings, before the appointment ends.
+ * The studios and length stay, so does their price; the props are checked for the whole appointment, and what it then
+ * owes is taken at the studio or by a payment link, as after any change.
+ */
+export async function changeAddons(db: Db, viewer: AuthUser, ref: string, addons: EditInput["addons"], now: Date, notice?: OwnerNotice): Promise<EditResult> {
+  if (!worksInAdmin(viewer.role)) return refuse("Booking not found.");
   if (!isBookingRef(ref)) return refuse("Booking not found.");
   const [found] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!found) return refuse("Booking not found.");
-  const problem = await whyNotEditable(db, found, now);
+  const held = await db.select({ studioId: studioHolds.studioId }).from(studioHolds).where(eq(studioHolds.bookingId, found.id));
+  return editBooking(db, viewer, ref, { studioIds: [...new Set(held.map((hold) => hold.studioId))], durationMinutes: found.durationMinutes, addons }, now, notice, true);
+}
+
+export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: EditInput, now: Date, notice?: OwnerNotice, addonsOnly = false): Promise<EditResult> {
+  if (!addonsOnly && viewer.role !== "owner") return refuse("Only an owner can change a booking's studios, length, guests or add-ons: it changes its price.");
+  if (!isBookingRef(ref)) return refuse("Booking not found.");
+  const [found] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
+  if (!found) return refuse("Booking not found.");
+  const problem = await whyNotEditable(db, found, now, addonsOnly);
   if (problem) return refuse(problem);
 
   const catalog = await loadCatalog(db);
@@ -101,7 +118,9 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
   // Free at its start in every studio, for the new length, its own time left out.
   // With the owner's override (question 79), what it passes over, each thing read in the pop-up.
   let passedOver: Conflict[] = [];
-  if (input.override) {
+  if (addonsOnly) {
+    // Its studios and its time stay as they are: there is nothing to look for.
+  } else if (input.override) {
     passedOver = conflictsAt(await loadOverrideDay(db, catalog, { date, studioIds, excludeBookingId: found.id }), startMinute, minutes);
     const refusal = overrideRefusal(passedOver, input.override);
     if (refusal) return refuse(refusal);
@@ -131,6 +150,7 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
   const sameAddons =
     wanted.length === kept.length && wanted.every((addon) => kept.some((row) => row.addonId === addon.addonId && row.quantity === addon.quantity));
   if (sameStudios && minutes === found.durationMinutes && sameAddons) return refuse("Nothing was changed.");
+  if (addonsOnly && !(sameStudios && minutes === found.durationMinutes)) return refuse("Only its add-ons can be changed here.");
 
   // An add-on it keeps costs what it was booked at; a new one, today's price.
   const addonCatalog = wanted.map((addon) => {
@@ -178,6 +198,11 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
     throw error;
   }
   if (priced.promoMisfit) return refuse(`${PROMO_MISFIT_TEXT[priced.promoMisfit]} It paid for this booking, so the booking cannot be changed so.`);
+  // Its add-ons alone: the studios keep the price they were booked at. Should today's price list say otherwise (the
+  // prices changed since), an owner changes the booking as a whole, on the appointment's page, and sees the new price.
+  if (addonsOnly && (priced.studiosSubtotalCents !== found.studiosSubtotalCents || priced.multiStudioDiscountCents !== found.multiStudioDiscountCents)) {
+    return refuse("The studios' prices have changed since this booking was made, so its add-ons cannot be changed here. An owner can change it on the appointment's page.");
+  }
   const creditAppliedCents = credit ? priced.promoDiscountCents : 0;
   const back = found.creditAppliedCents - creditAppliedCents;
   const codeBack = back > 0 && usedCode ? { codeId: usedCode.id, code: usedCode.code, source: usedCode.source, cents: back } : null;
@@ -195,7 +220,7 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
   try {
     await db.transaction(async (tx) => {
       const [booking] = await tx.select().from(bookings).where(eq(bookings.id, found.id)).for("update").limit(1);
-      const again = booking ? await whyNotEditable(tx, booking, now) : "Booking not found.";
+      const again = booking ? await whyNotEditable(tx, booking, now, addonsOnly) : "Booking not found.";
       if (again) throw new EditRefused(again);
       const propProblem = await propsProblem(tx, wanted, booking.startAt, endAt, booking.id);
       if (propProblem) throw new EditRefused(propProblem);
@@ -218,8 +243,9 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
         .where(eq(bookings.id, booking.id));
       // Its studios, each with its own gap after the booking and its price now. The database refuses two bookings of
       // one studio at the same time, so a time taken meanwhile ends the change here.
-      await tx.delete(studioHolds).where(eq(studioHolds.bookingId, booking.id));
-      for (const line of priced.studioLines) {
+      // Changing only its add-ons leaves its studios held as they are.
+      if (!addonsOnly) await tx.delete(studioHolds).where(eq(studioHolds.bookingId, booking.id));
+      for (const line of addonsOnly ? [] : priced.studioLines) {
         const buffer = catalog.studios.find((studio) => studio.id === line.studioId)?.bufferMinutes ?? 0;
         const occupiedEnd = new Date(endAt.getTime() + buffer * 60_000);
         await tx.insert(studioHolds).values({
@@ -284,10 +310,12 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
 
 class EditRefused extends Error {}
 
-/** Why this booking cannot be changed here, or null when it can. */
-async function whyNotEditable(db: DbLike, booking: BookingRow, now: Date): Promise<string | null> {
+/** Why this booking cannot be changed here, or null when it can. Its add-ons alone can be changed until it ends. */
+async function whyNotEditable(db: DbLike, booking: BookingRow, now: Date, addonsOnly = false): Promise<string | null> {
   if (booking.status !== "confirmed") return "Only a confirmed booking can be changed.";
-  if (now.getTime() >= booking.startAt.getTime()) return "Only a booking that has not started can be changed. Time added during a visit is an extra charge.";
+  if (addonsOnly) {
+    if (now.getTime() >= booking.endAt.getTime()) return "This appointment has ended: its add-ons can no longer be changed. Something used after it is an extra charge.";
+  } else if (now.getTime() >= booking.startAt.getTime()) return "Only a booking that has not started can be changed. Time added during a visit is an extra charge.";
   if (booking.endRequest) return "The client has asked to cancel or release this booking, and that waits for the card processor: it cannot be changed meanwhile.";
   if (booking.photographerId !== null) return "A session's studio and length are those of the session sold: move it, or cancel it and book another.";
   if (booking.membershipMinutes > 0) return "This booking was paid with membership hours: cancel it and book again, so that the hours go back first.";

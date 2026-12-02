@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { can } from "@/lib/abilities";
 import { minutesToHHMM, weekdayName } from "@/lib/domain/time";
 import { loadCatalog } from "@/server/catalog";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { saveHoursAction } from "../actions";
 import { AdminFrame, AdminLoading } from "../frame";
 
@@ -24,7 +24,7 @@ export default function HoursPage(props: PageProps<"/admin/hours">) {
 async function Hours({ searchParams }: Pick<PageProps<"/admin/hours">, "searchParams">) {
   await connection();
   // Blocking time can be a manager's job. Opening hours decide what customers can book, and stay with the owners.
-  const viewer = await requireManager("/admin/hours");
+  const viewer = await requireStaff("/admin/hours");
   const db = await getDb();
   const catalog = await loadCatalog(db);
   if (!can(viewer, "blockTime", catalog.settings)) notFound();

@@ -1,5 +1,5 @@
 /**
- * What an add-on is for. The owner picks it under Studios & add-ons. The
+ * What an add-on is for. The owner picks it under Add-ons. The
  * guest information page reads it to answer whether larger groups and pets
  * can be booked, so those answers follow what is offered and not what an
  * add-on happens to be called.

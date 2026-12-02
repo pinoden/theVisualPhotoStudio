@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { worksInAdmin } from "@/lib/abilities";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -27,11 +28,11 @@ export default function AdminPage(props: PageProps<"/admin">) {
 
 async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
   await connection();
-  // The Overview is the owners'. A manager or an attendant who types the admin's own address is sent to the page they
+  // The Overview is the owners'. An attendant or a photographer who types the admin's own address is sent to the page they
   // work from, the calendar, in place of "This page could not be found" (the owners' decision of 2026-11-27; the
   // preview test of 2026-11-21, point 7). Anyone else gets "not found", as on every page of the owners.
   const user = await requireUser("/admin");
-  if (user.role === "manager" || user.role === "staff") redirect("/admin/calendar");
+  if (user.role !== "owner" && worksInAdmin(user.role)) redirect("/admin/calendar");
   if (user.role !== "owner") notFound();
   const db = await getDb();
   const now = new Date();

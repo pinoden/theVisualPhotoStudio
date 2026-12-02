@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { FONT_FORMATS, fontFaceCss, fontStack } from "@/lib/site/fonts";
 import { count } from "@/lib/words";
 import { FONT_LIMITS, listFonts } from "@/server/fonts";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { AdminFrame, AdminLoading } from "../../frame";
 import { WebsiteTabs } from "../tabs";
@@ -48,7 +48,7 @@ const weightName = (weight: number) => `${WEIGHTS.find(([value]) => value === we
  */
 async function Fonts({ searchParams }: Pick<PageProps<"/admin/website/fonts">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/website/fonts");
+  const viewer = await requireStaff("/admin/website/fonts");
   const db = await getDb();
   const [fonts, settings] = await Promise.all([listFonts(db, viewer), loadSettings(db)]);
   if (!fonts) notFound();

@@ -29,6 +29,7 @@ import { AdminFrame, AdminLoading } from "../../frame";
 import { ChangeBooking } from "../ChangeBooking";
 import { InternalNotes } from "../InternalNotes";
 import { SignedAgreements } from "../SignedAgreements";
+import { signedInPerson } from "@/server/in-person";
 import { signedRecordOf } from "@/server/signed-record";
 import { MoveToNewTime } from "../MoveToNewTime";
 import {
@@ -86,6 +87,7 @@ async function AppointmentDetails({
   // "View Signed Agreements" (item 9): a pop-up over the page, `?agreements=1`.
   const page = `/admin/appointments/${encodeURIComponent(appointment.ref)}`;
   const signed = query.agreements === "1" ? await signedRecordOf(db, appointment.ref, appointment.studios, now) : null;
+  const inPerson = signed ? await signedInPerson(db, appointment.ref) : [];
 
   // Its studio's or bundle's colour, as on the calendar (the owner's admin brief of 2026-11-22, item 2). Studio names are unique.
   const allStudios = await db.select({ id: studiosTable.id, slug: studiosTable.slug, name: studiosTable.name, color: studiosTable.color }).from(studiosTable);
@@ -892,7 +894,7 @@ async function AppointmentDetails({
         )}
       </div>
       {signed && (
-        <SignedAgreements record={signed} closeHref={page} pdfHref={`${page}/agreements/pdf`} acceptedHref={(id) => `${page}/accepted/${id}`} />
+        <SignedAgreements record={signed} inPerson={inPerson} closeHref={page} pdfHref={`${page}/agreements/pdf`} inPersonPdfHref={(id) => `${page}/in-person/${id}/pdf`} acceptedHref={(id) => `${page}/accepted/${id}`} />
       )}
     </AdminFrame>
   );

@@ -2,7 +2,7 @@ import type { BlockSpec } from "./block";
 import type { Fields } from "./fields";
 import { Banner, Columns, Divider, Section, Spacer } from "./layout";
 import { Gallery, Logos, Picture, Slideshow, Video } from "./pictures";
-import { AddonPrices, BundlePrices, ContactDetails, ContactForm, LocationCard, MembershipPlans, RateCards, SeasonalSetups, SessionPrices, StudioCards, StudioDetails } from "./site-data";
+import { AddonCards, AddonPrices, BundlePrices, ContactDetails, ContactForm, EquipmentList, LocationCard, MembershipPlans, RateCards, SeasonalSetups, SessionPrices, StudioCards, StudioDetails } from "./site-data";
 import { Buttons, Cards, Heading, Questions, Reviews, Table, Text } from "./text";
 
 /**
@@ -37,6 +37,8 @@ export const BLOCKS = {
   StudioDetails,
   RateCards,
   AddonPrices,
+  AddonCards,
+  EquipmentList,
   MembershipPlans,
   SessionPrices,
   BundlePrices,

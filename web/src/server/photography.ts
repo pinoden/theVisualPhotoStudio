@@ -19,7 +19,7 @@ import { dayBoundsUtc, formatInstant, localDateOf, localToUtc } from "./tz";
  *
  * Each function checks the viewer itself. The owners can do all of it; staff
  * can set hours and block time when the owners have switched that on
- * (`staffSetsPhotographerTimes`); only the owners change packages and prices.
+ * (the owners and the Photographer; the content creator's, the owners alone); only the owners change packages and prices.
  */
 
 export interface PhotographerView {
@@ -84,8 +84,9 @@ export async function loadPhotographer(db: DbLike, service: Service = "photograp
   };
 }
 
-async function maySetTimes(db: DbLike, viewer: AuthUser): Promise<boolean> {
-  return can(viewer, "setPhotographerTimes", await loadSettings(db));
+/** The photographer's time is the owners' and the photographer's; the content creator's the owners' alone (question 141). */
+async function maySetTimes(db: DbLike, viewer: AuthUser, service: Service): Promise<boolean> {
+  return can(viewer, service === "content" ? "setCreatorTimes" : "setPhotographerTimes", await loadSettings(db));
 }
 
 /** Set the hours the service's person works on one weekday. `null` means they do not work that day. */
@@ -96,7 +97,7 @@ export async function savePhotographerHours(
   hours: { openMinute: number; closeMinute: number } | null,
   service: Service = "photography",
 ): Promise<boolean> {
-  if (!(await maySetTimes(db, viewer))) return false;
+  if (!(await maySetTimes(db, viewer, service))) return false;
   if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) return false;
   const person = await loadPhotographer(db, service);
   if (!person) return false;
@@ -130,7 +131,7 @@ export async function blockPhotographer(
   service: Service = "photography",
 ): Promise<BlockPhotographerResult> {
   const words = SERVICE_WORDS[service];
-  if (!(await maySetTimes(db, viewer))) return { ok: false, message: `You cannot change the ${words.person}'s time.` };
+  if (!(await maySetTimes(db, viewer, service))) return { ok: false, message: `You cannot change the ${words.person}'s time.` };
   const { date, startMinute, endMinute } = input;
   if (!isIsoDate(date)) return { ok: false, message: "Choose a valid date." };
   if (!Number.isInteger(startMinute) || !Number.isInteger(endMinute) || startMinute < 0 || endMinute > 1440 || startMinute >= endMinute) {
@@ -173,7 +174,7 @@ export async function blockPhotographerDays(
   service: Service = "photography",
 ): Promise<BlockPhotographerResult> {
   const words = SERVICE_WORDS[service];
-  if (!(await maySetTimes(db, viewer))) return { ok: false, message: `You cannot change the ${words.person}'s time.` };
+  if (!(await maySetTimes(db, viewer, service))) return { ok: false, message: `You cannot change the ${words.person}'s time.` };
   const from = input.from;
   const to = input.to === "" ? input.from : input.to;
   if (!isIsoDate(from) || !isIsoDate(to)) return { ok: false, message: "Choose valid days." };
@@ -222,8 +223,15 @@ export async function blockPhotographerDays(
 
 /** Remove a block. Only time blocked by hand can be removed here, never a session's hold. */
 export async function unblockPhotographer(db: DbLike, viewer: AuthUser, holdId: string): Promise<boolean> {
-  if (!(await maySetTimes(db, viewer))) return false;
   if (!/^[0-9a-f-]{36}$/i.test(holdId)) return false;
+  // Whose time it is decides who may free it.
+  const [hold] = await db
+    .select({ service: photographers.service })
+    .from(photographerHolds)
+    .innerJoin(photographers, eq(photographers.id, photographerHolds.photographerId))
+    .where(eq(photographerHolds.id, holdId))
+    .limit(1);
+  if (!hold || !(await maySetTimes(db, viewer, hold.service))) return false;
   const removed = await db
     .delete(photographerHolds)
     .where(and(eq(photographerHolds.id, holdId), isNull(photographerHolds.bookingId)))

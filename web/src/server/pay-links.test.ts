@@ -57,7 +57,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
   await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
   square = { ...world.provider, name: "square" };
 });
@@ -186,17 +186,14 @@ describe("emailing a payment link", () => {
     expect(await world.emails("payment_link")).toHaveLength(0);
   });
 
-  it("is the owners' to send, and staff's once the owners let them record payments, on their days", async () => {
+  it("is the owners' to send, and staff's while the owners let them record payments", async () => {
     const made = await madeInAdmin();
-    const other = await madeInAdmin("2026-11-19");
+    await allow("managerRecordsPayments", false);
     expect(await sendPayLink(world.db, sam, made.ref, deps())).toMatchObject({ ok: false, reason: "forbidden" });
-    await allow("staffRecordsPayments");
+    await allow("managerRecordsPayments");
     expect(await sendPayLink(world.db, sam, made.ref, deps())).toMatchObject({ ok: true });
     expect((await links())[0].createdBy).toBe("sam@studio.test");
-    expect(await sendPayLink(world.db, sam, other.ref, deps())).toMatchObject({ ok: false, reason: "forbidden" });
     expect(await sendPayLink(world.db, sam, "VS-NOPE22", deps())).toMatchObject({ ok: false, reason: "forbidden" });
-    expect(await checkBookingPayLink(world.db, sam, other.ref, deps())).toMatchObject({ ok: false });
-    expect(await cancelPayLink(world.db, sam, other.ref, deps())).toMatchObject({ ok: false });
   });
 });
 

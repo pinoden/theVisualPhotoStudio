@@ -31,7 +31,7 @@ const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => ts("created_at").notNull().defaultNow();
 
 /** `staff` is a Studio Attendant and `manager` a Studio Manager: see src/lib/abilities.ts. Owners are not stored: they are the addresses in OWNER_EMAILS. */
-export const userRole = pgEnum("user_role", ["customer", "staff", "owner", "manager"]);
+export const userRole = pgEnum("user_role", ["customer", "staff", "owner", "manager", "photographer"]);
 export const dayType = pgEnum("day_type", ["weekday", "weekend"]);
 export const bookingStatus = pgEnum("booking_status", [
   "pending_payment", // slot held, card not charged yet
@@ -372,6 +372,19 @@ export const seasonalSetups = pgTable(
   },
   (t) => [check("seasonal_setups_days", sql`${t.endsOn} >= ${t.startsOn}`)],
 );
+
+/**
+ * The equipment that comes with every rental, listed on the Equipment & Add-ons page (the owners' Website Fixes of
+ * 2026-12-01, item 1), each with a picture of the media library, in the owners' order (Admin → Equipment).
+ */
+export const equipmentItems = pgTable("equipment_items", {
+  id: id(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  mediaId: uuid("media_id").references(() => media.id, { onDelete: "restrict" }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
 
 /** A setup's pictures, from the media library, in the owners' order. A picture shown here cannot be deleted. */
 export const seasonalSetupPhotos = pgTable(
@@ -1426,6 +1439,11 @@ export const intakeQuestions = pgTable("intake_questions", {
   forContent: boolean("for_content").notNull().default(true),
   startsOn: date("starts_on", { mode: "string" }),
   endsOn: date("ends_on", { mode: "string" }),
+  /**
+   * Also on the studio's iPad when the client signs in person (the owners' Website Fixes of 2026-12-01, item 5): a
+   * statement to initial there. Apart from `active`, which is checkout's.
+   */
+  inPerson: boolean("in_person").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: createdAt(),
 });
@@ -1444,6 +1462,8 @@ export const agreements = pgTable("agreements", {
   forRentals: boolean("for_rentals").notNull().default(true),
   forPhotography: boolean("for_photography").notNull().default(true),
   forContent: boolean("for_content").notNull().default(true),
+  /** Also read and accepted on the studio's iPad when the client signs in person (Website Fixes of 2026-12-01, item 5). */
+  inPerson: boolean("in_person").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: createdAt(),
 });
@@ -1541,4 +1561,55 @@ export const waitlistEntries = pgTable(
     removedBy: text("removed_by"),
   },
   (t) => [index("waitlist_entries_day_idx").on(t.day), index("waitlist_entries_email_idx").on(t.email)],
+);
+
+/**
+ * A link that opens the in-person signing screen for one booking (the owners' Website Fixes of 2026-12-01, item 5):
+ * made by staff from the appointment, good for one signature and for 30 minutes. Only the token's hash is kept.
+ */
+export const signingSessions = pgTable(
+  "signing_sessions",
+  {
+    id: id(),
+    tokenHash: text("token_hash").notNull().unique(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("signing_sessions_booking_idx").on(t.bookingId)],
+);
+
+/**
+ * An agreement signed in person on the studio's iPad: the client's details as they gave them, the words they read,
+ * their initials, their signature as drawn (a PNG data URL) and the time. Kept apart from what was accepted online at
+ * checkout, and never changed.
+ */
+export const inPersonSignatures = pgTable(
+  "in_person_signatures",
+  {
+    id: id(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    email: text("email").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    /** "Studio Paris, 2 hours" and "Saturday, December 12, 2026, 10:00 AM - 12:00 PM", as the screen showed them. */
+    what: text("what").notNull(),
+    when: text("when").notNull(),
+    documents: jsonb("documents").$type<{ title: string; number: number; body: string }[]>().notNull().default([]),
+    initialed: jsonb("initialed").$type<{ label: string; initials: string }[]>().notNull().default([]),
+    signature: text("signature").notNull(),
+    signedAt: ts("signed_at").notNull(),
+    /** Who on the team opened the screen. */
+    openedBy: text("opened_by").notNull(),
+    userAgent: text("user_agent").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [index("in_person_signatures_booking_idx").on(t.bookingId)],
 );

@@ -41,50 +41,31 @@ export interface StaffMember {
   id: string;
   email: string;
   name: string;
-  /** Studio Manager or Studio Attendant. */
+  /** Photographer or Studio Attendant. */
   level: AdminLevel;
-  /** Assigned dates from today on. Only an attendant's matter: a manager sees every day. */
-  days: IsoDate[];
 }
 
-/** Everyone who works in the admin below the owners: managers first, then attendants, by email. */
-export async function listStaff(db: DbLike, from: IsoDate): Promise<StaffMember[]> {
-  const people = (await db.select().from(users).where(inArray(users.role, ["staff", "manager"])).orderBy(asc(users.email))).sort(
-    (a, b) => Number(b.role === "manager") - Number(a.role === "manager"),
+/** The roles of the people an owner manages on the Staff page; `staff` is the retired attendant, shown as an attendant. */
+const STAFF_ROLES = ["staff", "manager", "photographer"] as const;
+
+/** Everyone who works in the admin below the owners: photographers first, then attendants, by email. */
+export async function listStaff(db: DbLike): Promise<StaffMember[]> {
+  const people = (await db.select().from(users).where(inArray(users.role, [...STAFF_ROLES])).orderBy(asc(users.email))).sort(
+    (a, b) => Number(b.role === "photographer") - Number(a.role === "photographer"),
   );
-  if (people.length === 0) return [];
-  const shifts = await db
-    .select()
-    .from(staffShifts)
-    .where(
-      and(
-        inArray(
-          staffShifts.userId,
-          people.map((p) => p.id),
-        ),
-        gte(staffShifts.day, from),
-      ),
-    )
-    .orderBy(asc(staffShifts.day));
-  return people.map((p) => ({
-    id: p.id,
-    email: p.email,
-    name: p.name,
-    level: p.role === "manager" ? "manager" : "staff",
-    days: shifts.filter((s) => s.userId === p.id).map((s) => s.day),
-  }));
+  return people.map((p) => ({ id: p.id, email: p.email, name: p.name, level: p.role === "photographer" ? "photographer" : "manager" }));
 }
 
 export type AddStaffResult = { ok: true; id: string } | { ok: false; message: string };
 
 /**
  * Give an email address access to the admin, as a Studio Attendant or a
- * Studio Manager. The person signs in with a code like anyone else.
+ * Photographer. The person signs in with a code like anyone else.
  */
-export async function addStaff(db: DbLike, rawEmail: unknown, rawName: unknown, level: AdminLevel = "staff"): Promise<AddStaffResult> {
+export async function addStaff(db: DbLike, rawEmail: unknown, rawName: unknown, level: AdminLevel = "manager"): Promise<AddStaffResult> {
   const email = normalizeEmail(rawEmail);
   if (!email) return { ok: false, message: "Enter a valid email address." };
-  if (!isAdminLevel(level)) return { ok: false, message: "Choose Studio Manager or Studio Attendant." };
+  if (!isAdminLevel(level)) return { ok: false, message: "Choose Studio Attendant or Photographer." };
   const name = typeof rawName === "string" ? rawName.trim().slice(0, 120) : "";
   const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (existing?.role === "owner") return { ok: false, message: "That address belongs to an owner." };
@@ -96,43 +77,29 @@ export async function addStaff(db: DbLike, rawEmail: unknown, rawName: unknown, 
   return { ok: true, id: row.id };
 }
 
-/**
- * Make an attendant a manager, or a manager an attendant. It applies at their
- * next request: nobody has to sign in again. The days assigned to them stay
- * on record, and matter again if a manager becomes an attendant.
- */
+/** Make an attendant a photographer, or a photographer an attendant. It applies at their next request: nobody has to sign in again. */
 export async function setStaffLevel(db: DbLike, userId: string, level: unknown): Promise<boolean> {
   if (!isAdminLevel(level) || !UUID.test(userId)) return false;
   const changed = await db
     .update(users)
     .set({ role: level })
-    .where(and(eq(users.id, userId), inArray(users.role, ["staff", "manager"])))
+    .where(and(eq(users.id, userId), inArray(users.role, [...STAFF_ROLES])))
     .returning({ id: users.id });
   return changed.length === 1;
 }
 
-/** Take admin access away at once, from an attendant or a manager: role, shifts and open sessions. */
+/** Take admin access away at once, from an attendant or a photographer: role, shifts and open sessions. */
 export async function removeStaff(db: Db, userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const changed = await tx
       .update(users)
       .set({ role: "customer" })
-      .where(and(eq(users.id, userId), inArray(users.role, ["staff", "manager"])))
+      .where(and(eq(users.id, userId), inArray(users.role, [...STAFF_ROLES])))
       .returning({ id: users.id });
     if (changed.length === 0) return;
     await tx.delete(staffShifts).where(eq(staffShifts.userId, userId));
     await deleteAllSessions(tx, userId);
   });
-}
-
-/** Assign or unassign one date for an attendant. A manager sees every day, so has none assigned. */
-export async function setShift(db: DbLike, userId: string, day: string, assigned: boolean): Promise<boolean> {
-  if (!isIsoDate(day)) return false;
-  const [person] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId)).limit(1);
-  if (person?.role !== "staff") return false;
-  if (assigned) await db.insert(staffShifts).values({ userId, day }).onConflictDoNothing();
-  else await db.delete(staffShifts).where(and(eq(staffShifts.userId, userId), eq(staffShifts.day, day)));
-  return true;
 }
 
 // ── Prices ───────────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { formText } from "@/lib/parse";
 import { WEBSITE_TAG } from "@/server/cached";
 import { addFont, deleteFont, removeFontFile } from "@/server/fonts";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 
 /**
  * What the page of the owners' own fonts asks of the server, apart from a
@@ -26,7 +26,7 @@ function failed(error: string): never {
 const text = (formData: FormData, name: string) => formText(formData.get(name));
 
 export async function addFontAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(PAGE);
+  const viewer = await requireStaff(PAGE);
   const result = await addFont(
     await getDb(),
     viewer,
@@ -38,7 +38,7 @@ export async function addFontAction(formData: FormData): Promise<void> {
 }
 
 export async function removeFontFileAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(PAGE);
+  const viewer = await requireStaff(PAGE);
   const result = await removeFontFile(await getDb(), viewer, text(formData, "fileId"));
   if (!result.ok) failed(result.message);
   updateTag(WEBSITE_TAG);
@@ -46,7 +46,7 @@ export async function removeFontFileAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteFontAction(formData: FormData): Promise<void> {
-  const viewer = await requireManager(PAGE);
+  const viewer = await requireStaff(PAGE);
   const result = await deleteFont(await getDb(), viewer, text(formData, "fontId"));
   if (!result.ok) failed(result.message);
   updateTag(WEBSITE_TAG);

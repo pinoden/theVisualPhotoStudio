@@ -6,7 +6,7 @@ import { FrameEditor } from "@/components/site-editor/FrameEditor";
 import { getDb } from "@/db/client";
 import { listMedia } from "@/server/media";
 import { linkablePages } from "@/server/pages";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { FRAME_DOC, listVersions, loadForEditing } from "@/server/website";
 import { AdminFrame, AdminLoading } from "../../frame";
@@ -25,7 +25,7 @@ export default function NavigationPage(props: PageProps<"/admin/website/navigati
 /** The editor of the header, menu and footer, for an owner or a manager who may change the website. Anyone else gets "not found". */
 async function NavigationPageBody({ searchParams }: Pick<PageProps<"/admin/website/navigation">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/website/navigation");
+  const viewer = await requireStaff("/admin/website/navigation");
   const db = await getDb();
   const [state, versions, settings] = await Promise.all([loadForEditing(db, viewer, FRAME_DOC), listVersions(db, viewer, FRAME_DOC), loadSettings(db)]);
   if (!state || !versions) notFound();

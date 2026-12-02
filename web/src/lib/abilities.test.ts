@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, isAdminLevel, MANAGER_SWITCH_KEYS, ATTENDANT_SWITCH_KEYS, roleTitle, type Ability, type AbilitySettings } from "./abilities";
+import { can, isAdminLevel, MANAGER_SWITCH_KEYS, roleTitle, worksInAdmin, type Ability, type AbilitySettings } from "./abilities";
 
 const ALL: Ability[] = [
   "setLabels",
@@ -10,6 +10,7 @@ const ALL: Ability[] = [
   "createBookings",
   "recordPayments",
   "setPhotographerTimes",
+  "setCreatorTimes",
   "seeCustomers",
   "correctLoyalty",
   "refund",
@@ -18,10 +19,11 @@ const ALL: Ability[] = [
   "editPages",
   "publishWebsite",
 ];
-const every = (value: boolean) => Object.fromEntries([...ATTENDANT_SWITCH_KEYS, ...MANAGER_SWITCH_KEYS].map((key) => [key, value])) as AbilitySettings;
+const every = (value: boolean) => Object.fromEntries(MANAGER_SWITCH_KEYS.map((key) => [key, value])) as AbilitySettings;
 const allowed = (role: string, settings: AbilitySettings) => ALL.filter((ability) => can({ role }, ability, settings));
+const RUNS_THE_CALENDAR: Ability[] = ["setLabels", "seeAllDays", "seeContact", "moveBookings", "createBookings"];
 
-/** The owner's three levels (2026-11-15): owners, Studio Managers, Studio Attendants. */
+/** The owner's levels (2026-12-01, question 141): owners, Photographers, Studio Attendants (stored as `manager`), customers. */
 describe("what each level of the admin may do", () => {
   it("lets an owner do everything, whatever the switches say", () => {
     expect(allowed("owner", every(false))).toEqual(ALL);
@@ -33,51 +35,47 @@ describe("what each level of the admin may do", () => {
     expect(allowed("admin", every(true))).toEqual([]);
   });
 
-  it("gives a manager what running the calendar needs, with every switch off", () => {
-    expect(allowed("manager", every(false))).toEqual(["setLabels", "seeAllDays", "seeContact", "moveBookings", "createBookings", "setPhotographerTimes"]);
+  it("gives a studio attendant what running the calendar needs, with every switch off, and never anyone's schedule", () => {
+    expect(allowed("manager", every(false))).toEqual(RUNS_THE_CALENDAR);
+    expect(allowed("manager", every(true))).toEqual(ALL.filter((ability) => ability !== "setPhotographerTimes" && ability !== "setCreatorTimes"));
   });
 
-  it("gives a manager the rest switch by switch", () => {
-    const only = (key: (typeof MANAGER_SWITCH_KEYS)[number]) => allowed("manager", { ...every(false), [key]: true }).filter((ability) => !allowed("manager", every(false)).includes(ability));
-    expect(only("managerSeesPrices")).toEqual(["seePrices"]);
-    expect(only("managerRecordsPayments")).toEqual(["recordPayments"]);
-    expect(only("managerRefunds")).toEqual(["refund"]);
-    expect(only("managerSeesCustomers")).toEqual(["seeCustomers"]);
-    expect(only("managerCorrectsLoyalty")).toEqual(["correctLoyalty"]);
-    expect(only("managerBlocksTime")).toEqual(["blockTime"]);
-    expect(only("managerEditsDesign")).toEqual(["editDesign"]);
-    expect(only("managerEditsPages")).toEqual(["editPages"]);
-    expect(only("managerPublishesWebsite")).toEqual(["publishWebsite"]);
-    expect(allowed("manager", every(true))).toEqual(ALL);
+  it("gives a photographer everything an attendant has, and the photographer's schedule; content creation stays the owners'", () => {
+    expect(allowed("photographer", every(false))).toEqual([...RUNS_THE_CALENDAR, "setPhotographerTimes"]);
+    expect(allowed("photographer", every(true))).toEqual(ALL.filter((ability) => ability !== "setCreatorTimes"));
   });
 
-  it("gives an attendant nothing with every switch off, and never what only a manager can be given", () => {
-    expect(allowed("staff", every(false))).toEqual([]);
-    expect(allowed("staff", every(true))).toEqual([
-      "setLabels",
-      "seeAllDays",
-      "seeContact",
-      "seePrices",
-      "moveBookings",
-      "createBookings",
-      "recordPayments",
-      "setPhotographerTimes",
-    ]);
+  it("gives the rest switch by switch, to attendants and photographers alike", () => {
+    for (const role of ["manager", "photographer"]) {
+      const only = (key: (typeof MANAGER_SWITCH_KEYS)[number]) => allowed(role, { ...every(false), [key]: true }).filter((ability) => !allowed(role, every(false)).includes(ability));
+      expect(only("managerSeesPrices")).toEqual(["seePrices"]);
+      expect(only("managerRecordsPayments")).toEqual(["recordPayments"]);
+      expect(only("managerRefunds")).toEqual(["refund"]);
+      expect(only("managerSeesCustomers")).toEqual(["seeCustomers"]);
+      expect(only("managerCorrectsLoyalty")).toEqual(["correctLoyalty"]);
+      expect(only("managerBlocksTime")).toEqual(["blockTime"]);
+      expect(only("managerEditsDesign")).toEqual(["editDesign"]);
+      expect(only("managerEditsPages")).toEqual(["editPages"]);
+      expect(only("managerPublishesWebsite")).toEqual(["publishWebsite"]);
+    }
   });
 
-  it("keeps the two sets of switches apart: a manager's switch does nothing for an attendant, and the other way round", () => {
-    const managersOnly = { ...every(false), ...Object.fromEntries(MANAGER_SWITCH_KEYS.map((key) => [key, true])) } as AbilitySettings;
-    expect(allowed("staff", managersOnly)).toEqual([]);
-    const attendantsOnly = { ...every(false), ...Object.fromEntries(ATTENDANT_SWITCH_KEYS.map((key) => [key, true])) } as AbilitySettings;
-    expect(allowed("manager", attendantsOnly)).toEqual(allowed("manager", every(false)));
+  it("treats the retired attendant of assigned days (`staff`) as a studio attendant", () => {
+    expect(allowed("staff", every(false))).toEqual(allowed("manager", every(false)));
+    expect(allowed("staff", every(true))).toEqual(allowed("manager", every(true)));
+    expect(worksInAdmin("staff")).toBe(true);
   });
 
   it("names the levels as the owner does", () => {
     expect(roleTitle("owner")).toBe("Owner");
-    expect(roleTitle("manager")).toBe("Studio Manager");
+    expect(roleTitle("photographer")).toBe("Photographer");
+    expect(roleTitle("manager")).toBe("Studio Attendant");
     expect(roleTitle("staff")).toBe("Studio Attendant");
     expect(roleTitle("customer")).toBe("Customer");
     expect(isAdminLevel("manager")).toBe(true);
+    expect(isAdminLevel("photographer")).toBe(true);
+    expect(isAdminLevel("staff")).toBe(false);
     expect(isAdminLevel("owner")).toBe(false);
+    expect(worksInAdmin("customer")).toBe(false);
   });
 });

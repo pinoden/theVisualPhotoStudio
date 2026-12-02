@@ -29,6 +29,7 @@ function appliesFrom(formData: FormData): Applies {
     forRentals: formData.get("forRentals") === "1",
     forPhotography: formData.get("forPhotography") === "1",
     forContent: formData.get("forContent") === "1",
+    inPerson: formData.get("inPerson") === "1",
   };
 }
 

@@ -108,6 +108,7 @@ const ADMIN_PAGES = [
   "/admin/bookings",
   "/admin/customers",
   "/admin/prices",
+  "/admin/addons",
   "/admin/studios",
   "/admin/hours",
   "/admin/availability",

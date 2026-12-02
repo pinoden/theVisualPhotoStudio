@@ -60,6 +60,11 @@ export interface Applies {
   forRentals: boolean;
   forPhotography: boolean;
   forContent: boolean;
+  /**
+   * Also on the studio's iPad when the client signs in person (the owners' Website Fixes of 2026-12-01, item 5): an
+   * agreement to read and accept, a statement to initial. Unset: no.
+   */
+  inPerson?: boolean;
 }
 
 /** Whether a question or an agreement applies to a booking: its studios, its type, and for a question its days. */
@@ -117,6 +122,7 @@ const questionView = (row: typeof intakeQuestions.$inferSelect): QuestionView =>
   forRentals: row.forRentals,
   forPhotography: row.forPhotography,
   forContent: row.forContent,
+  inPerson: row.inPerson,
   startsOn: row.startsOn,
   endsOn: row.endsOn,
 });
@@ -140,7 +146,7 @@ export async function currentPolicies(db: DbLike): Promise<PoliciesVersion | nul
 }
 
 /** Every agreement that is on and has a published version, as clients read it, in the owners' order. */
-async function publishedAgreements(db: DbLike): Promise<(AgreementShown & Applies)[]> {
+export async function publishedAgreements(db: DbLike): Promise<(AgreementShown & Applies)[]> {
   const rows = await db.select().from(agreements).where(eq(agreements.active, true)).orderBy(asc(agreements.sortOrder), asc(agreements.createdAt));
   if (rows.length === 0) return [];
   const versions = await db
@@ -151,7 +157,7 @@ async function publishedAgreements(db: DbLike): Promise<(AgreementShown & Applie
   return rows.flatMap((row) => {
     const latest = versions.find((version) => version.agreementId === row.id);
     return latest
-      ? [{ agreementId: row.id, versionId: latest.id, number: latest.number, title: latest.title, body: latest.body, studioIds: row.studioIds, forRentals: row.forRentals, forPhotography: row.forPhotography, forContent: row.forContent }]
+      ? [{ agreementId: row.id, versionId: latest.id, number: latest.number, title: latest.title, body: latest.body, studioIds: row.studioIds, forRentals: row.forRentals, forPhotography: row.forPhotography, forContent: row.forContent, inPerson: row.inPerson }]
       : [];
   });
 }
@@ -350,6 +356,8 @@ async function checkedQuestion(db: DbLike, input: QuestionInput): Promise<Omit<t
     forRentals: input.forRentals,
     forPhotography: input.forPhotography,
     forContent: input.forContent,
+    // Only a statement to initial is signed in person: questions are answered at checkout.
+    inPerson: input.kind === "initials" && input.inPerson === true,
     startsOn,
     endsOn,
   };
@@ -427,6 +435,7 @@ export async function listAgreements(db: DbLike): Promise<AgreementView[]> {
     forRentals: row.forRentals,
     forPhotography: row.forPhotography,
     forContent: row.forContent,
+    inPerson: row.inPerson,
     versions: versions
       .filter((version) => version.agreementId === row.id)
       .map((version) => ({ id: version.id, number: version.number, title: version.title, body: version.body, publishedAt: version.publishedAt.toISOString(), publishedBy: version.publishedBy })),
@@ -441,7 +450,7 @@ export async function saveAgreement(db: DbLike, id: string | null, input: Agreem
   if (draft.length > BODY_MAX) return { ok: false, message: `The text can be at most ${BODY_MAX} characters.` };
   const applies = await checkApplies(db, input);
   if (applies) return { ok: false, message: applies };
-  const values = { title, draft, studioIds: [...new Set(input.studioIds)], forRentals: input.forRentals, forPhotography: input.forPhotography, forContent: input.forContent };
+  const values = { title, draft, studioIds: [...new Set(input.studioIds)], forRentals: input.forRentals, forPhotography: input.forPhotography, forContent: input.forContent, inPerson: input.inPerson === true };
   if (id) {
     const changed = await db.update(agreements).set(values).where(eq(agreements.id, id)).returning({ id: agreements.id });
     return changed.length > 0 ? { ok: true, id } : { ok: false, message: "That agreement is gone." };

@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { count } from "@/lib/words";
 import { listCustomers } from "@/server/customers";
-import { requireManager } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { formatDay } from "@/server/tz";
 import { AdminFrame, AdminLoading } from "../frame";
@@ -24,7 +24,7 @@ export default function CustomersPage(props: PageProps<"/admin/customers">) {
 /** Everyone who has booked, newest booking first, with a search by name or email. For the owners, and managers they allow. */
 async function Customers({ searchParams }: Pick<PageProps<"/admin/customers">, "searchParams">) {
   await connection();
-  const viewer = await requireManager("/admin/customers");
+  const viewer = await requireStaff("/admin/customers");
   const query = await searchParams;
   const q = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
   const db = await getDb();

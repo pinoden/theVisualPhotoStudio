@@ -2,7 +2,7 @@
  * The facts of a studio that photographers choose a studio by: its size, the
  * height of its ceiling, its light (which way the windows face), its
  * cyclorama, what comes with it, and a floor plan. The owners write them
- * under Studios & add-ons; the studios page shows the ones that are written.
+ * under Studios; the studios page shows the ones that are written.
  * An idea taken from another studio's website (see "Ideas from another
  * studio's website" in ProjectLibrary.md).
  *

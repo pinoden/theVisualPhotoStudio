@@ -422,7 +422,7 @@ for (const [index, size] of BOOKING_SIZES.entries()) {
 test("the booking summary keeps its words and amounts whole on the smallest phone, however long it is", async ({ page }) => {
   // An add-on with a name of one long word and a web address in its description: words longer than a phone's line.
   // It stays, so every booking and account after this one is measured with it too.
-  await signIn(page, OWNER, "/admin/studios");
+  await signIn(page, OWNER, "/admin/addons");
   await onScreen(page.locator("#addon-new-name")).fill(LONG_ADDON);
   await onScreen(page.locator("#addon-new-price")).fill("10");
   await onScreen(page.locator("#addon-new-description")).fill("Choose yours first at https://www.thevisualsphotostudio.com/backdropcolours");
@@ -468,8 +468,10 @@ test("a photographer can be booked on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   const date = dateAhead(101);
   await page.goto("/book");
-  // The way to the photography flow is on the first screen, and its button is easy to hit.
+  // The way to the photography flow comes after the studio rentals (the owners' Website Fixes of 2026-12-01, item 7),
+  // and its button is easy to hit.
   const callout = page.getByRole("complementary", { name: "Don’t have a photographer?" });
+  await callout.scrollIntoViewIfNeeded();
   await expect(callout).toBeInViewport();
   await expectFits(page, "/book");
   await shot(page, "m-375-book-with-photographer-section");
@@ -784,6 +786,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
     "/staff",
     "/admin/staff",
     "/admin/prices",
+    "/admin/addons",
     "/admin/studios",
     "/admin/hours",
     "/admin/availability",
@@ -807,7 +810,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   }
 
   // The smallest phone too, for the pages an administrator uses on the floor, and the pages that show names the owners
-  // typed (the add-on of long words that the booking test above added is on Studios & add-ons and in a new booking).
+  // typed (the add-on of long words that the booking test above added is on Add-ons and in a new booking).
   await page.setViewportSize({ width: 320, height: 568 });
   for (const path of [
     `/admin/calendar?view=day&date=${day}`,
@@ -817,6 +820,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
     "/admin",
     "/admin/bookings",
     "/admin/prices",
+    "/admin/addons",
     "/admin/studios",
     "/admin/hours",
     "/admin/availability",

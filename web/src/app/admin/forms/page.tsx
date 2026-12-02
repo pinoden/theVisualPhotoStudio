@@ -38,7 +38,7 @@ function appliesText(item: Applies & { startsOn?: string | null; endsOn?: string
   const what = bookingsText(item);
   const day = (date: string) => longDateLabel(date).replace(/^\w+, /, "");
   const when = item.startsOn || item.endsOn ? ` · ${item.startsOn ? day(item.startsOn) : "Until"}${item.endsOn ? ` - ${day(item.endsOn)}` : " on"}` : "";
-  return `${where} · ${what}${when}`;
+  return `${where} · ${what}${when}${item.inPerson ? " · Also signed in person" : ""}`;
 }
 
 /** The studios and types a question or an agreement applies to, as boxes to tick. */
@@ -65,6 +65,15 @@ function AppliesFields({ item, studios, prefix }: { item: Applies | null; studio
         <label className="avail-check">
           <input type="checkbox" name="forContent" value="1" id={`${prefix}-content`} defaultChecked={item?.forContent ?? true} /> Content creation sessions
         </label>
+      </fieldset>
+      {/* The owners' Website Fixes of 2026-12-01, item 5: which parts are signed again at the studio. */}
+      <fieldset className="admin-fieldset">
+        <legend className="form-label">Signed in person</legend>
+        <label className="avail-check">
+          <input type="checkbox" name="inPerson" value="1" id={`${prefix}-in-person`} defaultChecked={item?.inPerson ?? false} /> Also on the studio&rsquo;s iPad,
+          when the client signs the agreement on arrival
+        </label>
+        <p className="avail-hint">For an agreement to read and accept, or a statement to initial. Questions are answered at checkout only.</p>
       </fieldset>
     </>
   );

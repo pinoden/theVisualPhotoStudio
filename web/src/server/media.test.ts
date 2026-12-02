@@ -47,7 +47,7 @@ import { FRAME_DOC, saveDraft } from "./website";
 let world: TestWorld;
 let owner: AuthUser;
 let mia: AuthUser; // Studio Manager
-let sam: AuthUser; // Studio Attendant
+let sam: AuthUser; // Photographer: the same switches as a studio attendant
 
 beforeAll(async () => {
   world = await createTestWorld();
@@ -57,7 +57,7 @@ beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
   mia = await world.addUser("mia@studio.test", "manager", "Mia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "photographer", "Sam");
 });
 
 type Kind = "jpeg" | "png" | "webp" | "avif" | "gif" | "tiff";
@@ -154,7 +154,7 @@ describe("the library", () => {
     expect(await readMediaFile(world.db, "00000000-0000-4000-8000-000000000000")).toBeNull();
   });
 
-  it("is for whoever may change the website: not an attendant, and a manager only when the owners say so", async () => {
+  it("is for whoever may change the website: an attendant or a photographer only when the owners say so", async () => {
     for (const viewer of [sam, mia]) {
       expect(await upload("x.jpg", viewer)).toMatchObject({ ok: false });
       expect(await listMedia(world.db, viewer)).toBeNull();
@@ -168,7 +168,7 @@ describe("the library", () => {
     await allow("managerEditsDesign");
     expect(await upload("x.jpg", mia)).toMatchObject({ ok: true });
     expect(await listMedia(world.db, mia)).toHaveLength(2);
-    expect(await listMedia(world.db, sam)).toBeNull();
+    expect(await listMedia(world.db, sam)).toHaveLength(2);
   });
 
   it("does not store what is not a picture", async () => {

@@ -32,7 +32,7 @@ afterAll(() => world.close());
 beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
-  sam = await world.addUser("sam@studio.test", "staff", "Sam");
+  sam = await world.addUser("sam@studio.test", "manager", "Sam");
   await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
 });
 
@@ -319,18 +319,16 @@ describe("the payment link's email lists the charges its amount includes", () =>
 });
 
 describe("who adds and takes back a charge", () => {
-  it("staff who may record payments add one on their days; only an owner takes one back", async () => {
+  it("staff who may record payments add one; only an owner takes one back", async () => {
     const made = await madeInAdmin();
+    await allow("managerRecordsPayments", false);
     expect(await addCharge(world.db, sam, made.ref, overtime(20), ENDS)).toEqual({ ok: false, message: "You cannot add charges." });
     expect((await getAppointment(world.db, sam, made.ref, ENDS))!.charges).toBeNull();
-    await allow("staffRecordsPayments");
+    await allow("managerRecordsPayments");
     expect(await addCharge(world.db, sam, made.ref, overtime(20), ENDS)).toMatchObject({ ok: true, amountCents: 4400 });
     const [charge] = await world.db.select().from(bookingCharges);
     expect(charge.createdBy).toBe("sam@studio.test");
     expect(await voidCharge(world.db, sam, charge.id, "", ENDS)).toEqual({ ok: false, message: "Only an owner can take a charge back." });
-    // Not on a day that is not theirs.
-    await world.db.delete(staffShifts);
-    expect(await addCharge(world.db, sam, made.ref, overtime(5), ENDS)).toEqual({ ok: false, message: "You cannot add a charge to that booking." });
   });
 
   it("is taken back while it is unpaid, and then no longer counts", async () => {

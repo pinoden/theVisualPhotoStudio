@@ -4,25 +4,16 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ChoosePictures } from "@/components/media/PictureChooser";
 import { getDb } from "@/db/client";
-import { listAddons, listInactiveStudios, STUDIO_NAME_MAX } from "@/server/admin";
+import { listInactiveStudios, STUDIO_NAME_MAX } from "@/server/admin";
 import { loadCatalog, type CatalogStudio } from "@/server/catalog";
 import { requireOwner } from "@/server/session";
 import { STUDIO_PHOTO_LIMIT } from "@/server/studio-photos";
 import { StudioPhotoManager } from "./StudioPhotoManager";
 import { STUDIO_FACT_LIMITS } from "@/lib/studio-facts";
-import {
-  offerAddonAgainAction,
-  removeStudioFloorPlanAction,
-  saveAddonAction,
-  saveStudioDetailsAction,
-  setStudioActiveAction,
-  setStudioFloorPlanAction,
-  stopOfferingAddonAction,
-} from "../actions";
-import { AddonFields } from "../AddonFields";
+import { removeStudioFloorPlanAction, saveStudioDetailsAction, setStudioActiveAction, setStudioFloorPlanAction } from "../actions";
 import { AdminFrame, AdminLoading } from "../frame";
 
-export const metadata: Metadata = { title: "Studios & Add-ons", robots: { index: false } };
+export const metadata: Metadata = { title: "Studios", robots: { index: false } };
 
 export default function StudiosAdminPage(props: PageProps<"/admin/studios">) {
   return (
@@ -88,14 +79,26 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
   await connection();
   await requireOwner("/admin/studios");
   const db = await getDb();
-  const [catalog, addons, inactive] = await Promise.all([loadCatalog(db), listAddons(db), listInactiveStudios(db)]);
+  const [catalog, inactive, query] = await Promise.all([loadCatalog(db), listInactiveStudios(db), searchParams]);
+  // Each studio folds away, all closed at first (the owners' Website Fixes of 2026-12-01, item 6); the one just saved
+  // comes back open (`?open=<its id>`, or its short name: `?open=blanche`).
+  const open = typeof query.open === "string" ? query.open : "";
 
   return (
-    <AdminFrame active="/admin/studios" title="Studios & add-ons" query={await searchParams}>
+    <AdminFrame active="/admin/studios" title="Studios" query={query}>
       {catalog.studios.map((studio) => (
-        <div className="admin-card" key={studio.id}>
-          <form action={saveStudioDetailsAction}>
+        // suppressHydrationWarning: a press on its name before the page is ready opens it (Conventions and gotchas).
+        <details
+          className="admin-card studio-fold"
+          key={studio.id}
+          id={`studio-${studio.slug}`}
+          open={studio.id === open || studio.slug === open}
+          suppressHydrationWarning
+        >
+          <summary>
             <h3>{studio.name}</h3>
+          </summary>
+          <form action={saveStudioDetailsAction}>
             <input type="hidden" name="studioId" value={studio.id} />
             <div className="form-group">
               <label className="form-label" htmlFor={`studio-${studio.slug}-name`}>
@@ -297,7 +300,7 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
               Take {studio.name} off the site
             </button>
           </form>
-        </div>
+        </details>
       ))}
 
       {inactive.length > 0 && (
@@ -322,52 +325,6 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
         </div>
       )}
 
-      <div className="admin-card" id="addons">
-        <h3>Add-ons</h3>
-        <p style={{ fontSize: ".875rem" }}>
-          Extras a customer can add while booking, once per booking. A change applies to new bookings; bookings
-          already made keep the name and price they were made with. The Guest Information page uses &ldquo;What it is
-          for&rdquo; to answer whether larger groups and pets can be booked.
-        </p>
-        {addons.map((addon) => (
-          <form
-            action={saveAddonAction}
-            key={addon.id}
-            style={{ borderTop: "1px solid var(--color-border)", paddingTop: "1rem", marginTop: "1rem" }}
-          >
-            <input type="hidden" name="addonId" value={addon.id} />
-            {!addon.active && (
-              <p className="field-error" style={{ margin: "0 0 .75rem" }}>
-                Not offered at the moment.
-              </p>
-            )}
-            <AddonFields id={addon.slug} addon={addon} studios={catalog.studios} />
-            <div style={{ display: "flex", gap: ".75rem", flexWrap: "wrap" }}>
-              <button type="submit" className="btn btn-dark btn-small">
-                Save {addon.name}
-              </button>
-              <button
-                type="submit"
-                formAction={addon.active ? stopOfferingAddonAction : offerAddonAgainAction}
-                className="btn btn-outline btn-small"
-              >
-                {addon.active ? `Stop offering ${addon.name}` : `Offer ${addon.name} again`}
-              </button>
-            </div>
-          </form>
-        ))}
-
-        <form
-          action={saveAddonAction}
-          style={{ borderTop: "1px solid var(--color-border)", paddingTop: "1rem", marginTop: "1rem" }}
-        >
-          <h3>Add an add-on</h3>
-          <AddonFields id="new" studios={catalog.studios} />
-          <button type="submit" className="btn btn-dark btn-small">
-            Add add-on
-          </button>
-        </form>
-      </div>
     </AdminFrame>
   );
 }

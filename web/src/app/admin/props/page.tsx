@@ -54,7 +54,7 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
           booking once all are reserved for that time. A prop is reserved for the whole appointment. Add one below with its description, price and
           how many there are, then give it its picture; change any of them under &ldquo;Edit details&rdquo;, and mark it away for some days (at the
           repairer&rsquo;s, lent out): it cannot be booked on those days. To stop offering one, use{" "}
-          <Link href="/admin/studios#addons">Studios &amp; add-ons</Link>.
+          <Link href="/admin/addons">Add-ons</Link>.
         </p>
       </div>
       <div className="admin-card" id="new-prop">

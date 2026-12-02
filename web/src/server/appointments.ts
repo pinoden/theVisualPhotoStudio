@@ -1,4 +1,5 @@
 import { formsOfBooking, type BookingForms } from "./booking-forms";
+import { inPersonSummaries } from "./in-person";
 import { SERVICE_WORDS, type Service } from "@/lib/domain/services";
 import { propsProblem } from "./props";
 import { and, eq, sql } from "drizzle-orm";
@@ -109,6 +110,17 @@ export interface Appointment {
   history: BookingEvent[];
   /** Each label that can be set by hand, and whether it can be set right now. */
   labelChoices: { key: SettableLabel; allowed: boolean; why: string }[];
+  /**
+   * Its add-ons, to change from the calendar's pop-up (the owners' Website Fixes of 2026-12-01, item 3): what it has and
+   * what its studios offer, with their prices. Null when they cannot be changed: not confirmed, ended, a session, paid
+   * with membership hours.
+   */
+  /** The agreements signed in person on the studio's iPad (Website Fixes of 2026-12-01, item 5), the newest first. */
+  inPerson: { id: string; name: string; signedAt: string }[];
+  addonChange: {
+    current: { addonId: string; name: string; quantity: number }[];
+    offered: { id: string; name: string; priceCents: number; maxQuantity: number }[];
+  } | null;
   /** What this viewer may do with the appointment. */
   may: Record<"setLabels" | "move" | "recordPayment" | "changePayments" | "openCustomer" | "refund", boolean>;
   /** Why the booking cannot be moved, where the viewer may otherwise move it: it has extra charges (`CHARGES_BLOCK_MOVE`). */
@@ -149,6 +161,23 @@ async function maySee(db: DbLike, viewer: AuthUser, startAt: Date): Promise<bool
   return canViewDay(db, viewer, localDateOf(startAt));
 }
 
+/** What changing an appointment's add-ons offers, or null when they cannot be changed (`changeAddons`, edit-booking.ts). */
+async function addonChangeOf(db: DbLike, booking: typeof bookings.$inferSelect, now: Date): Promise<Appointment["addonChange"]> {
+  if (booking.status !== "confirmed" || now.getTime() >= booking.endAt.getTime() || booking.photographerId !== null || booking.membershipMinutes > 0) return null;
+  const [kept, held, catalog] = await Promise.all([
+    db.select().from(bookingAddons).where(eq(bookingAddons.bookingId, booking.id)),
+    db.select({ studioId: studioHolds.studioId }).from(studioHolds).where(eq(studioHolds.bookingId, booking.id)),
+    loadCatalog(db),
+  ]);
+  const studioIds = new Set(held.map((hold) => hold.studioId));
+  return {
+    current: kept.map((row) => ({ addonId: row.addonId, name: row.name, quantity: row.quantity })),
+    offered: catalog.addons
+      .filter((addon) => addon.studioId === null || studioIds.has(addon.studioId))
+      .map((addon) => ({ id: addon.id, name: addon.name, priceCents: addon.priceCents, maxQuantity: addon.maxQuantity })),
+  };
+}
+
 export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, now: Date): Promise<Appointment | null> {
   if (!isBookingRef(ref)) return null;
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
@@ -184,6 +213,8 @@ export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, 
     notes: booking.notes,
     internalNotes: await notesOf(db, booking.id),
     addons: view.addons.map((addon) => ({ name: addon.name, quantity: addon.quantity })),
+    addonChange: await addonChangeOf(db, booking, now),
+    inPerson: await inPersonSummaries(db, booking.id),
     money: may("seePrices") ? view : null,
     payments: seesPayments ? money : null,
     payLink: seesPayments ? await openPayLinkOf(db, booking.id) : null,
