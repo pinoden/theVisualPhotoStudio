@@ -65,10 +65,10 @@ export const ADMIN_PAGES = [
       { label: "Agenda", href: "/admin/calendar?view=agenda", words: "list" },
     ],
     help: {
-      what: "Every appointment: studio rentals, photography and content creation sessions, and blocked time. Press an appointment to see it, move it, cancel it or take a payment. “New booking” books for a client.",
-      where: "A booking you make or move here takes that time off the booking page (/book) for everyone, and is on the client’s account page. The client is emailed when you book, move or cancel for them.",
+      what: "All appointments: studio rentals, photography and content sessions, and blocked time. Click an appointment to view, reschedule or cancel it, or take a payment. Tap a free time or use “New booking” to book for a client.",
+      where: "Booked times disappear from /book for everyone and appear in the client’s account. The client is emailed when you book, reschedule or cancel.",
       when: "Right away.",
-      check: "Open the booking page (/book), choose the same studio and day: the time you booked is no longer offered.",
+      check: "On /book, choose the same studio and day: the time you booked is no longer available.",
     },
   },
   {
@@ -89,8 +89,8 @@ export const ADMIN_PAGES = [
     group: "Bookings & clients",
     words: "orders payments refunds list export",
     help: {
-      what: "Every booking between two dates as a list: when, studio, client, total, what was paid by card, and status. A booking can be cancelled from the list; open one to move it, change it, take a payment or refund it.",
-      where: "A cancelled or moved booking frees its time on the booking page (/book), and shows on the client’s account page (/account). The client is emailed about it.",
+      what: "All bookings between two dates: date, studio, client, total, card payments and status. Cancel or refund from the list, or open a booking to reschedule, edit or take a payment.",
+      where: "Canceled or rescheduled bookings free their time on /book and update in the client’s account (/account). The client is emailed.",
       when: "Right away.",
       check: "Open the booking: its History lists every change, with when and by whom.",
     },
