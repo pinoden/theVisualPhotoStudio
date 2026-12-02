@@ -1300,18 +1300,18 @@ test("the owners put a studio on sale: its usual price is crossed out on the Rat
   // not 78 but 65 hours only today and tomorrow" (question 87 in ProjectLibrary.md). Dayglow's hour is $78.
   const tomorrow = longDateLabel(addDays(todayInStudio(), 1));
   await signIn(page, SALE_OWNER, "/admin/prices");
-  await expect(page.locator("#sales")).toContainText("No sale yet.");
+  await expect(page.locator("#sales")).toContainText("No sales yet.");
   const form = page.locator("#sale-form");
-  await byLabel(page, "Name, as clients read it").fill("Black Friday");
+  await byLabel(page, "Name (shown to clients)").fill("Black Friday");
   await byLabel(page, "Percent off").fill("17");
   await form.getByRole("checkbox", { name: "Studio Dayglow" }).check();
   // From today, as the form starts, until tomorrow.
-  await byLabel(page, "Booked until (the last day)").fill(addDays(todayInStudio(), 1));
-  await form.getByRole("button", { name: "Add the sale" }).click();
+  await byLabel(page, "Booked until (last day)").fill(addDays(todayInStudio(), 1));
+  await form.getByRole("button", { name: "Add sale" }).click();
   await expect(byText(page, "Sale added. It begins and ends by itself, on its days.")).toBeVisible();
   const saleRow = page.locator("#sales").getByRole("row", { name: /Black Friday/ });
   // A discount code is not used on top of a sale unless the owners tick it (the owner, 2026-11-28: "Either or, not combine").
-  await expect(form.getByRole("checkbox", { name: "A discount code can be used on top of this sale" })).not.toBeChecked();
+  await expect(form.getByRole("checkbox", { name: "Allow discount codes on top of this sale" })).not.toBeChecked();
   await expect(saleRow).toContainText(`17% off Studio Dayglow when you book by ${tomorrow}. A discount code cannot be combined with it.`);
   await expect(saleRow).toContainText("On now");
   await shot(page, "17d-admin-sale");
@@ -1352,7 +1352,7 @@ test("the owners put a studio on sale: its usual price is crossed out on the Rat
   // The owners end it: the usual price everywhere, for the tests that follow too. The booking keeps its price.
   await saleRow.getByRole("button", { name: "End now: Black Friday" }).click();
   await expect(byText(page, "The sale has ended. The bookings made under it keep their prices.")).toBeVisible();
-  await expect(page.locator("#sales")).toContainText("No sale yet.");
+  await expect(page.locator("#sales")).toContainText("No sales yet.");
   await client.goto("/rates");
   await expect(ratesOf("Studio Dayglow").locator(".rate-price")).toHaveText("$78");
   await expect(client.locator(".sale-note")).toHaveCount(0);
@@ -1374,12 +1374,12 @@ test("a sale on weekends only lowers the weekend prices; the holidays are the ma
   const client = await (await browser.newContext()).newPage();
   const ratesOf = (name: string) => onScreen(client.locator("div.rate-card", { has: client.getByRole("heading", { name, exact: true }) }));
   // The Rates page lowers Dayglow's weekend prices, not its weekday ones.
-  await byLabel(page, "Name, as clients read it").fill("Weekend deal");
+  await byLabel(page, "Name (shown to clients)").fill("Weekend deal");
   await byLabel(page, "Percent off").fill("10");
   await form.getByRole("checkbox", { name: "Studio Dayglow" }).check();
-  await expect(byLabel(page, "Days of studio time")).toHaveValue("any");
-  await byLabel(page, "Days of studio time").selectOption({ label: "Weekends only (Saturday and Sunday)" });
-  await form.getByRole("button", { name: "Add the sale" }).click();
+  await expect(byLabel(page, "Applies on")).toHaveValue("any");
+  await byLabel(page, "Applies on").selectOption({ label: "Weekends only (Saturday and Sunday)" });
+  await form.getByRole("button", { name: "Add sale" }).click();
   await expect(byText(page, "Sale added. It begins and ends by itself, on its days.")).toBeVisible();
   const weekendRow = page.locator("#sales").getByRole("row", { name: /Weekend deal/ });
   await expect(weekendRow).toContainText(`10% off Studio Dayglow when you book by ${longDateLabel(todayInStudio())}, for studio time on weekends.`);
@@ -1462,8 +1462,8 @@ test("the bundles have prices of their own, the same every day, which the owner 
   // Let the redraw's prefetches of the public pages finish before the next save: one drawn between two saves can be
   // kept after the second (the bundles' "2.5 hr" flake; "Conventions and gotchas", the test audit of 2026-11-30).
   await requestsSettled(page);
-  await byLabel(page, "Lengths besides the listed ones").selectOption({ label: "Cannot be booked: only the durations listed" });
-  await page.locator("form", { has: page.getByLabel("Lengths besides the listed ones") }).getByRole("button", { name: "Save", exact: true }).click();
+  await byLabel(page, "Other lengths").selectOption({ label: "Not allowed (listed lengths only)" });
+  await page.locator("form", { has: page.getByLabel("Other lengths") }).getByRole("button", { name: "Save", exact: true }).click();
   await expect(byText(page, "Only the listed lengths can be booked now.")).toBeVisible();
   await shot(page, "17d-admin-bundle-prices");
   expect(await accessibilityProblems(page), "the admin's prices, with the bundles").toEqual([]);
@@ -1486,10 +1486,10 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await expect(byText(page, "Bundle prices saved.")).toBeVisible();
   await expect(card.getByLabel("Paris + Dayglow 6 hours price")).toHaveCount(0);
   await requestsSettled(page);
-  await byLabel(page, "Lengths besides the listed ones").selectOption({ label: "Can be booked, every half hour" });
-  await expect(byLabel(page, "Every studio and bundle up to")).toHaveValue("600");
+  await byLabel(page, "Other lengths").selectOption({ label: "Allowed, in half hours" });
+  await expect(byLabel(page, "Longest booking")).toHaveValue("600");
   await expect(byLabel(page, "Shown before “More” (hours)")).toHaveValue("1, 2, 3, 4, 6");
-  await page.locator("form", { has: page.getByLabel("Lengths besides the listed ones") }).getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("form", { has: page.getByLabel("Other lengths") }).getByRole("button", { name: "Save", exact: true }).click();
   await expect(byText(page, "The lengths that can be booked are saved.")).toBeVisible();
 });
 

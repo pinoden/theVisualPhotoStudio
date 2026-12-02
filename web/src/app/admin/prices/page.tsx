@@ -51,24 +51,23 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
       <div className="admin-card" id="how-prices-work">
         <h3>How prices work</h3>
         <p style={{ fontSize: ".875rem", margin: 0 }}>
-          Each studio has a price for every duration it offers, once for Monday to Friday and once for Saturday and
-          Sunday. Studios booked together have a price list of their own, further down, the same on every day. Clear a
-          price to take that duration off the list.
+          Each studio has a price for each length, one for weekdays (Monday to Friday) and one for weekends. Studio
+          bundles have their own price list below, the same every day. Clear a price to remove that length.
         </p>
         <form action={saveLengthsAction} className="admin-form-row" style={{ marginTop: "1rem", marginBottom: 0 }}>
           <div className="form-group">
             <label className="form-label" htmlFor="between-lengths">
-              Lengths besides the listed ones
+              Other lengths
             </label>
             <select id="between-lengths" name="betweenLengthsMinutes" className="form-control" defaultValue={between}>
-              <option value={30}>Can be booked, every half hour</option>
-              <option value={60}>Can be booked, every whole hour</option>
-              <option value={0}>Cannot be booked: only the durations listed</option>
+              <option value={30}>Allowed, in half hours</option>
+              <option value={60}>Allowed, in whole hours</option>
+              <option value={0}>Not allowed (listed lengths only)</option>
             </select>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="longest-booking">
-              Every studio and bundle up to
+              Longest booking
             </label>
             <select id="longest-booking" name="longestBookingMinutes" className="form-control" defaultValue={longest}>
               {LONGEST_BOOKINGS.filter((minutes) => minutes > 0).map((minutes) => (
@@ -76,7 +75,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
                   {durationLabel(minutes)}
                 </option>
               ))}
-              <option value={0}>The longest duration each one lists</option>
+              <option value={0}>Longest listed length</option>
             </select>
           </div>
           <div className="form-group">
@@ -96,20 +95,17 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
           </button>
         </form>
         <p style={{ fontSize: ".8rem", margin: ".75rem 0 0" }}>
-          A length you did not list is priced from the ones you did, and rounded to a whole dollar. Between two durations,
-          between their prices: with 2 hours at $230 and 3 hours at $320, 2.5 hours costs $275. Past the longest duration
-          listed, the price goes on rising as it rose between the last two: with 4 hours at $400 and 5 hours at $490, 6
-          hours costs $580. Nothing is shorter than the shortest duration listed. A duration you list always costs what you
-          typed.
+          Unlisted lengths are priced from the listed ones and rounded to the dollar. Between two lengths, the price is in
+          between: with 2 hours at $230 and 3 hours at $320, 2.5 hours is $275. Beyond the longest, it keeps rising at the
+          same rate: with 4 hours at $400 and 5 hours at $490, 6 hours is $580. Bookings can&rsquo;t be shorter than the
+          shortest listed length. Listed lengths always cost exactly what you entered.
         </p>
         <p id="shown-lengths-help" style={{ fontSize: ".8rem", margin: ".5rem 0 0" }}>
-          The booking screen shows the lengths above as buttons, those a studio or bundle can be booked for, and every
-          other length behind &ldquo;More&rdquo;.
+          These lengths appear as buttons on the booking page. Other lengths are under &ldquo;More&rdquo;.
         </p>
         <p style={{ fontSize: ".8rem", margin: ".5rem 0 0" }}>
-          With &ldquo;every whole hour&rdquo;, a duration you listed that is not a whole hour, such as 1.5 hours, is not
-          offered or shown on the website. Its price stays in the list below, and comes back with &ldquo;every half
-          hour&rdquo;.
+          With &ldquo;in whole hours&rdquo;, listed lengths like 1.5 hours are hidden on the website. Their prices stay
+          below and come back with &ldquo;in half hours&rdquo;.
         </p>
       </div>
 
@@ -118,8 +114,8 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
       <div className="admin-card" id="sales-tax-card">
         <h3>Sales tax</h3>
         <p style={{ fontSize: ".875rem" }}>
-          Every price on the website is shown without tax. With a rate here, the tax is added as a line of its own on
-          the booking screen, on the booking and on its receipt, and the client pays the total with it.
+          Website prices are shown before tax. If you set a rate, tax is added as a separate line at checkout, on the
+          booking and on the receipt.
         </p>
         <form action={saveSalesTaxAction}>
           <div className="admin-form-row" style={{ marginBottom: ".75rem" }}>
@@ -133,7 +129,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
                 className="form-control"
                 inputMode="decimal"
                 pattern="\d{1,2}(\.\d{1,2})?"
-                title="A percentage with at most two decimals, such as 6.5. 0 charges none."
+                title="A percentage with up to two decimals, such as 6.5. Use 0 for no tax."
                 required
                 defaultValue={catalog.settings.salesTaxBasisPoints / 100}
                 aria-describedby="sales-tax-help"
@@ -151,7 +147,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
             </label>
             <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
               <input type="checkbox" name="taxAddons" defaultChecked={catalog.settings.taxAddons} /> Add-ons, extra guests and
-              fees chosen with the booking
+              booking fees
             </label>
           </fieldset>
           <button type="submit" className="btn btn-dark btn-small">
@@ -159,10 +155,9 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
           </button>
         </form>
         <p id="sales-tax-help" style={{ fontSize: ".8rem", margin: ".75rem 0 0" }}>
-          0 charges no tax and shows no tax line. The tax is worked out on the price after a discount code, a free hour
-          or membership hours, and rounded to a cent. A reschedule code and studio credit pay the total, tax included. A
-          booking keeps the rate it was made at: a change here applies to bookings made afterwards. Not taxed by the
-          website: memberships, extra charges added after a visit, and the fee for a further reschedule.
+          Set to 0 for no tax. Tax is calculated after discount codes, free hours and membership hours, and rounded to the
+          cent. Reschedule codes and studio credit cover the total including tax. Changes apply to new bookings only. Not
+          taxed: memberships, charges added after a visit, and reschedule fees.
         </p>
       </div>
 
@@ -245,8 +240,8 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
           <p style={{ fontSize: ".875rem" }}>
             {bundle.ids.map((id) => catalog.studios.find((studio) => studio.id === id)?.name).join(" + ")}, booked together.{" "}
             {bundle.prices.length > 0
-              ? "One price for each duration, the same on every day of the week."
-              : "No prices of their own yet: together they cost each studio's own price, less the discount below. Add a duration to give them a price list."}
+              ? "One price per length, the same every day."
+              : "No bundle prices yet, so it costs the studios' own prices minus the discount below. Add a length to set bundle prices."}
           </p>
           {bundle.prices.length > 0 && (
             <form action={saveBundlePricesAction}>
@@ -304,10 +299,10 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
       ))}
 
       <div className="admin-card">
-        <h3>Studios together without prices of their own</h3>
+        <h3>Multi-studio discount</h3>
         <p style={{ fontSize: ".875rem" }}>
-          Taken off the studios&rsquo; own prices when studios are booked together that have no price list above.
-          {bundles.length > 0 && bundles.every((bundle) => bundle.prices.length > 0) ? " Every bundle has one now, so this is not used." : ""}
+          Applied to the studios&rsquo; own prices when they&rsquo;re booked together without bundle prices above.
+          {bundles.length > 0 && bundles.every((bundle) => bundle.prices.length > 0) ? " Every bundle has its own prices now, so this isn't used." : ""}
         </p>
         <form action={saveDiscountAction} className="admin-form-row" style={{ marginBottom: 0 }}>
           <div className="form-group">
@@ -351,13 +346,13 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
       <div className="admin-card" id="holidays">
         <h3>Holidays</h3>
         <p style={{ fontSize: ".875rem" }}>
-          The days a sale &ldquo;on weekends and holidays&rdquo; is for too, and a sale &ldquo;on weekdays&rdquo; is not. Tick the holidays the studio keeps,
-          and add days of your own. A holiday is its own day: Independence Day on a Saturday is that Saturday. To charge weekend prices on a holiday, add it
-          under &ldquo;Holidays and special dates&rdquo; below.
+          Holidays count for sales set to &ldquo;weekends and holidays&rdquo; and are excluded from &ldquo;weekdays only&rdquo; sales. Check the
+          holidays the studio observes and add your own. Holidays aren&rsquo;t moved: Independence Day on a Saturday stays on that Saturday. To charge
+          weekend prices on a holiday, add it under &ldquo;Holidays and special dates&rdquo; below.
         </p>
         <form action={holidaysAction}>
           <fieldset className="admin-fieldset holiday-list">
-            <legend className="form-label">The holidays, with this year&rsquo;s or next year&rsquo;s day</legend>
+            <legend className="form-label">Holidays (next date shown)</legend>
             {HOLIDAYS.map((holiday) => {
               const year = Number(today.slice(0, 4));
               const next = holiday.on(year) >= today ? holiday.on(year) : holiday.on(year + 1);
@@ -408,7 +403,7 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
 
       <div className="admin-card" id="special-dates">
         <h3>Holidays and special dates</h3>
-        <p style={{ fontSize: ".875rem" }}>Charge weekend prices on a weekday (a holiday), or weekday prices on a weekend day.</p>
+        <p style={{ fontSize: ".875rem" }}>Charge weekend prices on a weekday (such as a holiday), or weekday prices on a weekend.</p>
         <form action={specialDateAction} className="admin-form-row">
           <div className="form-group">
             <label className="form-label" htmlFor="special-day">
