@@ -939,7 +939,7 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   // Their calendar shows every day, and lets them book for a client.
   await staff.goto(`/admin/calendar?view=day&date=${FAR}`);
   await expect(staff.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
-  await expect(staff.getByRole("link", { name: "New booking" })).toBeVisible();
+  await expect(staff.getByRole("link", { name: "New booking", exact: true })).toBeVisible();
   await staffContext.close();
 
   // The owners switch prices off again: the manager's test below expects them off.
@@ -1083,7 +1083,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   // A booking made for a client, from the calendar, with their dog: no card, and the price is paid at the studio.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
   await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2:00 pm - 3:00 pm");
-  await page.getByRole("link", { name: "New booking" }).click();
+  await page.getByRole("link", { name: "New booking", exact: true }).click();
   await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
   await page.getByRole("checkbox", { name: "Studio Dayglow" }).check();
   await byLabel(page, "Length").selectOption({ label: "1 hour" });
@@ -3234,6 +3234,8 @@ test("a back arrow at the top left of each subpage goes back to the page before,
 });
 
 test("the owners list their equipment beside the paid add-ons, staff add an add-on from the calendar, and the client signs in person on the iPad", async ({ page }) => {
+  // Four features in one client's visit: more than the usual two minutes.
+  test.setTimeout(240_000);
   // The owners' Website Fixes of 2026-12-01, items 1, 3 and 5. A client books Studio Paris online.
   const pia = { name: "Pia Park", email: "pia.e2e@example.com", phone: "407-555-0177" };
   const date = dateAhead(152);
@@ -3305,4 +3307,21 @@ test("the owners list their equipment beside the paid add-ons, staff add an add-
   const pdf = await page.request.get(await signed.getByRole("link", { name: "Download this as a PDF" }).getAttribute("href").then((href) => href!));
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
+
+  // Leaving, she books her next visit with the team on the iPad: a tap on a free time of the calendar opens the booking
+  // with the studio, the day and the time chosen, an hour long (the owner, 2026-12-01: "easy to add a new appointment
+  // through the calendar with only touchpad").
+  const next = dateAhead(167);
+  await page.goto(`/admin/calendar?view=day&date=${next}&studio=blanche`);
+  await page.getByRole("link", { name: /^New booking in Studio Blanche, .*, 11:00 AM$/ }).click();
+  await expect(page).toHaveURL(/\/admin\/calendar\/new\?.*start=660/);
+  await expect(page.getByRole("heading", { name: "2. Time and client" })).toBeVisible();
+  await expect(byLabel(page, "Free start times")).toHaveValue("660");
+  await expect(byLabel(page, "Length")).toHaveValue("60");
+  await byLabel(page, "Client’s name").fill(pia.name);
+  await byLabel(page, "Client’s email").fill(pia.email);
+  await byLabel(page, "Client’s phone").fill(pia.phone);
+  await page.getByRole("button", { name: "Book for the client" }).click();
+  await expect(byText(page, /^Booked\. The client has been emailed their confirmation\./)).toBeVisible();
+  await expect(onScreen(page.locator(".admin-main"))).toContainText("11:00 AM");
 });

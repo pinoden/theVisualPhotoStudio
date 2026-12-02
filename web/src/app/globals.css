@@ -3498,3 +3498,35 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
 }
 .signature-pad-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .9rem; color: var(--color-muted); }
 .signed-signature { display: block; max-width: 320px; width: 100%; height: auto; border: 1px solid var(--color-border); background: #fff; margin: .5rem 0; }
+
+/* The calendar's free half hours to tap for a new booking (the owner, 2026-12-01: "easy to add a new appointment through
+   the calendar with only touchpad"): unseen until touched or pointed at, under the appointments, which come later in
+   the column and keep their own taps. */
+.cal-free {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--top) * var(--ppm));
+  height: calc(var(--len) * var(--ppm));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-dark);
+  font-size: .72rem;
+  text-decoration: none;
+  border-radius: 4px;
+  -webkit-tap-highlight-color: rgb(200 168 130 / .35);
+}
+.cal-free > span { visibility: hidden; }
+.cal-free:hover > span,
+.cal-free:active > span,
+.cal-free:focus-visible > span { visibility: visible; }
+.cal-free:hover,
+.cal-free:active,
+.cal-free:focus-visible {
+  background: rgb(200 168 130 / .18);
+  outline: 1px dashed var(--color-rose);
+  outline-offset: -2px;
+}
+@media (hover: none) { .cal-free:active { background: rgb(200 168 130 / .3); } }
+.cal-tap-hint { margin: .25rem 0 .75rem; font-size: .82rem; color: var(--color-muted); }

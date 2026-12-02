@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { bookableDurations, formatCents, PricingError, quote, taxLabel, taxRuleFor } from "@/lib/domain/pricing";
 import { saleFor } from "@/lib/domain/sale";
-import { durationLabel, isIsoDate, longDateLabel } from "@/lib/domain/time";
+import { durationLabel, isIsoDate, longDateLabel, minutesToLabel } from "@/lib/domain/time";
 import { can } from "@/lib/abilities";
 import { extraGuestsFor, studioCombinationError } from "@/lib/catalog-view";
 import { EMAIL_FIELD, PHONE_FIELD } from "@/lib/parse";
@@ -67,7 +67,13 @@ async function NewBooking({ searchParams }: Pick<PageProps<"/admin/calendar/new"
     studioIds.length > 0
       ? bookableDurations(studioIds, dayType, catalog.rules, catalog.bundlePrices)
       : [...new Set([...catalog.rules, ...catalog.bundlePrices].map((rule) => rule.durationMinutes))].sort((a, b) => a - b);
-  const duration = lengths.find((minutes) => String(minutes) === query.duration) ?? null;
+  // A start tapped on the calendar (`start`, minutes after midnight): the booking is an hour long to start with, or the
+  // shortest length on sale, so that the free times show at once (the owner, 2026-12-01: "easy to add a new appointment
+  // through the calendar with only touchpad").
+  const tapped = typeof query.start === "string" && /^\d{1,4}$/.test(query.start) && Number(query.start) < 24 * 60 ? Number(query.start) : null;
+  const duration =
+    lengths.find((minutes) => String(minutes) === query.duration) ??
+    (query.duration === undefined && tapped !== null && studioIds.length > 0 ? (lengths.includes(60) ? 60 : (lengths[0] ?? null)) : null);
 
   const combinationError = studioCombinationError(catalog.studios, studioIds);
   const ready = studioIds.length > 0 && duration !== null && !combinationError;
@@ -109,6 +115,7 @@ async function NewBooking({ searchParams }: Pick<PageProps<"/admin/calendar/new"
 
       <form method="get" className="admin-card">
         <h3>1. What and when</h3>
+        {tapped !== null && <input type="hidden" name="start" value={tapped} />}
         {client.name && (
           <p className="notice">
             Another appointment for {client.name}: their details are filled in below.
@@ -157,6 +164,7 @@ async function NewBooking({ searchParams }: Pick<PageProps<"/admin/calendar/new"
           </label>
         )}
         {combinationError && <p className="field-error" role="alert">{combinationError}</p>}
+        {tapped !== null && studioIds.length === 0 && <p className="notice">Choose the studio for {minutesToLabel(tapped)}, then show the free times.</p>}
         {!combinationError && studioIds.length > 0 && query.duration !== undefined && duration === null && (
           <p className="field-error">That length is not sold for the chosen studios on that day. Choose another.</p>
         )}
@@ -180,6 +188,9 @@ async function NewBooking({ searchParams }: Pick<PageProps<"/admin/calendar/new"
           {free.ok && free.starts.length === 0 && (
             <p className="field-error">No time is free for that on {longDateLabel(date)}. Try another day, length or studio.</p>
           )}
+          {free.ok && free.starts.length > 0 && tapped !== null && !free.starts.includes(tapped) && (
+            <p className="field-error">{minutesToLabel(tapped)} is not free for {durationLabel(duration)}: choose another time below, or a shorter length above.</p>
+          )}
           {free.ok && free.starts.length > 0 && (
             <>
               {studioIds.map((id) => (
@@ -193,7 +204,13 @@ async function NewBooking({ searchParams }: Pick<PageProps<"/admin/calendar/new"
                   <label className="form-label" htmlFor="new-time">
                     {anyTime ? "Start times" : "Free start times"}
                   </label>
-                  <select id="new-time" name="startMinute" className="form-control" required>
+                  <select
+                    id="new-time"
+                    name="startMinute"
+                    className="form-control"
+                    defaultValue={tapped !== null && free.starts.includes(tapped) ? tapped : undefined}
+                    required
+                  >
                     {free.starts.map((minute) => (
                       <option key={minute} value={minute}>
                         {startLabel(minute, duration, free.passes)}
