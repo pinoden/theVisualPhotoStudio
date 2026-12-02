@@ -2121,7 +2121,7 @@ test("the owner sets how to get in, and only a customer with a confirmed booking
 test("the owners change an email's wording, and the next one is written in it until they go back to the site's", async ({ page }) => {
   const erin = { name: "Erin Hale", email: "erin.e2e@example.com", phone: "407-555-0122" };
   await signIn(page, EMAILS_OWNER, "/admin/emails");
-  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("The site's wording");
+  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("Default");
   await page.getByRole("link", { name: "Booking confirmed" }).click();
   await expect(page.getByRole("heading", { name: "Booking confirmed" })).toBeVisible();
   const text = byLabel(page, "Text");
@@ -2132,14 +2132,14 @@ test("the owners change an email's wording, and the next one is written in it un
 
   // A part the email does not have is named as it is typed, and nothing is saved until it is put right.
   await text.fill(original.replace(opening, `Thank you, {{frist_name}}! ${opening}`));
-  await expect(byText(page, "{{frist_name}} is not one of this email's parts. The parts it has are listed beside the text.")).toBeVisible();
+  await expect(byText(page, "{{frist_name}} isn't available in this email. See the list of placeholders next to the text.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await text.fill(original.replace(opening, `Thank you, {{first_name}}! ${opening}`));
   await expect(preview).toContainText("Thank you, Jane! Your booking at The Visuals Photo Studio is confirmed.");
   await shot(page, "19-email-editor");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(byText(page, "Saved. Emails sent from now on use this wording.")).toBeVisible();
-  await expect(byText(page, /It is sent in your wording, saved .* by owner13@studio\.test\./)).toBeVisible();
+  await expect(byText(page, "Saved. Future emails will use this template.")).toBeVisible();
+  await expect(byText(page, /Uses your custom template, saved .* by owner13@studio\.test\./)).toBeVisible();
 
   // The next confirmation is written in it, with the client's own details.
   await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date: EMAIL_DAY, duration: "1 hr", time: "3:00 PM", customer: erin });
@@ -2150,12 +2150,12 @@ test("the owners change an email's wording, and the next one is written in it un
 
   // Back to the site's wording, which the emails after it are written in.
   await page.goto("/admin/emails/booking_confirmation");
-  await page.getByRole("button", { name: "Use the site's wording" }).click();
-  await page.getByRole("button", { name: "Yes, use the site's wording" }).click();
-  await expect(byText(page, "Done. This email is sent in the site's wording again.")).toBeVisible();
+  await page.getByRole("button", { name: "Use the default template" }).click();
+  await page.getByRole("button", { name: "Yes, use the default" }).click();
+  await expect(byText(page, "Done. This email uses the default template again.")).toBeVisible();
   await expect(text).toHaveValue(original);
   await page.goto("/admin/emails");
-  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("The site's wording");
+  await expect(page.getByRole("row", { name: /Booking confirmed/ })).toContainText("Default");
 });
 
 test("the owners change a membership plan, and stop offering it and offer it again", async ({ page }) => {

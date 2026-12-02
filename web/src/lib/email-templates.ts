@@ -114,7 +114,7 @@ export interface EmailTemplateSpec {
   readonly parts: readonly EmailPart[];
 }
 
-export const TEMPLATE_GROUPS = ["Bookings", "Moving and cancelling", "Payments", "Codes and signing in", "Memberships", "Notices to the studio"] as const;
+export const TEMPLATE_GROUPS = ["Bookings", "Rescheduling and cancellations", "Payments", "Codes and sign-in", "Memberships", "Studio notifications"] as const;
 
 /** Parts every email has: the studio's name and address as the website publishes them, filled in when it is queued. */
 export const STUDIO_PARTS: readonly EmailPart[] = [
@@ -152,7 +152,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "booking_confirmation",
     title: "Booking confirmed",
     group: "Bookings",
-    when: "Right after a booking is made: by the client online, or by the studio for a client.",
+    when: "Right after a booking is made, online or by staff.",
     subject: "Booking confirmed: {{reference}}",
     body: lines(
       "Hi {{name}},",
@@ -199,9 +199,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "booking_reminder",
-    title: "Reminder before a visit",
+    title: "Appointment reminder",
     group: "Bookings",
-    when: "The hours set under Settings (“Reminder email”) before the visit, for a booking made before then.",
+    when: "Before the visit, as set under Settings → Booking → “Reminder email”.",
     subject: "Reminder: your booking at {{studio_name}}, {{when}}",
     body: lines(
       "Hi {{name}},",
@@ -249,9 +249,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     // 2026-11-30, item 17: "Post-appointment follow-up, including a review request and loyalty stamp progress"; "combine
     // related notifications into one email"). It replaced the email "A stamp earned".
     key: "review_request",
-    title: "After a visit: review request and stamps",
+    title: "Follow-up: review request and stamps",
     group: "Bookings",
-    when: "24 hours after a visit ends, once the visit is marked completed. It says the client's stamps when the visit earned one (Settings → Loyalty program).",
+    when: "24 hours after a completed visit. Includes the client's loyalty stamps if the visit earned one.",
     subject: "How was your visit to {{studio_name}}?",
     body: lines(
       "Hi {{name}},",
@@ -278,9 +278,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "booking_moved",
-    title: "Booking moved by the studio",
-    group: "Moving and cancelling",
-    when: "When the studio moves a booking to a new time on the appointment's page.",
+    title: "Booking rescheduled by staff",
+    group: "Rescheduling and cancellations",
+    when: "When staff reschedule a booking.",
     subject: "Your booking {{reference}} has a new time",
     body: lines(
       "Hi {{name}},",
@@ -327,9 +327,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "booking_changed",
-    title: "Booking changed by the studio",
-    group: "Moving and cancelling",
-    when: "When an owner changes a booking's studios, length, guests or add-ons on the appointment's page.",
+    title: "Booking changed by staff",
+    group: "Rescheduling and cancellations",
+    when: "When an owner changes a booking's studios, length, guests or add-ons.",
     subject: "Your booking {{reference}} has changed",
     body: lines(
       "Hi {{name}},",
@@ -367,8 +367,8 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   {
     key: "reschedule_code",
     title: "Reschedule code",
-    group: "Moving and cancelling",
-    when: "When a client moves a booking online: the booking is released, and what they paid becomes a code for a new booking.",
+    group: "Rescheduling and cancellations",
+    when: "When a client reschedules online. Their booking is released and its value becomes a code for a new booking.",
     subject: "Your reschedule code for booking {{reference}}",
     body: lines(
       "Hi {{name}},",
@@ -411,9 +411,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "booking_cancelled",
-    title: "Booking cancelled",
-    group: "Moving and cancelling",
-    when: "When a client cancels a booking, on its page or in their account.",
+    title: "Booking canceled",
+    group: "Rescheduling and cancellations",
+    when: "When a client cancels a booking online.",
     subject: "Booking cancelled: {{reference}}",
     body: lines(
       "Hi {{name}},",
@@ -449,9 +449,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "booking_cancelled_by_studio",
-    title: "Booking cancelled by the studio",
-    group: "Moving and cancelling",
-    when: "When the studio cancels a booking on the appointment's page.",
+    title: "Booking canceled by staff",
+    group: "Rescheduling and cancellations",
+    when: "When staff cancel a booking.",
     subject: "Booking cancelled: {{reference}}",
     body: lines(
       "Hi {{name}},",
@@ -489,9 +489,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "refund_not_yet",
-    title: "Refund not through yet",
-    group: "Moving and cancelling",
-    when: "When a card refund that the cancellation email said was on its way has not gone through, and that email had already been sent.",
+    title: "Refund delayed",
+    group: "Rescheduling and cancellations",
+    when: "When a refund promised in a cancellation email hasn't gone through.",
     subject: "Your refund for booking {{reference}}",
     body: lines("Hi {{name}},", "", "About your cancelled booking {{reference}}: {{refund}}", "", ...SIGN_OFF),
     parts: [
@@ -508,7 +508,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "payment_link",
     title: "Payment link",
     group: "Payments",
-    when: "When the studio emails a client a link to pay by card what a booking still owes.",
+    when: "When staff send a client a link to pay the balance by card.",
     subject: "Pay for your booking {{reference}}",
     body: lines(
       "Hi {{name}},",
@@ -543,7 +543,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "payment_received",
     title: "Payment received",
     group: "Payments",
-    when: "When the studio records a payment taken at the studio, or a client pays through a payment link.",
+    when: "When staff record an in-studio payment, or a client pays through a payment link.",
     subject: "Payment received for booking {{reference}}",
     body: lines(
       "Hi {{name}},",
@@ -565,9 +565,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "reservation_lapsed",
-    title: "Card not charged",
+    title: "Card hold expired",
     group: "Payments",
-    when: "When the amount reserved on a client's card lapsed before the site could take it: the booking stands, and is still to pay.",
+    when: "When a card hold expires before the payment is taken. The booking stays, and the balance is still due.",
     subject: "Booking {{reference}}: your card was not charged",
     body: lines(
       "Hi {{name}},",
@@ -582,9 +582,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "reschedule_code_refund",
-    title: "Refund taken off a reschedule code",
+    title: "Refund deducted from reschedule code",
     group: "Payments",
-    when: "When the studio refunds a booking that was released for a reschedule code: the refund comes off the code.",
+    when: "When staff refund a booking that was exchanged for a reschedule code. The refund is deducted from the code.",
     subject: "A refund for booking {{reference}}",
     body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
     parts: [
@@ -602,7 +602,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "late_payment_refunded",
     title: "Late payment refunded",
     group: "Payments",
-    when: "When a payment through a payment link reaches the site after its booking was cancelled, or released for a reschedule code: it is refunded in full.",
+    when: "When a payment link is paid after its booking was canceled or rescheduled. The payment is refunded in full.",
     subject: "Your payment for booking {{reference}} is refunded",
     body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
     parts: [
@@ -620,9 +620,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "late_payment_due",
-    title: "Late payment not refunded yet",
+    title: "Late payment refund delayed",
     group: "Payments",
-    when: "The same as “Late payment refunded”, when the refund has not gone through yet.",
+    when: "Like “Late payment refunded”, when the refund hasn't gone through yet.",
     subject: "Your payment for booking {{reference}} is due back to your card",
     body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
     parts: [
@@ -641,8 +641,8 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   {
     key: "pet_credit",
     title: "Pet fee returned as credit",
-    group: "Codes and signing in",
-    when: "When the studio records that a pet did not come (Admin → Codes): the pet fee becomes studio credit.",
+    group: "Codes and sign-in",
+    when: "When staff record that a pet didn't come (Admin → Codes). The pet fee becomes studio credit.",
     subject: "Your pet fee for booking {{reference}} is now studio credit",
     body: lines(
       "Hi {{name}},",
@@ -667,8 +667,8 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   {
     key: "loyalty_code",
     title: "Free hour earned",
-    group: "Codes and signing in",
-    when: "When a client's visits earn a free hour (Settings → Loyalty program).",
+    group: "Codes and sign-in",
+    when: "When a client earns a free hour (Settings → Loyalty program).",
     subject: "You have earned a free hour in the studio",
     body: lines(
       "Hi {{name}},",
@@ -698,8 +698,8 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   {
     key: "login_code",
     title: "Sign-in code",
-    group: "Codes and signing in",
-    when: "When someone asks for a code to sign in: a client to their account, or the studio's team to the admin.",
+    group: "Codes and sign-in",
+    when: "When a client or staff member asks for a sign-in code.",
     subject: "Your sign-in code: {{code}}",
     body: lines(
       "Your sign-in code for {{studio_name}} is {{code}}.",
@@ -716,8 +716,8 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   {
     key: "email_change_code",
     title: "Code to change an email address",
-    group: "Codes and signing in",
-    when: "When a client asks, in their account, to change the email address their bookings are kept under: sent to the new address.",
+    group: "Codes and sign-in",
+    when: "When a client asks to change their account email. Sent to the new address.",
     subject: "Confirm your new email address: {{code}}",
     body: lines(
       "Hi {{name}},",
@@ -739,8 +739,8 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   {
     key: "email_changed",
     title: "Email address changed",
-    group: "Codes and signing in",
-    when: "When a client has changed their account's email address: sent to the old address.",
+    group: "Codes and sign-in",
+    when: "After a client changes their account email. Sent to the old address.",
     subject: "Your email address was changed",
     body: lines(
       "Hi {{name}},",
@@ -760,9 +760,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "waitlist_opening",
-    title: "A time has opened up",
+    title: "Waitlist: a time opened up",
     group: "Bookings",
-    when: "When a time that fits frees up for a client on the waitlist (a cancellation or a move): once for each place on it. Nothing is booked for them.",
+    when: "When a time opens up that matches a client's waitlist request. Nothing is booked for them.",
     subject: "A time has opened up on {{day}}",
     body: lines(
       "Hi {{first_name}},",
@@ -788,7 +788,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "membership_started",
     title: "Membership started",
     group: "Memberships",
-    when: "When a client buys a membership on the site, once its first month is paid.",
+    when: "When a client buys a membership and the first month is paid.",
     subject: "Your membership: {{plan}}",
     body: lines(
       "Hi {{name}},",
@@ -817,9 +817,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "membership_month_paid",
-    title: "A month paid",
+    title: "Monthly payment received",
     group: "Memberships",
-    when: "When Square has taken a month's payment of a membership, and the month's hours are added to its code.",
+    when: "When a monthly membership payment goes through and the month's hours are added.",
     subject: "Your membership: {{hours}} added",
     body: lines(
       "Hi {{name}},",
@@ -844,9 +844,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "membership_payment_problem",
-    title: "A membership's payment did not go through",
+    title: "Membership payment failed",
     group: "Memberships",
-    when: "When Square could not take a month's payment by the day after it was due, or stopped the monthly payments. Sent once for each.",
+    when: "When a monthly payment fails, or Square stops the monthly payments. Sent once each time.",
     subject: "Your membership {{plan}}: a payment did not go through",
     body: lines(
       "Hi {{name}},",
@@ -873,9 +873,9 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "membership_cancelled",
-    title: "Membership cancelled",
+    title: "Membership canceled",
     group: "Memberships",
-    when: "When a member cancels their membership in their account, or the studio cancels it for them.",
+    when: "When a member or staff cancels a membership.",
     subject: "Your membership is cancelled: {{plan}}",
     body: lines(
       "Hi {{name}},",
@@ -918,9 +918,9 @@ const PLAN: EmailPart = { key: "plan", label: "The membership's name", sample: "
 const NOTICES: readonly EmailTemplateSpec[] = [
   {
     key: "contact_message",
-    title: "A message from the contact page",
-    group: "Notices to the studio",
-    when: "When a visitor writes through the contact page, with their message. A reply reaches the visitor.",
+    title: "Contact form message",
+    group: "Studio notifications",
+    when: "When a visitor sends a message through the Contact page. Replying answers the visitor directly.",
     subject: "Website message from {{name}}: {{topic}}",
     body: lines("{{name}} <{{email}}> wrote through the contact page.", "Topic: {{topic}}", "", "{{message}}", "", "Reply to this email to answer {{name}}."),
     parts: [
@@ -933,9 +933,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_hand_refund",
-    title: "A refund to give back by hand",
-    group: "Notices to the studio",
-    when: "When a booking paid at the studio is cancelled early enough to be refunded.",
+    title: "Manual refund needed",
+    group: "Studio notifications",
+    when: "When a booking paid in the studio is canceled in time for a refund.",
     subject: "ACTION NEEDED: refund by hand for {{reference}}",
     body: lines("{{customer}} cancelled booking {{reference}} early enough to be refunded.", "", "{{refund}}", "Refund the customer by hand, then record the refund on the appointment's page."),
     parts: [
@@ -951,9 +951,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_refund_owed",
-    title: "A refund to make after a booking was moved or changed",
-    group: "Notices to the studio",
-    when: "When the studio moves or changes a paid booking and it then costs less than what was paid for it.",
+    title: "Refund needed after a change",
+    group: "Studio notifications",
+    when: "When staff reschedule or change a paid booking and the new price is lower.",
     subject: "ACTION NEEDED: {{amount}} to refund for {{reference}}",
     body: lines(
       "{{change}}",
@@ -972,9 +972,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_refund_sent",
-    title: "A refund was sent",
-    group: "Notices to the studio",
-    when: "When a refund reaches the card processor.",
+    title: "Refund sent",
+    group: "Studio notifications",
+    when: "When a refund is sent to the card processor.",
     subject: "Refund {{amount}} for {{reference}}",
     body: "{{refund}}",
     parts: [
@@ -991,9 +991,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_refund_failed",
-    title: "A refund failed",
-    group: "Notices to the studio",
-    when: "When a card refund could not be sent. The site tries it again by itself.",
+    title: "Refund failed",
+    group: "Studio notifications",
+    when: "When a card refund fails. The site retries automatically.",
     subject: "ACTION NEEDED: refund failed for {{reference}}",
     body: lines(
       "A refund of {{amount}} for booking {{reference}} ({{customer}}) could not be sent.",
@@ -1011,9 +1011,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_refund_waiting",
-    title: "A refund is waiting",
-    group: "Notices to the studio",
-    when: "When a refund cannot be sent with the card processor set up now.",
+    title: "Refund pending",
+    group: "Studio notifications",
+    when: "When a refund can't be sent with the current card processor setup.",
     subject: "A refund for {{reference}} is waiting",
     body: lines(
       "A refund of {{amount}} for booking {{reference}} ({{customer}}) has not been sent.",
@@ -1031,9 +1031,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_capture_failed",
-    title: "A card payment not taken yet",
-    group: "Notices to the studio",
-    when: "When the amount reserved on a client's card could not be taken yet. The site keeps trying.",
+    title: "Card payment pending",
+    group: "Studio notifications",
+    when: "When a card hold couldn't be charged yet. The site keeps trying.",
     subject: "Payment not taken yet for {{reference}}",
     body: lines(
       "The card for booking {{reference}} ({{customer}}) has {{amount}} reserved on it, and the booking is confirmed, but taking the money did not go through.",
@@ -1052,9 +1052,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_reservation_lapsed",
-    title: "A reserved amount lapsed",
-    group: "Notices to the studio",
-    when: "When the amount reserved on a card lapsed before it could be taken, and the booking is still to pay.",
+    title: "Card hold expired (studio)",
+    group: "Studio notifications",
+    when: "When a card hold expires before it was charged, and the balance is still due.",
     subject: "ACTION NEEDED: {{reference}} was not paid",
     body: lines(
       "The {{amount}} reserved on the card for booking {{reference}} ({{customer}}) lapsed before it could be taken: Square gave it back to the card, and nothing was charged.",
@@ -1070,9 +1070,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_unseen_link",
-    title: "A payment link to check",
-    group: "Notices to the studio",
-    when: "When a client asks to cancel a booking, or to release it for a reschedule code, and it waits because the site cannot tell whether the booking's payment link was paid.",
+    title: "Payment link to check",
+    group: "Studio notifications",
+    when: "When a client cancels or reschedules, but the site can't tell yet whether the booking's payment link was paid.",
     subject: "CHECK THE PAYMENT LINK of {{reference}}",
     body: "{{what_happened}}",
     parts: [
@@ -1090,9 +1090,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_membership_refund",
-    title: "A membership's first month to refund",
-    group: "Notices to the studio",
-    when: "When a membership could not be set up after its first month was paid, and the refund did not go through.",
+    title: "Membership first month to refund",
+    group: "Studio notifications",
+    when: "When a membership couldn't be set up after the first month was paid, and the refund failed.",
     subject: "ACTION NEEDED: refund the first month of membership {{code}}",
     body: lines(
       "{{customer}} paid {{amount}} for the first month of membership {{code}}, but the monthly payments could not be set up with the card, so the membership was not started.",
@@ -1110,9 +1110,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_membership_problem",
-    title: "A membership's payment did not go through",
-    group: "Notices to the studio",
-    when: "When Square could not take a month's payment, or stopped a membership's monthly payments.",
+    title: "Membership payment failed (studio)",
+    group: "Studio notifications",
+    when: "When a monthly membership payment fails, or Square stops the payments.",
     subject: "ACTION NEEDED: membership {{code}} was not paid",
     body: lines(
       "{{customer}}'s membership {{code}} ({{plan}}): {{problem}}",
@@ -1128,9 +1128,9 @@ const NOTICES: readonly EmailTemplateSpec[] = [
   },
   {
     key: "owner_membership_unfinished",
-    title: "A membership not finished",
-    group: "Notices to the studio",
-    when: "When a client pressed to join and no answer came about their card, so the membership was not started: Square may hold a payment to refund.",
+    title: "Membership signup not completed",
+    group: "Studio notifications",
+    when: "When a client tried to join but their card was never confirmed, so the membership didn't start. Square may hold a payment to refund.",
     subject: "CHECK SQUARE: membership {{code}} was not finished",
     body: lines(
       "{{customer}} pressed to join {{plan}} ({{amount}} a month), and no answer came from the card processor about their card, so the membership was not started.",
@@ -1211,22 +1211,22 @@ export function templateProblems(spec: EmailTemplateSpec, text: { subject: strin
   const inSubject = partsNamed(text.subject);
   const inBody = partsNamed(text.body);
 
-  if (text.subject.trim() === "") problems.push("The subject is empty.");
-  else if (/[\r\n]/.test(text.subject)) problems.push("The subject must be on one line.");
-  if (text.subject.length > SUBJECT_MAX) problems.push(`The subject is longer than ${SUBJECT_MAX} characters.`);
-  if (text.body.trim() === "") problems.push("The email has no text.");
-  if (text.body.length > BODY_MAX) problems.push(`The text is longer than ${BODY_MAX.toLocaleString("en-US")} characters.`);
+  if (text.subject.trim() === "") problems.push("Please enter a subject.");
+  else if (/[\r\n]/.test(text.subject)) problems.push("The subject must be one line.");
+  if (text.subject.length > SUBJECT_MAX) problems.push(`The subject can be up to ${SUBJECT_MAX} characters.`);
+  if (text.body.trim() === "") problems.push("Please enter the email text.");
+  if (text.body.length > BODY_MAX) problems.push(`The text can be up to ${BODY_MAX.toLocaleString("en-US")} characters.`);
 
   const unknown = [...new Set([...inSubject, ...inBody])].filter((key) => !known.has(key));
-  for (const key of unknown) problems.push(`{{${key}}} is not one of this email's parts. The parts it has are listed beside the text.`);
+  for (const key of unknown) problems.push(`{{${key}}} isn't available in this email. See the list of placeholders next to the text.`);
   if (/\{\{|\}\}/.test(text.subject.replace(PART, "") + text.body.replace(PART, ""))) {
-    problems.push("A part is written with two braces on each side and only letters, numbers and _ between them, for example {{name}}.");
+    problems.push("Placeholders use two braces on each side with only letters, numbers and _ inside, for example {{name}}.");
   }
   for (const key of new Set(inSubject)) {
-    if (known.get(key)?.lines) problems.push(`{{${key}}} can be several lines long, so it can go in the text but not in the subject.`);
+    if (known.get(key)?.lines) problems.push(`{{${key}}} can span several lines, so it can be used in the text but not in the subject.`);
   }
   for (const part of spec.parts) {
-    if (part.required && !inSubject.includes(part.key) && !inBody.includes(part.key)) problems.push(`{{${part.key}}} must stay in this email.`);
+    if (part.required && !inSubject.includes(part.key) && !inBody.includes(part.key)) problems.push(`{{${part.key}}} is required in this email.`);
   }
   return problems;
 }

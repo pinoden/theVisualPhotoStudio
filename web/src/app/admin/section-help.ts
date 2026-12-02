@@ -576,10 +576,10 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "*",
       help: {
-        what: "The emails of this kind the site sends, when each is sent, and whether it uses the site’s wording or yours. Open one to change its wording.",
-        where: "Clients’ inboxes (or the studio’s, for notices). Nothing on the website changes.",
+        what: "The emails in this group, when each is sent, and whether it uses the default or your custom template. Open one to edit it.",
+        where: "Client inboxes, or the studio’s for studio notifications. The website itself doesn’t change.",
         when: "For emails sent after you save.",
-        check: "Open an email: its preview shows it with a sample booking.",
+        check: "Open an email to preview it with a sample booking.",
       },
     },
   ],
@@ -738,7 +738,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       match: "Move to a new time",
       help: {
         what: "Moves the booking to another day or time, among the free times (an owner may choose any time).",
-        where: "The old time is offered again on the booking page (/book), the new one is taken. The client is emailed the new time (“Booking moved by the studio”).",
+        where: "The old time is offered again on the booking page (/book), the new one is taken. The client is emailed the new time (“Booking rescheduled by staff”).",
         when: AT_ONCE,
         check: "The calendar shows it at the new time.",
       },
@@ -747,7 +747,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       match: "Change the booking",
       help: {
         what: "Changes the booking’s studios, length, guests or add-ons. The price is worked out again.",
-        where: "The client is emailed what changed (“Booking changed by the studio”). If it now costs more, the difference is to collect; if less, a refund to make.",
+        where: "The client is emailed what changed (“Booking changed by staff”). If it now costs more, the difference is to collect; if less, a refund to make.",
         when: AT_ONCE,
         check: "The Price and Payment cards below show the new figures.",
       },
@@ -869,19 +869,19 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "Preview",
       help: {
-        what: "The email as it will be sent, with a made-up booking filled in.",
-        where: "Only here: nothing is sent.",
-        when: "It follows what you type, before you save.",
+        what: "The email as it will be sent, with sample booking details.",
+        where: "Only here. Nothing is sent.",
+        when: "Updates as you type, before you save.",
         check: "-",
       },
     },
     {
-      match: "What the site fills in",
+      match: "Placeholders",
       help: {
-        what: "The parts the site fills in for each email, such as the client’s name, the time or what was paid, and how to write them in the wording.",
+        what: "The details the site fills in, such as the client’s name, the time or the amount paid, and how to use them in the text.",
         where: "Each email sent.",
         when: "-",
-        check: "The Preview shows them filled in.",
+        check: "The preview shows them filled in.",
       },
     },
   ],
@@ -988,7 +988,7 @@ const SUBPAGE_HELP: { path: string; title: string; help: PageHelp }[] = [
     help: {
       what: "The wording of this email: its subject and text, with the parts the site fills in.",
       where: "In the inbox of whoever it is sent to. Nothing on the website changes.",
-      when: "For the emails sent after you save. “Use the site’s wording” goes back to the original.",
+      when: "For the emails sent after you save. “Use the default template” switches back to the original.",
       check: "The Preview shows it as it will be sent.",
     },
   },
