@@ -87,7 +87,14 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
   return (
     <AdminFrame active="/admin/studios" title="Studios" query={query}>
       {catalog.studios.map((studio) => (
-        <details className="admin-card studio-fold" key={studio.id} id={`studio-${studio.slug}`} open={studio.id === open || studio.slug === open}>
+        // suppressHydrationWarning: a press on its name before the page is ready opens it (Conventions and gotchas).
+        <details
+          className="admin-card studio-fold"
+          key={studio.id}
+          id={`studio-${studio.slug}`}
+          open={studio.id === open || studio.slug === open}
+          suppressHydrationWarning
+        >
           <summary>
             <h3>{studio.name}</h3>
           </summary>

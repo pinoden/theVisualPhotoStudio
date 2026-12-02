@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { SignaturePad } from "@/components/SignaturePad";
 import type { SigningScreen } from "@/server/in-person";
 import { signAction, type SignState } from "./actions";
@@ -19,6 +19,10 @@ export function SigningForm({ token, screen }: { token: string; screen: SigningS
   const [last, setLast] = useState(screen.lastName);
   const [initialed, setInitialed] = useState<Record<string, boolean>>({});
   const initials = initialsOf(first, last);
+  // Signed: the thank-you page, loaded afresh in place of this one, so nothing of this client stays in the tab.
+  useEffect(() => {
+    if (state.done) window.location.replace("/sign/done");
+  }, [state.done]);
 
   return (
     <form action={action} className="kiosk-form">
@@ -100,8 +104,8 @@ export function SigningForm({ token, screen }: { token: string; screen: SigningS
         <SignaturePad name="signature" label={`Signed by ${[first, last].join(" ").trim() || "the client"}`} />
       </fieldset>
 
-      <button type="submit" className="btn btn-dark kiosk-submit" disabled={pending}>
-        {pending ? "Saving…" : "Sign the agreement"}
+      <button type="submit" className="btn btn-dark kiosk-submit" disabled={pending || state.done}>
+        {pending || state.done ? "Saving…" : "Sign the agreement"}
       </button>
     </form>
   );

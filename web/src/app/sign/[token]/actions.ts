@@ -1,18 +1,20 @@
 "use server";
 
 import { headers } from "next/headers";
-import { redirect, RedirectType } from "next/navigation";
 import { getDb } from "@/db/client";
 import { formText } from "@/lib/parse";
 import { recordSigning } from "@/server/in-person";
 
 export interface SignState {
   error: string;
+  /** Signed: the screen then loads the thank-you page afresh (`SigningForm`). */
+  done?: boolean;
 }
 
 /**
- * The client signs. The link is used up and the screen goes to a neutral thank-you that names nobody, in place of the
- * signing screen in the iPad's history, so the next client sees nothing of this one.
+ * The client signs. The link is used up, and the screen then goes to a neutral thank-you that names nobody, loaded
+ * afresh in place of the signing screen in the iPad's history (`SigningForm`), so the next client finds nothing of this
+ * one, not even kept out of sight by the framework.
  */
 export async function signAction(_previous: SignState, formData: FormData): Promise<SignState> {
   const token = formText(formData.get("token"));
@@ -40,5 +42,5 @@ export async function signAction(_previous: SignState, formData: FormData): Prom
     (await headers()).get("user-agent") ?? "",
   );
   if (!result.ok) return { error: result.message };
-  redirect("/sign/done", RedirectType.replace);
+  return { error: "", done: true };
 }

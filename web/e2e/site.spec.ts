@@ -3260,7 +3260,8 @@ test("the owners list their equipment beside the paid add-ons, staff add an add-
   await page.goto(popup);
   const dialog = page.getByRole("dialog", { name: /Pia Park/ });
   await expect(dialog.getByRole("heading", { name: "Change add-ons" })).toBeVisible();
-  await dialog.getByLabel("Add-on").selectOption({ label: (await dialog.getByLabel("Add-on").locator("option", { hasText: "Extra guest" }).first().innerText()).trim() });
+  const addonChoice = dialog.getByLabel("Add-on", { exact: true });
+  await addonChoice.selectOption({ label: (await addonChoice.locator("option", { hasText: "Extra guest" }).first().innerText()).trim() });
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(byText(page, /Extra guest added\./)).toBeVisible();
   await expect(page.getByRole("dialog", { name: /Pia Park/ }).locator(".appt-addon-list")).toContainText("Extra guest");
