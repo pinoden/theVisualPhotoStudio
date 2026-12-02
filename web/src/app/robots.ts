@@ -9,7 +9,7 @@ import { siteUrl } from "@/server/runtime";
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const base = await siteUrl();
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/account", "/staff", "/booking/", "/pay/", "/dev", "/api/"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/account", "/staff", "/booking/", "/pay/", "/sign/", "/dev", "/api/"] }],
     sitemap: `${base}/sitemap.xml`,
   };
 }

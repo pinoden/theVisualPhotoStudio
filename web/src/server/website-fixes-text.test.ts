@@ -21,6 +21,8 @@ describe("the Website Fixes' menu and words", () => {
     for (const statement of statements) await world.db.execute(sql.raw(statement));
   };
   const hrefs = (links: { href: string }[]) => links.map((link) => link.href);
+  /** The menu the site starts with, without the Equipment & Add-ons link that migration 0099 adds after this one. */
+  const menuThen = DEFAULT_FRAME.menu.map((item) => ({ ...item, children: item.children.filter((link) => link.href !== "/equipment") }));
 
   /** The frame as migration 0093 left it: Styled Setups and Rates under Info. */
   const before: SiteFrame = {
@@ -59,7 +61,7 @@ describe("the Website Fixes' menu and words", () => {
     await migrate();
     const [row] = await world.db.select().from(siteDocuments).where(eq(siteDocuments.kind, "frame"));
     const published = parseFrame(row.published);
-    expect(published.menu).toEqual(DEFAULT_FRAME.menu);
+    expect(published.menu).toEqual(menuThen);
     expect(published.footer).toEqual(DEFAULT_FRAME.footer);
     expect(row.publishedBy).toBe("the site");
     expect(row.draft).toEqual({ ...full, footer: DEFAULT_FRAME.footer, menu: full.menu.map((item) => (item.label === "Info" ? { ...item, children: item.children.filter((link) => link.href !== "/rates") } : item)) });

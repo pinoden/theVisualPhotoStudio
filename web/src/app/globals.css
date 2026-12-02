@@ -3402,3 +3402,99 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
 .studio-fold[open] > summary::after { transform: rotate(90deg); }
 .studio-fold[open] > summary { margin-bottom: 1rem; }
 @media (prefers-reduced-motion: reduce) { .studio-fold > summary::after { transition: none; } }
+
+/* The Equipment & Add-ons page (the owners' Website Fixes of 2026-12-01, item 1): a card for each thing, a picture of
+   one shape above its name, its price and what limits it. Two cards a row on a phone. */
+.equipment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1.5rem;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.equipment-card {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  background: var(--color-ivory);
+  border: 1px solid var(--color-border);
+  padding: 0 0 1rem;
+  overflow: hidden;
+}
+.equipment-card > img,
+.equipment-card-blank {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  object-fit: cover;
+  background: var(--color-cream);
+}
+.equipment-card h3 { margin: .6rem 1rem 0; font-size: 1.2rem; }
+.equipment-card p { margin: 0 1rem; font-size: .92rem; line-height: 1.55; }
+.equipment-card .equipment-price { color: var(--color-accent-text); font-weight: 700; }
+.equipment-card .equipment-limits { font-size: .82rem; color: var(--color-muted); }
+.equipment-none { text-align: center; }
+@media (max-width: 600px) {
+  .equipment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .equipment-card h3 { margin: .45rem .65rem 0; font-size: 1rem; }
+  .equipment-card p { margin: 0 .65rem; font-size: .85rem; }
+}
+
+/* Admin → Add-ons: each add-on's picture and the way to its bookings, under its form. Admin → Equipment: its order. */
+.addon-admin-extra { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
+.addon-admin-extra form { margin: 0; }
+.addon-admin-picture { width: 96px; height: 72px; object-fit: cover; border: 1px solid var(--color-border); }
+.addon-admin-none { font-size: .85rem; color: var(--color-muted); }
+.equipment-order { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.equipment-order form { margin: 0; }
+
+/* The calendar's pop-up: its add-ons changed in place (the owners' Website Fixes of 2026-12-01, item 3). */
+.appt-addon-list { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .4rem; }
+.appt-addon-list li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.appt-addon-list form { margin: 0; }
+.appt-addon-add { display: grid; grid-template-columns: minmax(0, 1fr) 6rem auto; gap: .6rem; align-items: end; }
+.appt-addon-add .form-group { margin: 0; }
+.appt-dialog-hint { font-size: .8rem; color: var(--color-muted); margin: .6rem 0 0; }
+@media (max-width: 480px) { .appt-addon-add { grid-template-columns: minmax(0, 1fr) 5rem; } .appt-addon-add .btn { grid-column: 1 / -1; } }
+.appt-forms-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.appt-forms-actions form { margin: 0; }
+.appt-in-person { font-size: .9rem; }
+
+/* The client's signing screen on the studio's iPad (the owners' Website Fixes of 2026-12-01, item 5): over the whole
+   window, the website's header and footer hidden under it, nothing to tap but the agreement. */
+.kiosk {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-cream);
+  padding: max(1.25rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom));
+}
+.kiosk-card { max-width: 760px; margin: 0 auto; }
+.kiosk-card h1 { margin: .25rem 0 .5rem; font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.kiosk-what { color: var(--color-muted); margin: 0 0 1.25rem; }
+.kiosk-form { display: grid; gap: 1.25rem; }
+.kiosk-section { border: 1px solid var(--color-border); background: var(--color-ivory); padding: 1rem 1.25rem 1.25rem; margin: 0; min-width: 0; }
+.kiosk-section > legend { font-weight: 700; padding: 0 .4rem; }
+.kiosk-document { max-height: 45vh; overflow-y: auto; padding: .25rem .5rem; border: 1px solid var(--color-border); background: #fff; font-size: .95rem; line-height: 1.6; }
+.kiosk-accept { display: flex; gap: .6rem; align-items: flex-start; margin-top: .85rem; font-size: 1rem; }
+.kiosk-accept input { width: 1.4rem; height: 1.4rem; flex: none; margin-top: .1rem; }
+.kiosk-submit { justify-self: stretch; padding: 1rem; font-size: 1.05rem; }
+.kiosk-done { text-align: center; padding-top: 18vh; }
+.kiosk-done p { font-size: 1.15rem; }
+
+/* A box to sign in with a finger. */
+.signature-pad { display: grid; gap: .5rem; }
+.signature-pad-box {
+  width: 100%;
+  height: 200px;
+  border: 1px dashed var(--color-dark);
+  background: #fff;
+  touch-action: none;
+  cursor: crosshair;
+}
+.signature-pad-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .9rem; color: var(--color-muted); }
+.signed-signature { display: block; max-width: 320px; width: 100%; height: auto; border: 1px solid var(--color-border); background: #fff; margin: .5rem 0; }

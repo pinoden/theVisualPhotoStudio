@@ -465,6 +465,88 @@ export const AddonPrices = defineBlock({
   },
 });
 
+/**
+ * What comes with every rental (the owners' Website Fixes of 2026-12-01, item 1: "Complimentary Equipment"), from
+ * Admin → Equipment, each item with its picture and description, in the owners' order.
+ */
+export const EquipmentList = defineBlock({
+  label: "Complimentary equipment",
+  group: "site",
+  fields: {
+    noneText: { kind: "text", label: "Words while the list is empty", max: 200, start: "Ask us what comes with your rental: we are happy to help." },
+  },
+  render: ({ noneText, site, editing }) => {
+    const catalog = site.catalog;
+    if (!catalog) return <EditorNote editing={editing}>{MISSING}</EditorNote>;
+    const items = catalog.equipment ?? [];
+    if (items.length === 0) return <p className="blk equipment-none">{noneText}</p>;
+    return (
+      <ul className="blk equipment-grid">
+        {items.map((item) => (
+          <li key={item.id} className="equipment-card">
+            {item.picture ? (
+              <Image src={item.picture.url} width={item.picture.width} height={item.picture.height} alt={item.picture.alt} sizes="(max-width: 640px) 45vw, 260px" />
+            ) : (
+              <div className="equipment-card-blank" aria-hidden="true" />
+            )}
+            <h3>{item.name}</h3>
+            {item.description && <p>{item.description}</p>}
+          </li>
+        ))}
+      </ul>
+    );
+  },
+});
+
+/**
+ * The paid add-ons (the owners' Website Fixes of 2026-12-01, item 1: "All available props and extras, including photos,
+ * descriptions, prices, and any usage restrictions"), from Admin → Add-ons: a card each, with its picture, its price, and
+ * what limits it (the one studio it comes with, how many a booking takes).
+ */
+export const AddonCards = defineBlock({
+  label: "Add-ons with pictures",
+  group: "site",
+  fields: {
+    bookLabel: { kind: "text", label: "Words on the booking button (empty: no button)", max: 30, start: "Book Now" },
+  },
+  render: ({ bookLabel, site, editing }) => {
+    const catalog = site.catalog;
+    if (!catalog) return <EditorNote editing={editing}>{MISSING}</EditorNote>;
+    if (catalog.addons.length === 0) return <EditorNote editing={editing}>No add-on is offered at the moment, so visitors see nothing here.</EditorNote>;
+    const studioName = (id: string) => catalog.studios.find((studio) => studio.id === id)?.name;
+    return (
+      <div className="blk">
+        <ul className="equipment-grid addon-cards">
+          {catalog.addons.map((addon) => {
+            const only = addon.studioId ? studioName(addon.studioId) : undefined;
+            const limits = [only && `${only} only`, addon.maxQuantity > 1 ? `Up to ${addon.maxQuantity} a booking` : null].filter(Boolean);
+            return (
+              <li key={addon.id} className="equipment-card">
+                {addon.picture ? (
+                  <Image src={addon.picture.url} width={addon.picture.width} height={addon.picture.height} alt={addon.picture.alt} sizes="(max-width: 640px) 45vw, 260px" />
+                ) : (
+                  <div className="equipment-card-blank" aria-hidden="true" />
+                )}
+                <h3>{addon.name}</h3>
+                <p className="equipment-price">{formatCents(addon.priceCents)}</p>
+                {addon.description && <p>{addon.description}</p>}
+                {limits.length > 0 && <p className="equipment-limits">{limits.join(" · ")}</p>}
+              </li>
+            );
+          })}
+        </ul>
+        {bookLabel && (
+          <p style={{ textAlign: "center", marginTop: "2rem" }}>
+            <SiteAnchor href="/book" className="btn btn-dark" editing={editing}>
+              {bookLabel}
+            </SiteAnchor>
+          </p>
+        )}
+      </div>
+    );
+  },
+});
+
 /** Whose sessions a block lists. */
 const SESSION_SERVICES = { photography: "Photography", content: "Content creation" } as const;
 

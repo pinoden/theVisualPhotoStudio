@@ -196,6 +196,18 @@ export const ADMIN_PAGES = [
     },
   },
   {
+    href: "/admin/equipment",
+    label: "Equipment",
+    group: "What you offer",
+    words: "equipment complimentary included lighting modifiers backdrops",
+    help: {
+      what: "What comes with every studio rental at no charge, each with a picture and a description, in your order.",
+      where: "“Complimentary Equipment” on the Equipment & Add-ons page (/equipment, under Info in the menu). The paid add-ons below it come from Add-ons.",
+      when: "At once.",
+      check: "Open /equipment in a private window.",
+    },
+  },
+  {
     href: "/admin/studios",
     label: "Studios",
     group: "What you offer",

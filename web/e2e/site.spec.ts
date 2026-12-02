@@ -77,6 +77,8 @@ const SALE_OWNER = "owner19@studio.test";
 const HOLIDAY_OWNER = "owner23@studio.test";
 /** The back arrow (Website Fixes of 2026-11-30, item 12). */
 const BACK_OWNER = "owner24@studio.test";
+/** The equipment, an add-on added from the calendar and signing in person (the owners' Website Fixes of 2026-12-01). */
+const IPAD_OWNER = "owner25@studio.test";
 /** The owner who adds a seasonal decor setup (question 101). */
 const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
@@ -3229,4 +3231,77 @@ test("a back arrow at the top left of each subpage goes back to the page before,
   await expect(page).toHaveURL(/view=day/);
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === week);
+});
+
+test("the owners list their equipment beside the paid add-ons, staff add an add-on from the calendar, and the client signs in person on the iPad", async ({ page }) => {
+  // The owners' Website Fixes of 2026-12-01, items 1, 3 and 5. A client books Studio Paris online.
+  const pia = { name: "Pia Park", email: "pia.e2e@example.com", phone: "407-555-0177" };
+  const date = dateAhead(152);
+  await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date, duration: "1 hr", time: "2:00 PM", customer: pia });
+  const ref = await confirmAndGetRef(page, /^Confirm & pay/);
+
+  // Item 1: an item of equipment, shown under Info with the paid add-ons.
+  await signIn(page, IPAD_OWNER, "/admin/equipment");
+  await byLabel(page.locator("#new-item"), "Name").fill("Softbox");
+  await byLabel(page.locator("#new-item"), "Description").fill("Two large softboxes with stands.");
+  await page.getByRole("button", { name: "Add the item" }).click();
+  await expect(byText(page, "Softbox added. Choose its picture below.")).toBeVisible();
+  await page.goto("/");
+  await page.locator(".site-nav").getByRole("button", { name: "Info" }).click();
+  await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Equipment & Add-ons" }));
+  await expect(page.getByRole("heading", { name: "Complimentary Equipment" })).toBeVisible();
+  await expect(page.locator(".equipment-card", { hasText: "Softbox" })).toContainText("Two large softboxes with stands.");
+  await expect(page.getByRole("heading", { name: "Paid Add-ons" })).toBeVisible();
+  await expect(page.locator(".addon-cards .equipment-card", { hasText: "Extra guest" })).toContainText("$");
+
+  // Item 3: an extra guest added to her appointment from the calendar's pop-up, on an iPad held upright.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const popup = `/admin/calendar?view=day&date=${date}&open=${ref}`;
+  await page.goto(popup);
+  const dialog = page.getByRole("dialog", { name: /Pia Park/ });
+  await expect(dialog.getByRole("heading", { name: "Change add-ons" })).toBeVisible();
+  await dialog.getByLabel("Add-on").selectOption({ label: (await dialog.getByLabel("Add-on").locator("option", { hasText: "Extra guest" }).first().innerText()).trim() });
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(byText(page, /Extra guest added\./)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Pia Park/ }).locator(".appt-addon-list")).toContainText("Extra guest");
+
+  // Item 5: the client signs in person. One press opens the screen; it covers the website and names her booking.
+  await expect(page.getByRole("dialog", { name: /Pia Park/ })).toContainText("Not signed in person yet.");
+  await page.getByRole("dialog", { name: /Pia Park/ }).getByRole("button", { name: "Sign Agreement" }).click();
+  await page.waitForURL(/\/sign\/[A-Za-z0-9_-]+$/);
+  await expect(page.getByRole("heading", { name: "Studio Agreement" })).toBeVisible();
+  await expect(byLabel(page, "First name")).toHaveValue("Pia");
+  await expect(byLabel(page, "Last name")).toHaveValue("Park");
+  await expect(byLabel(page, "Email")).toHaveValue(pia.email);
+  await expect(page.locator(".kiosk")).toContainText("Studio Paris, 1 hour");
+  // Nothing of the admin is on it.
+  await expect(page.locator(".kiosk").getByRole("link")).toHaveCount(0);
+  // Signing without initials and a signature is refused, and what she typed stays.
+  await page.getByRole("button", { name: "Sign the agreement" }).click();
+  await expect(page.locator(".kiosk .flash-error")).toBeVisible();
+  await expect(byLabel(page, "First name")).toHaveValue("Pia");
+  for (const box of await page.locator(".kiosk .initials-item input[type=checkbox]").all()) await box.check();
+  const pad = (await page.locator(".signature-pad-box").boundingBox())!;
+  await page.mouse.move(pad.x + 20, pad.y + pad.height * 0.7);
+  await page.mouse.down();
+  await page.mouse.move(pad.x + pad.width * 0.4, pad.y + pad.height * 0.3, { steps: 8 });
+  await page.mouse.move(pad.x + pad.width * 0.8, pad.y + pad.height * 0.6, { steps: 8 });
+  await page.mouse.up();
+  await expect(byText(page, "Signed.")).toBeVisible();
+  await shot(page, "40-sign-in-person");
+  await page.getByRole("button", { name: "Sign the agreement" }).click();
+  // A neutral screen: no name, no booking.
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible();
+  await expect(page).toHaveURL(/\/sign\/done$/);
+  expect(await page.locator(".kiosk").innerText()).not.toContain("Pia");
+
+  // Back in the admin: the appointment says it is signed, the record shows her signature, and its PDF opens.
+  await page.goto(popup);
+  await expect(page.getByRole("dialog", { name: /Pia Park/ })).toContainText(/Signed in person on .*, by Pia Park\./);
+  await page.goto(`/admin/appointments/${ref}?agreements=1`);
+  const signed = page.locator(".signed-in-person");
+  await expect(signed.getByRole("img", { name: "Signature of Pia Park" })).toBeVisible();
+  const pdf = await page.request.get(await signed.getByRole("link", { name: "Download this as a PDF" }).getAttribute("href").then((href) => href!));
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
 });

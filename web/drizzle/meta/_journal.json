@@ -694,6 +694,20 @@
       "when": 1796167628982,
       "tag": "0098_loyalty_delay_minutes",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796171159666,
+      "tag": "0099_equipment",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796171531799,
+      "tag": "0100_in_person_signing",
+      "breakpoints": true
     }
   ]
 }

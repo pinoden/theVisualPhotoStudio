@@ -1,7 +1,8 @@
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
+import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from "@cantoo/pdf-lib";
 import { durationLabel } from "@/lib/domain/time";
 import type { Business } from "@/lib/site/frame";
 import type { AcceptedText } from "./booking-forms";
+import type { InPersonSigned } from "./in-person";
 import type { SignedRecord } from "./signed-record";
 import { RECEIPT_STATUS_TEXT, REFUND_STATE_WORDS, type Receipt, type YearStatement } from "./receipts";
 import { formatDay, formatInstant, formatRange } from "./tz";
@@ -140,6 +141,15 @@ class Sheet {
   /** Two pieces of text on one line: one at the left margin, one against the right. */
   ends(left: string, right: string, options: { size?: number; bold?: boolean; soft?: boolean } = {}): void {
     this.row(left, right, options);
+  }
+
+  /** A picture, `width` points wide, at the left margin. */
+  image(picture: PDFImage, width: number): void {
+    const height = (picture.height / picture.width) * width;
+    this.room(height + 8);
+    this.y -= height;
+    this.page.drawImage(picture, { x: MARGIN, y: this.y, width, height });
+    this.y -= 8;
   }
 
   rule(): void {
@@ -340,6 +350,52 @@ export function acceptedPdf(text: AcceptedText, booking: { ref: string; customer
  * which booking and when, the statements they initialed with their initials, their answers, then each agreement and
  * the policies in the very words they were shown, each on a page of its own.
  */
+/**
+ * An agreement signed in person on the studio's iPad (the owners' Website Fixes of 2026-12-01, item 5), as a PDF: the
+ * client's details, the words they read, their initials, their signature as drawn, and the time.
+ */
+export async function inPersonPdf(record: InPersonSigned, ref: string, business: Business): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const title = `Signed in person, ${ref}`;
+  doc.setTitle(pdfSafe(title));
+  doc.setAuthor(pdfSafe(business.name));
+  doc.setCreator(pdfSafe(business.name));
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const signature = await doc.embedPng(Buffer.from(record.signature.slice(record.signature.indexOf(",") + 1), "base64"));
+  const sheet = new Sheet(doc, regular, bold);
+  letterhead(sheet, "Signed in person", business);
+  sheet.text(`Booking ${ref}: ${record.what}, ${record.when}`, { size: 12, bold: true });
+  sheet.text(`Client: ${record.firstName} ${record.lastName}${record.email ? `, ${record.email}` : ""}${record.phone ? `, ${record.phone}` : ""}`);
+  sheet.text(`Signed in person: ${formatInstant(new Date(record.signedAt))} (Eastern Time), on the screen opened by ${record.openedBy}.`);
+  sheet.space(8);
+  if (record.initialed.length > 0) {
+    sheet.text("Initialed", { size: 12, bold: true });
+    for (const item of record.initialed) sheet.text(`[${item.initials}]  ${item.label}`, { indent: 10 });
+    sheet.space(8);
+  }
+  if (record.documents.length > 0) {
+    sheet.text("Read and accepted", { size: 12, bold: true });
+    for (const document of record.documents) sheet.text(`${document.title}, version ${document.number}`, { indent: 10 });
+    sheet.space(8);
+  }
+  sheet.text("Signature", { size: 12, bold: true });
+  sheet.image(signature, 220);
+  sheet.text(`${record.firstName} ${record.lastName}`, { soft: true });
+  for (const document of record.documents) {
+    sheet.newPage();
+    sheet.text(document.title, { size: 14, bold: true });
+    sheet.text(`Version ${document.number}, read and accepted in person by ${record.firstName} ${record.lastName} for booking ${ref}, ${formatInstant(new Date(record.signedAt))}.`, { soft: true });
+    sheet.space(6);
+    sheet.rule();
+    for (const paragraph of document.body.split(/\n{2,}/)) {
+      sheet.text(paragraph.replace(/\s*\n\s*/g, " "));
+      sheet.space(4);
+    }
+  }
+  return doc.save();
+}
+
 export function signedPdf(record: SignedRecord, business: Business): Promise<Uint8Array> {
   return build(
     (sheet) => {

@@ -64,6 +64,10 @@ const SEARCH: Record<string, { title: string; description: string }> = {
     title: "Seasonal Styled Setups | The Visuals Photo Studio",
     description: "Seasonal decor setups at The Visuals Photo Studio in Winter Park: Christmas, Valentine’s Day and more, included with your studio rental.",
   },
+  equipment: {
+    title: "Equipment & Add-ons | The Visuals Photo Studio",
+    description: "What comes with every studio rental at The Visuals Photo Studio in Winter Park, and the props and extras you can add to your booking, with their prices.",
+  },
   contact: { title: "Contact & Location | The Visuals Photo Studio", description: "Contact The Visuals Photo Studio in Winter Park, FL: ask about bookings and after-hours rentals, or find the studio on the map." },
 };
 const metaOf = (key: string) => ({ ...META, ...(SEARCH[key] ?? {}) });
@@ -668,9 +672,41 @@ function styledSetups(): BuiltInPage {
   };
 }
 
+/**
+ * The equipment that comes with every rental and the paid add-ons (the owners' Website Fixes of 2026-12-01, item 1),
+ * from Admin → Equipment and Admin → Add-ons.
+ */
+function equipment(): BuiltInPage {
+  const b = maker("equipment");
+  return {
+    key: "equipment",
+    slug: "equipment",
+    title: "Equipment & Add-ons",
+    content: {
+      meta: metaOf("equipment"),
+      blocks: [
+        b("Banner", {
+          eyebrow: "Included and Extra",
+          title: "Equipment & Add-ons",
+          text: "What comes with every studio rental, and the props and extras you can add when you book.",
+        }),
+        b("Section", {
+          background: "page",
+          content: [b("Heading", { eyebrow: "Included", text: "Complimentary Equipment", line: true }), b("EquipmentList")],
+        }),
+        b("Section", {
+          background: "card",
+          when: "add-ons",
+          content: [b("Heading", { eyebrow: "Extras", text: "Paid Add-ons", line: true }), b("AddonCards", { bookLabel: "Book Now" })],
+        }),
+      ],
+    },
+  };
+}
+
 /** Every page the website was built with, the home page first. */
 export function builtInPages(): BuiltInPage[] {
-  return [home(), studios(), rates(), services(), faq(), policies(), memberships(), styledSetups(), contact()];
+  return [home(), studios(), rates(), services(), faq(), policies(), memberships(), styledSetups(), equipment(), contact()];
 }
 
 /** One of them by its key, or undefined. */

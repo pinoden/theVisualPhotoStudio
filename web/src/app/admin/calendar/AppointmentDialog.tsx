@@ -9,7 +9,7 @@ import { longDateLabel } from "@/lib/domain/time";
 import type { Appointment, moveOptions } from "@/server/appointments";
 import { BY_CUSTOMER, BY_SYSTEM } from "@/server/history";
 import { formatInstant, formatRange, localDateOf } from "@/server/tz";
-import { setLabelAction } from "../appointments/actions";
+import { changeAddonAction, setLabelAction, startSigningAction } from "../appointments/actions";
 import { MoveToNewTime } from "../appointments/MoveToNewTime";
 import { CloseOnEscape } from "./CloseOnEscape";
 
@@ -192,6 +192,63 @@ export function AppointmentDialog({
           </dl>
         </section>
 
+        {/* Add-ons added or taken off here, also while the client is in the studio (the owners' Website Fixes of
+            2026-12-01, item 3: "if a client arrives at the studio and decides to rent the angel wings"). */}
+        {appointment.addonChange && (
+          <section aria-labelledby="appt-dialog-addons" className="appt-dialog-addons">
+            <h3 id="appt-dialog-addons">Change add-ons</h3>
+            {appointment.addonChange.current.length > 0 && (
+              <ul className="appt-addon-list">
+                {appointment.addonChange.current.map((addon) => (
+                  <li key={addon.addonId}>
+                    <span>{addon.quantity > 1 ? `${addon.name} × ${addon.quantity}` : addon.name}</span>
+                    <form action={changeAddonAction}>
+                      <input type="hidden" name="ref" value={appointment.ref} />
+                      <input type="hidden" name="back" value={selfHref} />
+                      <input type="hidden" name="addonId" value={addon.addonId} />
+                      <input type="hidden" name="quantity" value="0" />
+                      <button type="submit" className="btn btn-outline btn-small" aria-label={`Take ${addon.name} off`}>
+                        Take off
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {appointment.addonChange.offered.length > 0 && (
+              <form action={changeAddonAction} className="appt-addon-add">
+                <input type="hidden" name="ref" value={appointment.ref} />
+                <input type="hidden" name="back" value={selfHref} />
+                <div className="form-group">
+                  <label className="form-label" htmlFor="appt-addon">
+                    Add-on
+                  </label>
+                  <select id="appt-addon" name="addonId" className="form-control" required>
+                    {appointment.addonChange.offered.map((addon) => (
+                      <option key={addon.id} value={addon.id}>
+                        {money !== null || payments !== null ? `${addon.name}, ${formatCents(addon.priceCents)}` : addon.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="appt-addon-quantity">
+                    How many
+                  </label>
+                  <input id="appt-addon-quantity" name="quantity" type="number" className="form-control" min={1} max={100} defaultValue={1} required />
+                </div>
+                <button type="submit" className="btn btn-dark btn-small">
+                  Add
+                </button>
+              </form>
+            )}
+            <p className="appt-dialog-hint">
+              A prop is checked for the whole appointment, in every booking at the same time. What the appointment then owes is taken at the studio or
+              by a payment link, on its page.
+            </p>
+          </section>
+        )}
+
         <section aria-labelledby="appt-dialog-payment">
           <h3 id="appt-dialog-payment">Payment</h3>
           {money === null || payments === null ? (
@@ -260,9 +317,31 @@ export function AppointmentDialog({
               ? `Accepted online on ${formatInstant(new Date(appointment.termsAcceptedAt))}.`
               : "Booked by the studio: the client accepted nothing online."}
           </p>
-          <Link href={`${page}?agreements=1`} className="btn btn-outline btn-small">
-            View Signed Agreements
-          </Link>
+          {/* Signed again on the studio's iPad when the client arrives (the owners' Website Fixes of 2026-12-01, item 5). */}
+          <p className="appt-in-person">
+            {appointment.inPerson.length > 0
+              ? `Signed in person on ${formatInstant(new Date(appointment.inPerson[0].signedAt))}, by ${appointment.inPerson[0].name}.`
+              : "Not signed in person yet."}
+          </p>
+          <div className="appt-forms-actions">
+            {(appointment.label === "confirmed" || appointment.label === "checked_in" || appointment.label === "reschedule_pending" || appointment.label === "rescheduled" || appointment.label === "completed") && (
+              <form action={startSigningAction}>
+                <input type="hidden" name="ref" value={appointment.ref} />
+                <input type="hidden" name="back" value={selfHref} />
+                <button type="submit" className="btn btn-dark btn-small">
+                  Sign Agreement
+                </button>
+              </form>
+            )}
+            <Link href={`${page}?agreements=1`} className="btn btn-outline btn-small">
+              View Signed Agreements
+            </Link>
+            {appointment.inPerson.length > 0 && (
+              <a href={`${page}/in-person/${appointment.inPerson[0].id}/pdf`} className="btn btn-outline btn-small" target="_blank" rel="noopener noreferrer">
+                Download the in-person PDF
+              </a>
+            )}
+          </div>
         </section>
 
         <p className="appt-dialog-full">

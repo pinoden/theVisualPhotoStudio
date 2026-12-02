@@ -186,6 +186,8 @@ export const DEFAULT_FRAME: SiteFrame = {
       href: "",
       children: [
         { label: "Guest Information", href: "/faq" },
+        // Under Info (the owners' Website Fixes of 2026-12-01, item 1); migration 0099 adds it to a stored menu.
+        { label: "Equipment & Add-ons", href: "/equipment" },
         { label: "Photography", href: "/services" },
         { label: "Policies", href: "/policies" },
       ],

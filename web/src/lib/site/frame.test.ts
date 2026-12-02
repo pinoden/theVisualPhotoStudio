@@ -29,7 +29,7 @@ describe("the frame the site was built with", () => {
   it("has the menu and the footer the designer made", () => {
     expect(DEFAULT_FRAME.menu.map((item) => item.label)).toEqual(["Our Studios", "Rates", "Memberships", "Seasonal Setups", "Info", "Contact", "Log In"]);
     // Rates in the main menu only, Seasonal Setups in it too (the owners' Website Fixes of 2026-11-30, items 1 and 6).
-    expect(DEFAULT_FRAME.menu[4].children.map((link) => link.href)).toEqual(["/faq", "/services", "/policies"]);
+    expect(DEFAULT_FRAME.menu[4].children.map((link) => link.href)).toEqual(["/faq", "/equipment", "/services", "/policies"]);
     expect(DEFAULT_FRAME.footer.columns.map((column) => column.title)).toEqual(["Studios", "Info"]);
     expect(copyrightLine(DEFAULT_FRAME)).toBe("© The Visuals Photo Studio. All rights reserved.");
   });

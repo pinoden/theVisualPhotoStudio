@@ -1,4 +1,5 @@
 import { asc, desc, eq, gte } from "drizzle-orm";
+import { listEquipment } from "./equipment";
 import type { Service } from "@/lib/domain/services";
 import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPackages, photographers, priceRules, sales, seasonalSetups, specialDates, studioHours, studios } from "@/db/schema";
 import { together, type DbLike } from "@/db/client";
@@ -100,12 +101,14 @@ export interface Catalog {
    * client booking that studio on one of their days. Past ones are left out; the Styled Setups page reads them all.
    */
   setups?: CatalogSetup[];
+  /** What comes with every rental, with its picture (Admin → Equipment): the Equipment & Add-ons page lists it. */
+  equipment?: { id: string; name: string; description: string; picture: Picture | null }[];
 }
 
 export type CatalogSetup = Pick<Setup, "id" | "slug" | "name" | "studioId" | "startsOn" | "endsOn" | "fixed">;
 
 export async function loadCatalog(db: DbLike): Promise<Catalog> {
-  const [studioRows, hourRows, ruleRows, addonRows, specialRows, settings, access, packageRows, photographerRows, photos, planRows, planStudioRows, bundleRows, saleRows, setupRows] = await together(db, [
+  const [studioRows, hourRows, ruleRows, addonRows, specialRows, settings, access, packageRows, photographerRows, photos, planRows, planStudioRows, bundleRows, saleRows, setupRows, equipmentRows] = await together(db, [
     () => db.select().from(studios).where(eq(studios.active, true)).orderBy(asc(studios.sortOrder), asc(studios.name)),
     () => db.select().from(studioHours),
     () => db.select().from(priceRules),
@@ -127,16 +130,18 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
         // A day of slack: the server's clock may be a day ahead of the studio's.
         .where(gte(seasonalSetups.endsOn, addDays(studioToday(), -1)))
         .orderBy(asc(seasonalSetups.startsOn)),
+    () => listEquipment(db),
   ]);
 
   const activeIds = new Set(studioRows.map((s) => s.id));
   const facts = new Map(studioRows.map((s) => [s.id, parseStudioFacts(s.facts)]));
   const plans = [...facts.values()].map((entry) => entry.floorPlan).filter((id) => id !== "");
   // The floor plans' pictures and the add-ons', read together.
-  const pictureIds = [...plans, ...addonRows.flatMap((a) => (a.mediaId ? [a.mediaId] : []))];
+  const pictureIds = [...plans, ...addonRows.flatMap((a) => (a.mediaId ? [a.mediaId] : [])), ...equipmentRows.flatMap((item) => (item.mediaId ? [item.mediaId] : []))];
   const planPictures = pictureIds.length > 0 ? await loadPictures(db, pictureIds) : new Map<string, Picture>();
   return {
     setups: setupRows.filter((setup) => activeIds.has(setup.studioId)),
+    equipment: equipmentRows.map((item) => ({ id: item.id, name: item.name, description: item.description, picture: (item.mediaId && planPictures.get(item.mediaId)) || null })),
     studios: studioRows.map((s) => ({
       id: s.id,
       slug: s.slug,

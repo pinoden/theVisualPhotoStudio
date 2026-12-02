@@ -6,9 +6,9 @@ import { isSettableLabel, LABEL_BLOCK_TEXT, LABEL_TEXT } from "@/lib/domain/labe
 import { formatCents } from "@/lib/domain/pricing";
 import { isIsoDate } from "@/lib/domain/time";
 import { dollarsToCents, formText, intInRange } from "@/lib/parse";
-import { createAdminBooking, moveBooking, setLabel } from "@/server/appointments";
+import { createAdminBooking, getAppointment, moveBooking, setLabel } from "@/server/appointments";
 import { addCharge, OVERTIME_MAX_MINUTES, voidCharge, type AddChargeInput } from "@/server/charges";
-import { editBooking } from "@/server/edit-booking";
+import { changeAddons, editBooking } from "@/server/edit-booking";
 import { changeConflicts, confirmedKeys, conflictsFor, moveConflicts } from "@/server/override";
 import { cancelPayLink, checkBookingPayLink, closePayLinkByHand, sendPayLink } from "@/server/pay-links";
 import { resolvePayments } from "@/server/payments";
@@ -18,6 +18,7 @@ import { requireOwner, requireStaff } from "@/server/session";
 import { recordHandRefund, recordStudioPayment, voidStudioPayment } from "@/server/studio-payments";
 import { formatInstant } from "@/server/tz";
 import { addNote, deleteNote, editNote } from "@/server/booking-notes";
+import { startSigning } from "@/server/in-person";
 
 /**
  * What both levels of the admin can do with one appointment. Every action
@@ -132,6 +133,58 @@ export async function editBookingAction(formData: FormData): Promise<void> {
     "The client has been emailed.",
   ];
   redirect(withMessage(page, "notice", words.join(" ")));
+}
+
+/**
+ * Open the client's signing screen for this appointment on this device (the owners' Website Fixes of 2026-12-01, item
+ * 5: "open the agreement with one click, hand the iPad to the client"). Staff who may see the appointment.
+ */
+export async function startSigningAction(formData: FormData): Promise<void> {
+  const ref = formText(formData.get("ref"));
+  const back = backTo(formData, ref);
+  const viewer = await requireStaff(back);
+  const db = await getDb();
+  const now = new Date();
+  if (!(await getAppointment(db, viewer, ref, now))) redirect(withMessage(back, "error", "Booking not found."));
+  const result = await startSigning(db, viewer, ref, now);
+  if (!result.ok) redirect(withMessage(back, "error", result.message));
+  redirect(`/sign/${result.token}`);
+}
+
+/**
+ * One add-on added to an appointment, or taken off it, from the calendar's pop-up (the owners' Website Fixes of
+ * 2026-12-01, item 3): by the owners and by staff, before the appointment ends. `addonId` and `quantity` (0 takes it
+ * off). The props are checked for the whole appointment; what it then owes is taken at the studio or by a payment link.
+ */
+export async function changeAddonAction(formData: FormData): Promise<void> {
+  const ref = formText(formData.get("ref"));
+  const back = backTo(formData, ref);
+  const viewer = await requireStaff(back);
+  const db = await getDb();
+  const now = new Date();
+  const appointment = await getAppointment(db, viewer, ref, now);
+  if (!appointment?.addonChange) redirect(withMessage(back, "error", "The add-ons of this appointment cannot be changed now."));
+  const addonId = formText(formData.get("addonId"));
+  const quantity = intInRange(formText(formData.get("quantity")) || "1", 0, 1000);
+  const offered = appointment.addonChange.offered.find((addon) => addon.id === addonId);
+  const kept = appointment.addonChange.current.find((addon) => addon.addonId === addonId);
+  if (quantity === null || (!offered && !kept)) redirect(withMessage(back, "error", "Choose an add-on."));
+  const addons = appointment.addonChange.current.filter((addon) => addon.addonId !== addonId).map(({ addonId: id, quantity: count }) => ({ addonId: id, quantity: count }));
+  if (quantity! > 0) addons.push({ addonId, quantity: quantity! });
+  const result = await changeAddons(db, viewer, ref, addons, now, { ownerEmail: ownerNotifyEmail(), baseUrl: await siteUrl() });
+  if (!result.ok) redirect(withMessage(back, "error", result.message));
+  flushEmailsSoon();
+  const name = offered?.name ?? kept?.name ?? "The add-on";
+  // The amounts are for those who may see the appointment's money.
+  const money = appointment.money !== null || appointment.payments !== null;
+  const words = [
+    quantity === 0 ? `${name} taken off.` : kept ? `${name}: ${quantity} now.` : `${name} added.`,
+    ...(money && result.nowCents !== result.wasCents ? [`The total is ${formatCents(result.nowCents)} now.`] : []),
+    ...(money && result.owedCents > 0 ? [`Still to pay: ${formatCents(result.owedCents)}. Take it at the studio, or email a payment link, on the appointment's page.`] : []),
+    ...(money && result.creditLeftCents > 0 ? [`Paid ${formatCents(result.creditLeftCents)} more than its new price: an owner refunds it.`] : []),
+    "The client has been emailed.",
+  ];
+  redirect(withMessage(back, "notice", words.join(" ")));
 }
 
 // ── An owner's override: what a time passes over, for the pop-up (question 79) ──
