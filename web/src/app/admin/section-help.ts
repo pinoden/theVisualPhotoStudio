@@ -726,30 +726,30 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
     {
-      match: "Status label",
+      match: "Status",
       help: {
-        what: "The appointment’s label: Checked In, Completed, No Show, Rescheduled, Reschedule Pending, or none. Each is explained under its button.",
-        where: "The calendar and the day sheet. A visit becomes Completed by itself a set time after it ends (30 minutes by default: Settings → Loyalty program, “Count a visit after”), unless it was marked No Show first: a completed visit earns a loyalty stamp and the review request, a no-show neither.",
+        what: "The appointment’s status: Confirmed, Checked In, Completed, Rescheduled, No Show or Reschedule Pending. Each is explained under its button.",
+        where: "The calendar and the day sheet. A visit is marked Completed automatically shortly after it ends (30 minutes by default: Settings → Loyalty program, “Count a visit after”), unless it was marked No Show. Completed visits earn a loyalty stamp and get a review request; no-shows don’t.",
         when: AT_ONCE,
         check: "The calendar shows the label on the appointment.",
       },
     },
     {
-      match: "Move to a new time",
+      match: "Reschedule",
       help: {
-        what: "Moves the booking to another day or time, among the free times (an owner may choose any time).",
-        where: "The old time is offered again on the booking page (/book), the new one is taken. The client is emailed the new time (“Booking rescheduled by staff”).",
+        what: "Moves the booking to another available day or time. Owners can choose any time.",
+        where: "The old time opens up on /book and the new one is taken. The client is emailed the new time (“Booking rescheduled by staff”).",
         when: AT_ONCE,
         check: "The calendar shows it at the new time.",
       },
     },
     {
-      match: "Change the booking",
+      match: "Edit booking",
       help: {
-        what: "Changes the booking’s studios, length, guests or add-ons. The price is worked out again.",
-        where: "The client is emailed what changed (“Booking changed by staff”). If it now costs more, the difference is to collect; if less, a refund to make.",
+        what: "Changes the booking’s studios, length, guests or add-ons, and recalculates the price.",
+        where: "The client is emailed the changes (“Booking changed by staff”). If the price goes up, the difference is due; if it goes down, a refund is owed.",
         when: AT_ONCE,
-        check: "The Price and Payment cards below show the new figures.",
+        check: "The Price and Payment sections below show the new amounts.",
       },
     },
     {

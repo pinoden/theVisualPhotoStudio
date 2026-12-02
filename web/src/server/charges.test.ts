@@ -118,7 +118,7 @@ describe("overtime", () => {
     expect(await addCharge(world.db, owner, made.ref, overtime(20), ENDS)).toEqual({
       ok: false,
       message:
-        "Studio Blanche has no one-hour price for this day under Prices, so overtime cannot be worked out. Add the price, or add the amount as a cleaning or damage charge.",
+        "Studio Blanche has no 1-hour price for this day under Prices, so overtime can't be calculated. Add the price, or enter the amount as a cleaning or damage charge.",
     });
     expect((await getAppointment(world.db, owner, made.ref, ENDS))!.charges).toMatchObject({ hourlyCents: null, missingRate: ["Studio Blanche"] });
     // Cleaning still can be.
@@ -353,7 +353,7 @@ describe("who adds and takes back a charge", () => {
     expectOk(await sendPayLink(world.db, owner, made.ref, deps));
     expect(await voidCharge(world.db, owner, charge.id, "", ENDS)).toEqual({
       ok: false,
-      message: "A payment link for $226 is open for this booking. Cancel the link first, then take the charge back.",
+      message: "A payment link for $226 is open for this booking. Cancel the link first, then remove the charge.",
     });
     const other = await madeInAdmin([world.ids.paris]);
     expectOk(await recordStudioPayment(world.db, owner, other.ref, { amountCents: 13600, method: "cash", note: "" }, STARTS));

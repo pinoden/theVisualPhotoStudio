@@ -183,7 +183,7 @@ export async function addCharge(db: Db, viewer: AuthUser, ref: string, input: Ad
       if (!rate.ok) {
         return {
           ok: false,
-          message: `${rate.missing.join(" and ") || "This booking's studio"} ${rate.missing.length > 1 ? "have" : "has"} no one-hour price for this day under Prices, so overtime cannot be worked out. Add the price, or add the amount as a cleaning or damage charge.`,
+          message: `${rate.missing.join(" and ") || "This booking's studio"} ${rate.missing.length > 1 ? "have" : "has"} no 1-hour price for this day under Prices, so overtime can't be calculated. Add the price, or enter the amount as a cleaning or damage charge.`,
         };
       }
       hourlyCents = rate.cents;
@@ -244,7 +244,7 @@ export async function voidCharge(db: Db, viewer: AuthUser, chargeId: string, rea
     if (charge.voidedAt) return { ok: false, message: "That charge was already taken back." };
     const link = await openPayLinkOf(tx, booking.id);
     if (link) {
-      return { ok: false, message: `A payment link for ${formatCents(link.amountCents)} is open for this booking. Cancel the link first, then take the charge back.` };
+      return { ok: false, message: `A payment link for ${formatCents(link.amountCents)} is open for this booking. Cancel the link first, then remove the charge.` };
     }
     // Only while nothing was paid of it (question 36), read charge by charge as what the booking owes reads its money
     // (`chargesPaidOf`): the booking's whole balance against this one charge let a paid charge go, or one whose money was

@@ -1070,18 +1070,18 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   // "Edit" led the owner to the form that changes it (item 5; "Editing price is for owner only", 2026-11-23): an extra
   // guest costs more, the rest is to pay, the client is emailed; taken away again, the booking is as it was.
   await expect(page).toHaveURL(/#change$/);
-  const change = page.getByRole("form", { name: "Change the booking" });
+  const change = page.getByRole("form", { name: "Edit booking" });
   await byLabel(change, "Extra guest ($5 each)").fill("1");
   await requestsSettled(page);
-  await change.getByRole("button", { name: "Save the change" }).click();
+  await change.getByRole("button", { name: "Save changes" }).click();
   await expect(byText(page, /^Booking changed: \$\d+ instead of \$\d+\. Still to pay: \$5\. Record it, or email a payment link, under Payment\. The client has been emailed\.$/)).toBeVisible();
   const changedMail = await latestEmail(page, "booking_changed", bob.email);
   expect(changedMail.body).toContain("Add-ons and extra guests: Extra guest");
   expect(changedMail.body).toContain("Still to pay: $5, at the studio or with a payment link we email you.");
   expect(await accessibilityProblems(page), "the appointment's page, its booking changed").toEqual([]);
   await expect(page.getByRole("row", { name: /Changed from Studio Blanche, 1 hour to Studio Blanche, 1 hour, Extra guest/ })).toBeVisible();
-  await byLabel(page.getByRole("form", { name: "Change the booking" }), "Extra guest ($5 each)").fill("0");
-  await page.getByRole("form", { name: "Change the booking" }).getByRole("button", { name: "Save the change" }).click();
+  await byLabel(page.getByRole("form", { name: "Edit booking" }), "Extra guest ($5 each)").fill("0");
+  await page.getByRole("form", { name: "Edit booking" }).getByRole("button", { name: "Save changes" }).click();
   await expect(byText(page, /^Booking changed: \$\d+ instead of \$\d+\. The client has been emailed\.$/)).toBeVisible();
 
   // A booking made for a client, from the calendar, with their dog: no card, and the price is paid at the studio.
@@ -1126,9 +1126,9 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   expect((await latestEmail(page, "booking_confirmation", "dana.e2e@example.com")).body).toContain("To pay at the studio: $118");
 
   // Dana pays in cash at the studio, $78 for the hour and $40 for the dog, and the owner marks the booking as paid.
-  await expect(byText(page, "$118 is still to pay.")).toBeVisible();
+  await expect(byText(page, "Balance due: $118.")).toBeVisible();
   await expect(byLabel(page, "Amount paid ($)")).toHaveValue("118");
-  await byLabel(page, "How it was paid").selectOption({ label: "Cash" });
+  await byLabel(page, "Payment method").selectOption({ label: "Cash" });
   await byLabel(page, "Note (optional)").fill("Paid at the desk");
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(byText(page, /\$118 recorded\. The booking is paid in full\. The client has been emailed a confirmation\./)).toBeVisible();
@@ -1156,7 +1156,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await page.getByRole("link", { name: /Jane Smith/ }).click();
   await page.getByRole("dialog", { name: /Jane Smith/ }).getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("heading", { name: "Jane Smith", level: 1 })).toBeVisible();
-  await expect(byText(page, /This booking has a pet fee of \$40\. It is not refunded to a card\./)).toBeVisible();
+  await expect(byText(page, /Pet fee: \$40\. It isn’t refundable to a card\./)).toBeVisible();
   const appointmentPath = new URL(page.url()).pathname;
   await expect(page.getByRole("button", { name: /The pet did not come/ })).toHaveCount(0);
   await page.getByRole("link", { name: "Go to Codes" }).click();
@@ -1164,7 +1164,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await page.getByRole("button", { name: "Issue studio credit" }).click();
   await expect(page).toHaveURL((url) => url.pathname === appointmentPath);
   await expect(byText(page, /The pet fee of \$40 is now studio credit\. The client has been emailed the code PET-/)).toBeVisible();
-  await expect(byText(page, /was returned to the client as studio credit, code/)).toBeVisible();
+  await expect(byText(page, /was returned as studio credit, code/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to Codes" })).toHaveCount(0);
   expect((await latestEmail(page, "pet_credit", jane.email)).body).toContain("the pet fee of $40 is returned to you as studio credit");
 
@@ -2770,7 +2770,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await page.getByRole("link", { name: /Jane Smith/ }).click();
   // Without prices at her level, the pop-up says so; its Edit leads to the appointment's page.
   const janes = page.getByRole("dialog", { name: /Jane Smith/ });
-  await expect(janes).toContainText("Prices and payments are not shown at your level.");
+  await expect(janes).toContainText("You don’t have access to prices and payments.");
   // What the client signed is behind its button (item 9 of the Website Fixes of 2026-11-30), so the pop-up names no
   // price at all.
   await expect(janes.getByRole("link", { name: "View Signed Agreements" })).toBeVisible();
@@ -3146,7 +3146,7 @@ test("the studio moves a Saturday booking to a weekday, which costs less, and th
   await page.getByRole("button", { name: "Move booking" }).click();
   await expect(byText(page, /Moved to .* The client has been emailed\./)).toBeVisible();
   await expect(onScreen(page.locator(".payment-facts")).locator("div", { hasText: "Outstanding balance" })).toContainText("$4");
-  await expect(byText(page, /That is what its price went up by after it was paid, when it was moved to a day that costs more\. Collect it at the studio/)).toBeVisible();
+  await expect(byText(page, /The price went up after payment, when it was rescheduled to a more expensive day\. Collect the difference in the studio/)).toBeVisible();
   expect((await latestEmail(page, "booking_moved", wes.email)).body).toContain("Still to pay: $4, at the studio or with a payment link we email you.");
 
   // The studio's moves cost the client nothing and used up nothing. Now he asks for another time himself: his free move,

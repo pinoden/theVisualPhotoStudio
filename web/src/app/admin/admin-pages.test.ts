@@ -39,7 +39,7 @@ describe("the admin's pages", () => {
     expect(sectionHelpFor("/admin/settings", "Something new")).toBeUndefined();
     expect(sectionHelpFor("/admin/bookings", "Anything")).toBeUndefined();
     // The pages of one booking, customer or email share their sections' words.
-    expect(sectionHelpFor("/admin/appointments/VS-ABC123", "Move to a new time")?.help.where).toMatch(/Booking rescheduled by staff/);
+    expect(sectionHelpFor("/admin/appointments/VS-ABC123", "Reschedule")?.help.where).toMatch(/Booking rescheduled by staff/);
     expect(sectionHelpFor("/admin/appointments/VS-ABC123", "Wednesday, December 2, 2026Confirmed")).toMatchObject({ title: "This booking", help: { what: expect.stringMatching(/at a glance/) } });
     expect(sectionHelpFor("/admin/prices", "Studio Paris")?.title).toBe("Studio Paris");
     expect(sectionHelpFor("/admin/customers/a%40b.test", "Loyalty stamps")?.help.what).toMatch(/stamps/);

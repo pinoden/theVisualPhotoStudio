@@ -304,7 +304,7 @@ describe("a link and money taken at the studio", () => {
     expect(await recordStudioPayment(world.db, owner, made.ref, { amountCents: 17600, method: "cash", note: "" }, NOW)).toEqual({
       ok: false,
       reason: "link_open",
-      message: "A payment link for $176 is open for this booking. Cancel the link before recording a payment by hand, so that the client cannot pay twice.",
+      message: "A payment link for $176 is open for this booking. Cancel the link before recording a payment manually, so the client can't pay twice.",
     });
 
     expect(await cancelPayLink(world.db, owner, made.ref, deps())).toEqual({ ok: true, outcome: "cancelled" });
@@ -804,7 +804,7 @@ describe("when the processor cannot say whether a link was paid", () => {
       status: 409,
       code: "link_unconfirmed",
       message:
-        'The card processor could not say just now whether this booking\'s payment link for $176 was paid, so the booking was not cancelled: the refund would not count a payment made through the link. Press "Check whether it was paid" on the appointment\'s page in a moment, or look the link up in Square: when it was not paid, delete it there and close it on the appointment\'s page with "Close it by hand", then cancel.',
+        'The card processor could not say just now whether this booking\'s payment link for $176 was paid, so the booking was not cancelled: the refund would not count a payment made through the link. Press "Check whether it was paid" on the appointment\'s page in a moment, or look the link up in Square: when it was not paid, delete it there and close it on the appointment\'s page with "Close manually", then cancel.',
     });
     expect((await row(made.ref)).status).toBe("confirmed");
     expect(await world.emails("booking_cancelled")).toEqual([]);
@@ -1066,7 +1066,7 @@ describe("the page a client's link leads to", () => {
       status: 409,
       code: "link_unconfirmed",
       message:
-        'This booking\'s payment link for $176 was made by another card processor than the one set up now (in test mode, or with Square\'s other account), which the site cannot ask whether it was paid, so the booking was not cancelled: the refund would not count a payment made through the link. Look the link up there: when it was not paid, close it on the appointment\'s page with "Close it by hand", then cancel.',
+        'This booking\'s payment link for $176 was made by another card processor than the one set up now (in test mode, or with Square\'s other account), which the site cannot ask whether it was paid, so the booking was not cancelled: the refund would not count a payment made through the link. Look the link up there: when it was not paid, close it on the appointment\'s page with "Close manually", then cancel.',
     });
   });
 });

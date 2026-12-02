@@ -723,13 +723,13 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   await page.getByLabel("Client’s phone").fill("407-555-0188");
   await page.getByRole("button", { name: "Book for the client" }).click();
   await expect(page.getByRole("heading", { name: "Pat Phone" })).toBeVisible();
-  await expect(byText(page, "$68 is still to pay.")).toBeVisible();
+  await expect(byText(page, "Balance due: $68.")).toBeVisible();
   await expectFits(page, "an appointment that is still to pay");
   expect(await hardToTouch(page), "the form that marks a booking as paid: hard to use by touch").toEqual([]);
   await shot(page, "m-390-mark-as-paid");
   await page.getByRole("button", { name: "Email a payment link for $68" }).click();
   await expect(byText(page, /A payment link for \$68 was emailed to the client\./)).toBeVisible();
-  await expect(onScreen(page.locator("#payment-link"))).toContainText("It has not been paid yet.");
+  await expect(onScreen(page.locator("#payment-link"))).toContainText("Not paid yet.");
   await expectFits(page, "an appointment with an open payment link");
   expect(await hardToTouch(page), "the payment link's buttons: hard to use by touch").toEqual([]);
   // While the link is open, money cannot be recorded by hand as well: the client could pay twice.
