@@ -2812,7 +2812,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   const pat = await photographerContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/calendar");
   await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked TimeWhat you offerPhotography");
-  await pat.getByRole("link", { name: "Photography", exact: true }).click();
+  await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Sessions on sale" })).toHaveCount(0);
