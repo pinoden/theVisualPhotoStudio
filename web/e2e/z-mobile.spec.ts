@@ -636,7 +636,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
 
   // A client whose name is one long word, booked for the same day from the calendar: the week's list keeps the name
   // whole beside its status where the name fits a line of its own.
-  await page.getByRole("link", { name: "New booking" }).click();
+  await page.getByRole("link", { name: "New booking", exact: true }).click();
   await page.getByRole("checkbox", { name: "Studio Blanche" }).check();
   await byLabel(page, "Length").selectOption({ label: "1 hour" });
   await page.getByRole("button", { name: "Show free times" }).click();

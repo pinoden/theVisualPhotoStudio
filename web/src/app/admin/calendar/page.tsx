@@ -34,7 +34,7 @@ import { getAppointment, moveOptions } from "@/server/appointments";
 import { loadCalendar, type CalendarAppointment, type CalendarBlock } from "@/server/calendar";
 import { loadCatalog, type CatalogStudio } from "@/server/catalog";
 import { requireStaff } from "@/server/session";
-import { localDateOf } from "@/server/tz";
+import { localDateOf, localMinuteOn } from "@/server/tz";
 import { AdminFrame, AdminLoading } from "../frame";
 import { AppointmentDialog } from "./AppointmentDialog";
 import { ZoomSelect } from "./ZoomSelect";
@@ -125,6 +125,11 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
   const blocks = data.blocks.filter((block) => studios.some((studio) => studio.id === block.studioId));
 
   const mayBook = can(viewer, "createBookings", catalog.settings);
+  // A tap on a free time: the new booking with that day, studio and start chosen, an hour long to start with.
+  const bookAt: BookAt = mayBook
+    ? (day, studioId, minute) => `/admin/calendar/new?date=${day}${studioId ? `&studio=${studioId}` : ""}&start=${minute}`
+    : null;
+  const nowMinute = localMinuteOn(new Date(), today);
 
   // The appointment open over the calendar, if one is (the owner's admin brief of 2026-11-22, item 5): one this viewer
   // may see. Its colour comes from every studio, a studio taken off the site since included.
@@ -252,6 +257,10 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
         )}
       </div>
 
+      {mayBook && (view === "day" || view === "week") && (
+        <p className="cal-tap-hint">Tap a free time in the calendar to book it: the studio, day and time are filled in.</p>
+      )}
+
       {data.days.length === 0 && (
         <div className="notice">None of these days is assigned to you. The owners assign the days you can see.</div>
       )}
@@ -268,9 +277,13 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
           visible={visible}
           ppm={ppmOf(zoom)}
           dayHref={(day) => href({ view: "day", date: day })}
+          bookAt={bookAt}
+          nowMinute={nowMinute}
         />
       )}
-      {view === "day" && <Day date={date} entries={entries} blocks={blocks} studios={studios} visible={visible.has(date)} ppm={ppmOf(zoom)} />}
+      {view === "day" && (
+        <Day date={date} entries={entries} blocks={blocks} studios={studios} visible={visible.has(date)} ppm={ppmOf(zoom)} bookAt={bookAt} today={today} nowMinute={nowMinute} />
+      )}
       {view === "agenda" && (
         <Agenda days={Array.from({ length: AGENDA_DAYS }, (_, i) => addDays(date, i))} today={today} entries={entries} visible={visible} dayHref={(day) => href({ view: "day", date: day })} />
       )}
@@ -562,6 +575,51 @@ function GridAppointment({ entry, gridStart, lane, span, lanes }: { entry: Entry
   );
 }
 
+/** How a tap on a free time starts a booking: the address for that day, that studio (or none) and that start. */
+type BookAt = ((day: IsoDate, studioId: string | null, minute: number) => string) | null;
+
+/** Free times are offered by the half hour. */
+const TAP_STEP = 30;
+
+/**
+ * The column's open half hours to come, each a place to tap that starts a booking there (the owner, 2026-12-01: a client
+ * leaving the studio books their next visit with the attendant, who has only the iPad: "easy to add a new appointment
+ * through the calendar with only touchpad"). Under the appointments and blocked times, which keep their own taps; the
+ * booking form shows only the times really free, so a tap on a taken one is told so there.
+ */
+function FreeTimes({ day, studios, studioId, start, end, bookAt, nowMinute, today }: {
+  day: IsoDate;
+  studios: CatalogStudio[];
+  studioId: string | null;
+  start: number;
+  end: number;
+  bookAt: BookAt;
+  nowMinute: number;
+  today: IsoDate;
+}) {
+  if (!bookAt || day < today) return null;
+  const open = studios.map((studio) => studio.hours[isoWeekday(day)]).filter((hours) => hours !== undefined);
+  const name = studioId ? (studios.find((studio) => studio.id === studioId)?.name ?? "") : "";
+  const slots: number[] = [];
+  for (let minute = Math.ceil(start / TAP_STEP) * TAP_STEP; minute + TAP_STEP <= end; minute += TAP_STEP) {
+    if (day === today && minute <= nowMinute) continue;
+    if (open.some((hours) => minute >= hours.openMinute && minute < hours.closeMinute)) slots.push(minute);
+  }
+  return slots.map((minute) => (
+    <Link
+      key={minute}
+      href={bookAt(day, studioId, minute)}
+      className="cal-free"
+      style={place(minute - start, TAP_STEP)}
+      aria-label={`New booking${name ? ` in ${name}` : ""}, ${longDateLabel(day)}, ${minutesToLabel(minute)}`}
+      tabIndex={-1}
+      prefetch={false}
+    >
+      <span aria-hidden="true">+ {minutesToLabel(minute)}</span>
+    </Link>
+  ));
+}
+
 /**
  * The hours a column is closed: before the first of its studios opens, between them, and after the last closes, in
  * grey (the owner, 2026-11-30: "I like how the time before openning and after closing times is blocked with gray").
@@ -600,6 +658,8 @@ function Week({
   visible,
   ppm,
   dayHref,
+  bookAt,
+  nowMinute,
 }: {
   days: IsoDate[];
   part: WeekPart;
@@ -610,6 +670,8 @@ function Week({
   visible: Set<IsoDate>;
   ppm: number;
   dayHref: (day: IsoDate) => string;
+  bookAt: BookAt;
+  nowMinute: number;
 }) {
   const ofDay = (day: IsoDate) => entries.filter((entry) => entry.date === day);
   const { start, end } = gridHours(days, studios, entries, blocks);
@@ -653,6 +715,9 @@ function Week({
             return (
               <div key={day} className={`cal-col${visible.has(day) ? "" : " unseen"}`} style={place(0, end - start)}>
                 {visible.has(day) && <ClosedHours day={day} studios={studios} start={start} end={end} />}
+                {visible.has(day) && (
+                  <FreeTimes day={day} studios={studios} studioId={studios.length === 1 ? studios[0].id : null} start={start} end={end} bookAt={bookAt} nowMinute={nowMinute} today={today} />
+                )}
                 {dayBlocks.map((block, index) => (
                   <GridBlock
                     key={index}
@@ -759,6 +824,9 @@ function Day({
   studios,
   visible,
   ppm,
+  bookAt,
+  today,
+  nowMinute,
 }: {
   date: IsoDate;
   entries: Entry[];
@@ -766,6 +834,9 @@ function Day({
   studios: CatalogStudio[];
   visible: boolean;
   ppm: number;
+  bookAt: BookAt;
+  today: IsoDate;
+  nowMinute: number;
 }) {
   if (!visible) return null;
   const { start, end } = gridHours([date], studios, entries, blocks);
@@ -789,6 +860,7 @@ function Day({
         {studios.map((studio) => (
           <div key={studio.id} className="cal-col" style={place(0, end - start)}>
             <ClosedHours day={date} studios={[studio]} start={start} end={end} />
+            <FreeTimes day={date} studios={[studio]} studioId={studio.id} start={start} end={end} bookAt={bookAt} nowMinute={nowMinute} today={today} />
             {blocks
               .filter((block) => block.studioId === studio.id)
               .map((block, index) => (
