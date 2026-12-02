@@ -1131,7 +1131,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await byLabel(page, "Payment method").selectOption({ label: "Cash" });
   await byLabel(page, "Note (optional)").fill("Paid at the desk");
   await page.getByRole("button", { name: "Record payment" }).click();
-  await expect(byText(page, /\$118 recorded\. The booking is paid in full\. The client has been emailed a confirmation\./)).toBeVisible();
+  await expect(byText(page, /\$118 recorded\. Paid in full\. The client has been emailed a confirmation\./)).toBeVisible();
   await expect(onScreen(page.locator("#payment"))).toContainText("Paid in full.");
   await expect(onScreen(page.locator(".price-row.total"))).toContainText("Paid at the studio");
   expect(await accessibilityProblems(page), "an appointment with a payment recorded and its history").toEqual([]);
