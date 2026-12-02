@@ -3311,7 +3311,7 @@ test("the owners list their equipment beside the paid add-ons, staff add an add-
   // Leaving, she books her next visit with the team on the iPad: a tap on a free time of the calendar opens the booking
   // with the studio, the day and the time chosen, an hour long (the owner, 2026-12-01: "easy to add a new appointment
   // through the calendar with only touchpad").
-  const next = dateAhead(160);
+  const next = dateAhead(167);
   await page.goto(`/admin/calendar?view=day&date=${next}&studio=blanche`);
   await page.getByRole("link", { name: /^New booking in Studio Blanche, .*, 11:00 AM$/ }).click();
   await expect(page).toHaveURL(/\/admin\/calendar\/new\?.*start=660/);
