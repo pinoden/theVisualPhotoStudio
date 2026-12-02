@@ -423,6 +423,9 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await requestsSettled(page);
   await blanche.locator(".studio-photo-grid > li").nth(1).dragTo(blanche.locator(".studio-photo-grid > li").nth(0));
   await expect.poll(photoTexts).toEqual(["Studio Blanche: the window side", "Studio Blanche: the white cyclorama wall"]);
+  // The order shows before the rest of the move's answer has come in: the next page waits for it, or WebKit reports it
+  // cut off ("Load failed"; `webkit-production` on 2026-12-01, twice).
+  await requestsSettled(page);
 
   // A new file in a picture's place: nobody edits a page, and the page shows the new file.
   await page.goto("/admin/website/media");
