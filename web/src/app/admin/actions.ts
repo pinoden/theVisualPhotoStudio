@@ -9,7 +9,7 @@ import { createBlocks, removeBlocks, updateBlocks, type BlockPlan } from "@/serv
 import { studioCombinationError } from "@/lib/catalog-view";
 import { loadCatalog } from "@/server/catalog";
 import { dollarsToCents, formText, hhmmToMinutes, intInRange } from "@/lib/parse";
-import { ADMIN_LEVELS, isAdminLevel, MANAGER_SWITCH_KEYS } from "@/lib/abilities";
+import { ADMIN_LEVELS, isAdminLevel, MANAGER_SWITCH_KEYS, switchFor } from "@/lib/abilities";
 import { formatCents, TAX_BASIS_POINTS_MAX, taxPercent } from "@/lib/domain/pricing";
 import { durationLabel, isIsoDate } from "@/lib/domain/time";
 import {
@@ -122,15 +122,18 @@ export async function setStaffLevelAction(formData: FormData): Promise<void> {
   done("/admin/staff", `Saved: ${ADMIN_LEVELS[level]} from now on.`);
 }
 
-/** The owners' switches for studio attendants and photographers. A box that is not ticked switches the ability off. */
+/** The owners' switches for one level: Studio Attendants or Photographers (the form's `level`). A box not ticked is off. */
 export async function saveManagerAbilitiesAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
+  const level = text(formData, "level");
+  if (!isAdminLevel(level)) failed("/admin/staff", "That could not be saved.");
   const db = await getDb();
-  for (const ability of MANAGER_SWITCH_KEYS) {
-    if (!(await saveSetting(db, ability, formData.get(ability) !== null))) failed("/admin/staff", "That could not be saved.");
+  for (const key of MANAGER_SWITCH_KEYS) {
+    const setting = switchFor(level, key);
+    if (!(await saveSetting(db, setting, formData.get(setting) !== null))) failed("/admin/staff", "That could not be saved.");
   }
   updateTag(CATALOG_TAG);
-  done("/admin/staff", "Saved. It applies to every Studio Attendant and Photographer from now on.");
+  done("/admin/staff", `Saved. It applies to every ${ADMIN_LEVELS[level]} from now on.`);
 }
 
 export async function removeStaffAction(formData: FormData): Promise<void> {

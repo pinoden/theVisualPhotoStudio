@@ -168,6 +168,9 @@ describe("the library", () => {
     await allow("managerEditsDesign");
     expect(await upload("x.jpg", mia)).toMatchObject({ ok: true });
     expect(await listMedia(world.db, mia)).toHaveLength(2);
+    // A photographer's switch is their own (question 153).
+    expect(await listMedia(world.db, sam)).toBeNull();
+    await allow("photographerEditsDesign");
     expect(await listMedia(world.db, sam)).toHaveLength(2);
   });
 

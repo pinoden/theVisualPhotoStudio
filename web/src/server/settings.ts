@@ -197,6 +197,17 @@ export interface Settings {
   /** Whether managers can publish changes to the website and restore an earlier version. */
   managerPublishesWebsite: boolean;
 
+  // ── Photographers: a set of their own, of the same meanings as the attendants' (question 153, 2026-12-02). ──
+  photographerSeesPrices: boolean;
+  photographerRecordsPayments: boolean;
+  photographerRefunds: boolean;
+  photographerSeesCustomers: boolean;
+  photographerCorrectsLoyalty: boolean;
+  photographerBlocksTime: boolean;
+  photographerEditsDesign: boolean;
+  photographerEditsPages: boolean;
+  photographerPublishesWebsite: boolean;
+
   // ── Records ──
   /**
    * Years the site keeps the copies of the emails it sent, the sign-in codes it gave and the sign-ins that have
@@ -270,6 +281,16 @@ export const DEFAULT_SETTINGS: Settings = {
   managerEditsDesign: false,
   managerEditsPages: false,
   managerPublishesWebsite: false,
+  // A photographer starts as an attendant does (migration 0101 copied what attendants had when the sets were split).
+  photographerSeesPrices: false,
+  photographerRecordsPayments: true,
+  photographerRefunds: false,
+  photographerSeesCustomers: true,
+  photographerCorrectsLoyalty: false,
+  photographerBlocksTime: true,
+  photographerEditsDesign: false,
+  photographerEditsPages: false,
+  photographerPublishesWebsite: false,
 
   retentionYears: 5, // the owner's answer of 2026-11-21
 };
@@ -412,6 +433,15 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   managerEditsDesign: bool,
   managerEditsPages: bool,
   managerPublishesWebsite: bool,
+  photographerSeesPrices: bool,
+  photographerRecordsPayments: bool,
+  photographerRefunds: bool,
+  photographerSeesCustomers: bool,
+  photographerCorrectsLoyalty: bool,
+  photographerBlocksTime: bool,
+  photographerEditsDesign: bool,
+  photographerEditsPages: bool,
+  photographerPublishesWebsite: bool,
   retentionYears: int(NUMBER_SETTING_RANGES.retentionYears),
 };
 
