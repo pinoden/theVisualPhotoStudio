@@ -31,26 +31,26 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
       <div className="admin-card">
         <h3>How staff access works</h3>
         <p style={{ fontSize: ".875rem" }}>
-          The admin has three levels. Everyone signs in with their email address.
+          There are three access levels. Everyone signs in with their email address.
         </p>
         <ul style={{ fontSize: ".875rem", margin: 0 }}>
           <li>
-            <strong>Owners</strong> have all of it, Content Creation included. You are an owner because your address is
-            in the site&rsquo;s configuration, which this page cannot change.
+            <strong>Owners</strong> have full access, including Content Creation. Owner addresses are set in the
+            site&rsquo;s configuration and can&rsquo;t be changed here.
           </li>
           <li>
-            <strong>Studio Attendants</strong> run the bookings: they see every day with its contact details, change
-            status labels, move a booking and make one for a client. Their switches below decide the rest.
+            <strong>Studio Attendants</strong> manage bookings: they can see the full calendar with client contact
+            details, update statuses, reschedule bookings and book for clients. The settings below control the rest.
           </li>
           <li>
-            <strong>Photographers</strong> run the bookings as an attendant does, and keep their own schedule: the
-            photographer&rsquo;s working hours, days off and blocked time, under Photography. The sessions on sale,
-            their prices and the photography photos stay with the owners. Their own switches below decide the rest.
+            <strong>Photographers</strong> can do everything an attendant can, plus manage their own schedule under
+            Photography: working hours, days off and blocked time. Session types, prices and photos stay with the
+            owners. Their own settings below control the rest.
           </li>
         </ul>
         <p style={{ fontSize: ".875rem", margin: ".75rem 0 0" }}>
-          Prices, studios and add-ons, opening hours, codes, Content Creation, these switches and the settings stay
-          with the owners.
+          Only owners can change prices, studios, add-ons, opening hours, codes, Content Creation, staff access and
+          settings.
         </p>
       </div>
 
@@ -67,10 +67,10 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
             );
           })}
           <div style={{ fontSize: ".78rem", margin: ".5rem 0 1rem" }}>
-            A change applies at once, to every {ADMIN_LEVELS[level]}. Nothing has to be redeployed.
+            Changes apply right away to every {ADMIN_LEVELS[level]}.
           </div>
           <button type="submit" className="btn btn-dark btn-small">
-            Save what {ADMIN_LEVELS[level]}s can do
+            Save
           </button>
         </form>
       ))}
@@ -108,7 +108,7 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
         </form>
       </div>
 
-      {staff.length === 0 && <div className="admin-card">No staff yet.</div>}
+      {staff.length === 0 && <div className="admin-card">No staff members yet.</div>}
       {staff.map((person) => (
         <div className="admin-card" key={person.id}>
           <h3>
@@ -138,7 +138,7 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
             <form action={removeStaffAction}>
               <input type="hidden" name="userId" value={person.id} />
               <button type="submit" className="btn btn-outline btn-small">
-                Remove staff access
+                Remove access
               </button>
             </form>
           </div>

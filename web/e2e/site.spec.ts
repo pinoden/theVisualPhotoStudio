@@ -804,7 +804,7 @@ test("the owner adds a staff member, a Studio Attendant at first", async ({ page
   await byLabel(page, "Email").fill(STAFF);
   await byLabel(page, "Name").fill("Sam");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Studio Attendant.")).toBeVisible();
+  await expect(byText(page, "Added as Studio Attendant. They can sign in at /account with their email address.")).toBeVisible();
 
   // The owners' levels of 2026-12-01: Studio Attendant or Photographer, and no days to assign.
   const sam = onScreen(page.locator(".admin-card", { hasText: STAFF }));
@@ -920,11 +920,11 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
 
   // One switch: prices on. It is off by default. Attendants and photographers have a set each (question 153).
   await page.getByRole("link", { name: "Staff", exact: true }).click();
-  const prices = attendants(page).getByRole("checkbox", { name: "See what bookings cost, and customers' payments and receipts" });
+  const prices = attendants(page).getByRole("checkbox", { name: "See booking prices, payments and receipts" });
   await expect(prices).not.toBeChecked();
   await prices.check();
-  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
+  await attendants(page).getByRole("button", { name: "Save" }).click();
+  await expect(byText(page, "Saved for every Studio Attendant.")).toBeVisible();
   await shot(page, "17b-admin-staff-abilities");
 
   // Staff see it the next time they look. Nothing was redeployed.
@@ -946,8 +946,8 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   // The owners switch prices off again: the manager's test below expects them off.
   await page.reload();
   await prices.uncheck();
-  await attendants(page).getByRole("button", { name: "Save what Studio Attendants can do" }).click();
-  await expect(byText(page, "Saved. It applies to every Studio Attendant from now on.")).toBeVisible();
+  await attendants(page).getByRole("button", { name: "Save" }).click();
+  await expect(byText(page, "Saved for every Studio Attendant.")).toBeVisible();
 });
 
 test("the calendar shows a day, a week and a month, one studio or all, and a booking is moved and made from it", async ({ page }) => {
@@ -2745,12 +2745,12 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await byLabel(page, "Name").fill("Mia");
   await onScreen(page.locator("#staff-level")).selectOption({ label: "Studio Attendant" });
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Studio Attendant.")).toBeVisible();
+  await expect(byText(page, "Added as Studio Attendant. They can sign in at /account with their email address.")).toBeVisible();
   await byLabel(page, "Email").fill(PHOTOGRAPHER);
   await byLabel(page, "Name").fill("Pat");
   await onScreen(page.locator("#staff-level")).selectOption({ label: "Photographer" });
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(byText(page, "Staff member added as Photographer.")).toBeVisible();
+  await expect(byText(page, "Added as Photographer. They can sign in at /account with their email address.")).toBeVisible();
   const mia = onScreen(page.locator(".admin-card", { hasText: MANAGER }));
   await expect(mia).toContainText("Studio Attendant");
   await expect(onScreen(page.locator(".admin-card", { hasText: PHOTOGRAPHER }))).toContainText("Photographer");

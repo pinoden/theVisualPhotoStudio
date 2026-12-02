@@ -106,10 +106,10 @@ function bookingsBack(formData: FormData): string {
 export async function addStaffAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
   const level = text(formData, "level") || "manager";
-  if (!isAdminLevel(level)) failed("/admin/staff", "Choose Studio Attendant or Photographer.");
+  if (!isAdminLevel(level)) failed("/admin/staff", "Please choose Studio Attendant or Photographer.");
   const result = await addStaff(await getDb(), text(formData, "email"), text(formData, "name"), level);
   if (!result.ok) failed("/admin/staff", result.message);
-  done("/admin/staff", `Staff member added as ${ADMIN_LEVELS[level]}. They sign in with their email address.`);
+  done("/admin/staff", `Added as ${ADMIN_LEVELS[level]}. They can sign in at /account with their email address.`);
 }
 
 /** Make an attendant a photographer, or a photographer an attendant. It applies at their next request. */
@@ -117,29 +117,29 @@ export async function setStaffLevelAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
   const level = text(formData, "level");
   if (!isAdminLevel(level) || !(await setStaffLevel(await getDb(), text(formData, "userId"), level))) {
-    failed("/admin/staff", "That could not be changed.");
+    failed("/admin/staff", "Couldn't change the access level. Please try again.");
   }
-  done("/admin/staff", `Saved: ${ADMIN_LEVELS[level]} from now on.`);
+  done("/admin/staff", `Saved. They're now a ${ADMIN_LEVELS[level]}.`);
 }
 
 /** The owners' switches for one level: Studio Attendants or Photographers (the form's `level`). A box not ticked is off. */
 export async function saveManagerAbilitiesAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
   const level = text(formData, "level");
-  if (!isAdminLevel(level)) failed("/admin/staff", "That could not be saved.");
+  if (!isAdminLevel(level)) failed("/admin/staff", "Couldn't save. Please try again.");
   const db = await getDb();
   for (const key of MANAGER_SWITCH_KEYS) {
     const setting = switchFor(level, key);
-    if (!(await saveSetting(db, setting, formData.get(setting) !== null))) failed("/admin/staff", "That could not be saved.");
+    if (!(await saveSetting(db, setting, formData.get(setting) !== null))) failed("/admin/staff", "Couldn't save. Please try again.");
   }
   updateTag(CATALOG_TAG);
-  done("/admin/staff", `Saved. It applies to every ${ADMIN_LEVELS[level]} from now on.`);
+  done("/admin/staff", `Saved for every ${ADMIN_LEVELS[level]}.`);
 }
 
 export async function removeStaffAction(formData: FormData): Promise<void> {
   await requireOwner("/admin/staff");
   await removeStaff(await getDb(), text(formData, "userId"));
-  done("/admin/staff", "Staff access removed.");
+  done("/admin/staff", "Access removed.");
 }
 
 // ── Prices ───────────────────────────────────────────────────────────────────

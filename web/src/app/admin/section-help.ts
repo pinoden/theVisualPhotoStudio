@@ -14,7 +14,7 @@ export interface SectionHelp {
   help: PageHelp;
 }
 
-const AT_ONCE = "At once.";
+const AT_ONCE = "Right away.";
 const NEW_BOOKINGS = "At once, for bookings made from then on. Bookings already made keep what they were made with.";
 
 export const SECTION_HELP: Record<string, SectionHelp[]> = {
@@ -587,37 +587,37 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "How staff access works",
       help: {
-        what: "The three levels of the admin: owners, Studio Managers and Studio Attendants.",
-        where: "Only the admin.",
+        what: "The three access levels: owners, Studio Attendants and Photographers.",
+        where: "Admin only.",
         when: "-",
-        check: "Read the switches below for what each level may do.",
-      },
-    },
-    {
-      match: "What Studio Managers can do",
-      help: {
-        what: "Switches for what every Studio Manager may do beyond the basics.",
-        where: "Their admin menu and pages.",
-        when: "At once, for every manager, from their next page.",
-        check: "Ask a manager to reload their admin.",
+        check: "See the settings below for what each level can do.",
       },
     },
     {
       match: "What Studio Attendants can do",
       help: {
-        what: "Switches for what every Studio Attendant may do beyond the calendar and day sheet of their days.",
+        what: "What every Studio Attendant can do beyond managing bookings.",
         where: "Their admin menu and pages.",
-        when: "At once, for every attendant, from their next page.",
-        check: "Ask an attendant to reload their admin.",
+        when: "Right away, for every attendant, on their next page.",
+        check: "Ask an attendant to reload the admin.",
+      },
+    },
+    {
+      match: "What Photographers can do",
+      help: {
+        what: "What every Photographer can do beyond managing bookings and their own schedule.",
+        where: "Their admin menu and pages.",
+        when: "Right away, for every photographer, on their next page.",
+        check: "Ask a photographer to reload the admin.",
       },
     },
     {
       match: "Add a staff member",
       help: {
-        what: "Gives someone access to the admin, at a level.",
+        what: "Gives someone access to the admin at the level you choose.",
         where: "They sign in at /account with that email address and a code sent to it.",
         when: AT_ONCE,
-        check: "They sign in and see their menu.",
+        check: "Ask them to sign in and check their menu.",
       },
     },
   ],

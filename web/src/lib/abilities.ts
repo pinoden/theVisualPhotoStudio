@@ -21,15 +21,15 @@
 
 /** The switches for attendants. Each is a setting of the same name (named for managers, as before). */
 export const MANAGER_SWITCHES = {
-  managerSeesPrices: "See what bookings cost, and customers' payments and receipts",
-  managerRecordsPayments: "Record a payment taken at the studio, and email a payment link (this shows them what a booking still owes, until it is paid)",
-  managerRefunds: "Cancel a booking and refund a card payment, in the bookings list",
-  managerSeesCustomers: "Open the list of customers, and each customer's appointments, stamps and rewards",
-  managerCorrectsLoyalty: "Add or take away loyalty stamps, and cancel a reward or give it back",
-  managerBlocksTime: "Block time in a studio",
-  managerEditsDesign: "Change the website's design, header, menu and footer. What they change stays a draft until it is published",
-  managerEditsPages: "Add and edit the website's pages. What they change stays a draft until it is published",
-  managerPublishesWebsite: "Publish changes to the website, take a page offline, and bring an earlier version back",
+  managerSeesPrices: "See booking prices, payments and receipts",
+  managerRecordsPayments: "Record in-studio payments and send payment links (this also shows the balance due)",
+  managerRefunds: "Cancel bookings and refund card payments",
+  managerSeesCustomers: "View the client list and each client's bookings, stamps and rewards",
+  managerCorrectsLoyalty: "Adjust loyalty stamps and rewards",
+  managerBlocksTime: "Block off studio time",
+  managerEditsDesign: "Edit the website's design, header, menu and footer (saved as drafts until published)",
+  managerEditsPages: "Add and edit website pages (saved as drafts until published)",
+  managerPublishesWebsite: "Publish website changes, take pages offline, and restore earlier versions",
 } as const;
 
 export type ManagerSwitch = keyof typeof MANAGER_SWITCHES;

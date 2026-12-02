@@ -67,7 +67,7 @@ export const ADMIN_PAGES = [
     help: {
       what: "Every appointment: studio rentals, photography and content creation sessions, and blocked time. Press an appointment to see it, move it, cancel it or take a payment. “New booking” books for a client.",
       where: "A booking you make or move here takes that time off the booking page (/book) for everyone, and is on the client’s account page. The client is emailed when you book, move or cancel for them.",
-      when: "At once.",
+      when: "Right away.",
       check: "Open the booking page (/book), choose the same studio and day: the time you booked is no longer offered.",
     },
   },
@@ -91,7 +91,7 @@ export const ADMIN_PAGES = [
     help: {
       what: "Every booking between two dates as a list: when, studio, client, total, what was paid by card, and status. A booking can be cancelled from the list; open one to move it, change it, take a payment or refund it.",
       where: "A cancelled or moved booking frees its time on the booking page (/book), and shows on the client’s account page (/account). The client is emailed about it.",
-      when: "At once.",
+      when: "Right away.",
       check: "Open the booking: its History lists every change, with when and by whom.",
     },
   },
@@ -134,7 +134,7 @@ export const ADMIN_PAGES = [
     help: {
       what: "The membership plans (their price, hours and studios) and the people who hold one.",
       where: "Plans are on the Memberships page (/memberships), where clients buy them. A member’s hours pay for bookings on the booking page.",
-      when: "At once.",
+      when: "Right away.",
       check: "Open /memberships in a private window: it shows the plans as clients see them.",
     },
   },
@@ -203,7 +203,7 @@ export const ADMIN_PAGES = [
     help: {
       what: "What comes with every studio rental at no charge, each with a picture and a description, in your order.",
       where: "“Complimentary Equipment” on the Equipment & Add-ons page (/equipment, under Info in the menu). The paid add-ons below it come from Add-ons.",
-      when: "At once.",
+      when: "Right away.",
       check: "Open /equipment in a private window.",
     },
   },
@@ -254,7 +254,7 @@ export const ADMIN_PAGES = [
     help: {
       what: "The props and equipment clients can reserve with a booking: how many there are, their price, picture and the days they are away.",
       where: "The add-ons step of the booking page (/book), with the picture beside the name. A prop all taken at a time is not offered then.",
-      when: "At once.",
+      when: "Right away.",
       check: "Start a booking on /book for a studio the prop belongs to: it is listed among the add-ons.",
     },
   },
@@ -304,7 +304,7 @@ export const ADMIN_PAGES = [
     help: {
       what: "The content creator’s sessions on sale, working hours, days off and blocked time.",
       where: "The content creation booking page (/book/content).",
-      when: "At once.",
+      when: "Right away.",
       check: "Open /book/content and choose a day.",
     },
   },
@@ -372,15 +372,15 @@ export const ADMIN_PAGES = [
     group: "Team & settings",
     words: "team people manager attendant photographer access roles",
     sections: [
-      { label: "Add a staff member", href: "/admin/staff#add-staff", words: "new person invite manager attendant" },
-      { label: "What Studio Managers can do", href: "/admin/staff", words: "permissions switches" },
-      { label: "What Studio Attendants can do", href: "/admin/staff", words: "permissions switches" },
+      { label: "Add a staff member", href: "/admin/staff#add-staff", words: "new person invite attendant photographer" },
+      { label: "What Studio Attendants can do", href: "/admin/staff", words: "permissions switches access" },
+      { label: "What Photographers can do", href: "/admin/staff", words: "permissions switches access" },
     ],
     help: {
-      what: "The studio’s team: Studio Managers and Studio Attendants, the days each attendant is assigned, and the switches for what each level may do. Owners are set in the site’s configuration, not here.",
-      where: "Only in the admin. A staff member signs in at /account with their email and sees only what their level allows.",
-      when: "At once, from their next page.",
-      check: "Ask the person to sign in at /account and look at their menu.",
+      what: "Your team: Studio Attendants and Photographers, and what each level can access. Owners are set in the site’s configuration, not here.",
+      where: "Admin only. Staff sign in at /account with their email and see only what their level allows.",
+      when: "Right away, on their next page.",
+      check: "Ask the person to sign in at /account and check their menu.",
     },
   },
   {
