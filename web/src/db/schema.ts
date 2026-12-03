@@ -943,7 +943,9 @@ export const refunds = pgTable(
 );
 
 /** Every email the system wants to send. A sender delivers the unsent rows. */
-export const emailOutbox = pgTable("email_outbox", {
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
   id: id(),
   toEmail: text("to_email").notNull(),
   /** Where a reply should go when that is not the site's own address (messages from the contact form). */
@@ -961,7 +963,22 @@ export const emailOutbox = pgTable("email_outbox", {
   expiresAt: ts("expires_at"),
   error: text("error"),
   createdAt: createdAt(),
-});
+  /**
+   * The booking it is about, by reference (VS-7K2M9Q), for the appointment's "Show All Emails Sent" (the owners,
+   * 2026-12-03): the first reference in its subject or text when it was queued. Null for one about no booking.
+   */
+  bookingRef: text("booking_ref"),
+  /** The email service's id for it, by which the service's later news of it is matched (`recordEmailEvent`). */
+  providerId: text("provider_id"),
+  /** When the email service said it reached the recipient's mail server. */
+  deliveredAt: ts("delivered_at"),
+  /** When it was first opened, if the service could tell. */
+  openedAt: ts("opened_at"),
+  /** When the service said it bounced or was marked as spam: `error` says which. */
+  failedAt: ts("failed_at"),
+  },
+  (t) => [index("email_outbox_booking_ref_idx").on(t.bookingRef), index("email_outbox_provider_id_idx").on(t.providerId)],
+);
 
 // ── Memberships ──────────────────────────────────────────────────────────────
 

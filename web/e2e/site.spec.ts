@@ -1028,6 +1028,11 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   }
   await shot(page, "17c2-calendar-popup");
   expect(await accessibilityProblems(page), "an appointment's pop-up over the calendar").toEqual([]);
+  // The emails about it, collapsed until asked for (the owners, 2026-12-03: "Show All Emails Sent").
+  const sentEmails = popup.locator("details.appt-emails");
+  await expect(sentEmails.locator("li").first()).toBeHidden();
+  await sentEmails.locator("summary", { hasText: /^Show All Emails Sent \(\d+\)$/ }).click();
+  await expect(sentEmails.locator("li", { hasText: "Booking confirmed" })).toContainText(`To ${bob.email}`);
   // Escape closes it, back to the calendar as it was.
   await page.keyboard.press("Escape");
   await expect(popup).toHaveCount(0);

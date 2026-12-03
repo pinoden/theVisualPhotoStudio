@@ -2155,6 +2155,12 @@ button { font-family: inherit; }
 .appt-dialog-what .cal-swatch { display: inline-block; vertical-align: middle; }
 .appt-dialog-notes { margin: 0; white-space: pre-wrap; }
 .appt-dialog-full { margin: 1.25rem 0 0; font-size: .9rem; }
+/* "Show All Emails Sent" in the appointment's pop-up: collapsed until opened. */
+.appt-emails { margin-top: 1.25rem; font-size: .875rem; }
+.appt-emails > summary { cursor: pointer; color: var(--color-dark); text-decoration: underline; text-underline-offset: 2px; }
+.appt-emails ul { list-style: none; padding: 0; margin: .5rem 0 0; }
+.appt-emails li { display: flex; flex-direction: column; gap: .1rem; padding: .5rem 0; border-top: 1px solid var(--color-border); }
+.appt-email-to, .appt-email-status { color: var(--color-muted); overflow-wrap: anywhere; }
 /* An owner's override: what a time passes over, before OK saves it (src/components/OverrideSubmit.tsx). */
 .override-dialog {
   width: min(32rem, calc(100% - 2rem));

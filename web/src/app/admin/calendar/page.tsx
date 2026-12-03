@@ -31,6 +31,7 @@ import { can } from "@/lib/abilities";
 import { studioCombinationError } from "@/lib/catalog-view";
 import { count } from "@/lib/words";
 import { getAppointment, moveOptions } from "@/server/appointments";
+import { emailsOfBooking } from "@/server/email-events";
 import { loadCalendar, type CalendarAppointment, type CalendarBlock } from "@/server/calendar";
 import { loadCatalog, type CatalogStudio } from "@/server/catalog";
 import { requireStaff } from "@/server/session";
@@ -130,6 +131,8 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
   // may see. Its colour comes from every studio, a studio taken off the site since included.
   const openRef = typeof query.open === "string" ? query.open : null;
   const opened = openRef ? await getAppointment(db, viewer, openRef, new Date()) : null;
+  // Its emails, for "Show All Emails Sent" (the owners, 2026-12-03): to a viewer who may see the client's details.
+  const openedEmails = opened && opened.customerEmail !== null ? await emailsOfBooking(db, opened.ref) : null;
   const openedLook = opened
     ? appointmentLook(
         (await db.select({ id: studiosTable.id, slug: studiosTable.slug, name: studiosTable.name, color: studiosTable.color }).from(studiosTable)).filter((studio) =>
@@ -295,6 +298,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
           move={move}
           today={today}
           selfHref={openedHref}
+          emails={openedEmails}
         />
       )}
       {bundles.length > 0 && (

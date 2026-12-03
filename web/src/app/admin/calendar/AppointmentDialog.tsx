@@ -4,9 +4,11 @@ import type { CSSProperties } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursText, type AppointmentLook } from "@/lib/domain/appointment-look";
 import { LABEL_MEANING, LABEL_TEXT } from "@/lib/domain/labels";
+import { EMAIL_TEMPLATES, isTemplateKey } from "@/lib/email-templates";
 import { formatCents } from "@/lib/domain/pricing";
 import { longDateLabel } from "@/lib/domain/time";
 import type { Appointment, moveOptions } from "@/server/appointments";
+import type { BookingEmail } from "@/server/email-events";
 import { BY_CUSTOMER, BY_SYSTEM } from "@/server/history";
 import { formatInstant, formatRange, localDateOf } from "@/server/tz";
 import { changeAddonAction, setLabelAction, startSigningAction } from "../appointments/actions";
@@ -17,6 +19,21 @@ import { CloseOnEscape } from "./CloseOnEscape";
 function nameParts(name: string): { first: string; last: string } {
   const [first, ...rest] = name.trim().split(/\s+/);
   return { first: first ?? "", last: rest.join(" ") };
+}
+
+/** What an email is, by the name it has under Admin → Emails ("Booking confirmed"); its kind as it is otherwise. */
+function emailKindName(kind: string): string {
+  return isTemplateKey(kind) ? EMAIL_TEMPLATES[kind].title : kind.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
+}
+
+/** "Sent Dec 3, 2:05 PM · Delivered · Opened Dec 3, 4:10 PM", or why it was not sent. */
+function emailStatus(email: BookingEmail): string {
+  if (email.failed) return `${email.sentAt ? `Sent ${formatInstant(email.sentAt)} · ` : ""}Failed: ${email.failed}`;
+  if (email.waiting) return `Waiting to be sent (written ${formatInstant(email.createdAt)})`;
+  const parts = [`Sent ${formatInstant(email.sentAt!)}`];
+  if (email.deliveredAt) parts.push("Delivered");
+  if (email.openedAt) parts.push(`Opened ${formatInstant(email.openedAt)}`);
+  return parts.join(" · ");
 }
 
 const who = (actor: string) => (actor === BY_CUSTOMER ? "the client" : actor === BY_SYSTEM ? "the site" : actor);
@@ -37,6 +54,7 @@ export function AppointmentDialog({
   move,
   today,
   selfHref,
+  emails,
 }: {
   appointment: Appointment;
   look: AppointmentLook;
@@ -59,6 +77,8 @@ export function AppointmentDialog({
   today: string;
   /** The calendar with this pop-up open: where a change of its status comes back to. */
   selfHref: string;
+  /** The emails about it, for "Show All Emails Sent"; null when the viewer may not see the client's details. */
+  emails: BookingEmail[] | null;
 }) {
   const when = formatRange(new Date(appointment.startAt), new Date(appointment.endAt));
   const day = localDateOf(new Date(appointment.startAt));
@@ -343,6 +363,26 @@ export function AppointmentDialog({
             )}
           </div>
         </section>
+
+        {/* Collapsed until opened, as in Acuity (the owners, 2026-12-03: "to avoid cluttering the appointment window"). */}
+        {emails !== null && (
+          <details className="appt-emails">
+            <summary>Show All Emails Sent ({emails.length})</summary>
+            {emails.length === 0 ? (
+              <p>No emails about this appointment yet.</p>
+            ) : (
+              <ul>
+                {emails.map((email) => (
+                  <li key={email.id}>
+                    <strong>{emailKindName(email.kind)}</strong>
+                    <span className="appt-email-to">To {email.to}</span>
+                    <span className="appt-email-status">{emailStatus(email)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        )}
 
         <p className="appt-dialog-full">
           <Link href={page}>Open full appointment page</Link> for status, payments, charges and history.
