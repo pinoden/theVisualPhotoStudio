@@ -729,7 +729,7 @@ test("a code only works for the person it was sent to", async ({ page }) => {
 
 test("cancelling a week or more ahead refunds the card automatically", async ({ page }) => {
   await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date: FAR, duration: "1 hr", time: "10:00 AM", customer: bob });
-  await confirmAndGetRef(page, "Confirm & pay $68");
+  const ref = await confirmAndGetRef(page, "Confirm & pay $68");
 
   await page.getByRole("button", { name: "Cancel booking" }).click();
   await expect(
@@ -740,8 +740,13 @@ test("cancelling a week or more ahead refunds the card automatically", async ({ 
   await expect(byText(page, "Your booking is cancelled. You will be refunded $64.60 to your card. The 5% processing fee ($3.40) is not refundable.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Booking Cancelled" })).toBeVisible();
 
-  const toOwner = await latestEmail(page, "owner_refund_notice", OWNER);
-  expect(toOwner.body).toContain("An automatic refund of $64.60 was sent");
+  // The client is told; the owners are not emailed about a refund that went through (question 162: routine refunds
+  // show in the admin, and that email is off until an owner switches it on under Emails).
+  expect((await latestEmail(page, "booking_cancelled", bob.email)).body).toContain(ref);
+  const outbox = await page.context().newPage();
+  await outbox.goto("/dev/outbox");
+  await expect(outbox.locator(".admin-card", { hasText: `To ${OWNER} · owner_refund_notice` }).filter({ hasText: ref })).toHaveCount(0);
+  await outbox.close();
 });
 
 test("a pet fee is not refunded to the card: it comes back as studio credit", async ({ page }) => {
