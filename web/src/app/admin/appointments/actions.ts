@@ -309,7 +309,7 @@ export async function recordPaymentAction(formData: FormData): Promise<void> {
       page,
       "notice",
       `${formatCents(result.amountCents)} recorded. ${
-        result.dueCents > 0 ? `${formatCents(result.dueCents)} is still to pay.` : "The booking is paid in full."
+        result.dueCents > 0 ? `Balance due: ${formatCents(result.dueCents)}.` : "Paid in full."
       } The client has been emailed a confirmation.`,
     ),
   );
@@ -416,7 +416,7 @@ export async function sendPayLinkAction(formData: FormData): Promise<void> {
       "notice",
       result.again
         ? `The payment link for ${formatCents(result.amountCents)} was emailed to the client again.`
-        : `A payment link for ${formatCents(result.amountCents)} was emailed to the client. When they have paid, the payment appears here by itself.`,
+        : `Payment link for ${formatCents(result.amountCents)} emailed to the client. Their payment will show up here automatically.`,
     ),
   );
 }

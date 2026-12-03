@@ -258,11 +258,11 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
       </div>
 
       {mayBook && (view === "day" || view === "week") && (
-        <p className="cal-tap-hint">Tap a free time in the calendar to book it: the studio, day and time are filled in.</p>
+        <p className="cal-tap-hint">Tap a free time to book it. The studio, date and time are filled in for you.</p>
       )}
 
       {data.days.length === 0 && (
-        <div className="notice">None of these days is assigned to you. The owners assign the days you can see.</div>
+        <div className="notice">You don&rsquo;t have access to these days.</div>
       )}
 
       {view === "month" && <Month date={date} today={today} entries={entries} visible={visible} dayHref={(day) => href({ view: "day", date: day })} />}
@@ -290,10 +290,10 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
 
       {view !== "month" && view !== "agenda" && (
         <p className="cal-legend">
-          <span className="cal-legend-buffer" aria-hidden="true" /> The {BUFFER_SHOWN_MINUTES} minutes kept free before and after
-          each appointment.
-          <span className="cal-legend-block" aria-hidden="true" /> Time the studio blocked.
-          <span className="cal-legend-closed" aria-hidden="true" /> Closed: before opening and after closing.
+          <span className="cal-legend-buffer" aria-hidden="true" /> {BUFFER_SHOWN_MINUTES}-minute buffer before and after each
+          appointment.
+          <span className="cal-legend-block" aria-hidden="true" /> Blocked time.
+          <span className="cal-legend-closed" aria-hidden="true" /> Closed hours.
         </p>
       )}
       {opened && openedLook && (
@@ -316,7 +316,7 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
               {bundle.name}
             </span>
           ))}
-          <span>A photography session is a deeper shade of its studio&rsquo;s or bundle&rsquo;s colour.</span>
+          <span>Photography sessions are a darker shade of the studio or bundle color.</span>
         </p>
       )}
     </AdminFrame>
@@ -787,7 +787,7 @@ function AgendaList({
                 {visible.has(day) && listed.length > 0 && <span className="cal-head-count"> · {count(listed.length, "appointment")}</span>}
               </h3>
               {!visible.has(day) ? (
-                <p>Not one of your days.</p>
+                <p>Not available to you.</p>
               ) : listed.length === 0 ? (
                 <p>No appointments.</p>
               ) : (

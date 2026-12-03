@@ -715,7 +715,7 @@ export function ownerUnseenLinkNotice(input: {
       : input.kind === "none"
         ? `${asked} while no card processor was set up, so the site could not ask whether ${link} had been paid.`
         : `${asked} while the card processor could not say whether ${link} had been paid.`;
-  const close = 'close the link on the appointment\'s page with "Close it by hand"';
+  const close = 'close the link on the appointment\'s page with "Close manually"';
   const paid = `When it shows it was paid, the site will never see that payment: ${close}, which ${done === "cancelled" ? "cancels" : "releases"} the booking without it, then give back what the booking's terms allow of it where it was paid.`;
   const whatToDo =
     input.kind === "unseen"

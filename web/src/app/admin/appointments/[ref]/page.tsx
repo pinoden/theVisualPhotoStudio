@@ -122,25 +122,25 @@ async function AppointmentDetails({
     >
       {otherMoney && (
         <div className="admin-card">
-          <h3>{otherMoney === "test" ? "Made in test mode" : "A real booking"}</h3>
+          <h3>{otherMoney === "test" ? "Test booking" : "Real booking"}</h3>
           <p style={{ margin: 0 }}>
             {otherMoney === "test"
-              ? "No money moved for this booking: it is not a real one. A server in test mode is using this database beside this site, which the overview says more about. Its bookings are removed with the rest of test mode."
-              : "This site is in test mode, and this booking is real: test mode must not use a database with real bookings. The overview says more."}
+              ? "This is a test booking, so no real money was charged. It will be removed along with the rest of the test data. See the Overview for details."
+              : "The site is in test mode, but this booking is real. Test mode shouldn't use a database with real bookings. See the Overview for details."}
           </p>
         </div>
       )}
       {appointment.endRequest && (
         <div className="admin-card" id="waiting-request">
-          <h3>{appointment.endRequest.kind === "cancel" ? "A cancellation waits" : "A release for a reschedule code waits"}</h3>
+          <h3>{appointment.endRequest.kind === "cancel" ? "Pending cancellation" : "Pending reschedule"}</h3>
           <p style={{ margin: 0 }}>
-            The client asked on {formatInstant(new Date(appointment.endRequest.at))} to{" "}
-            {appointment.endRequest.kind === "cancel" ? "cancel this booking" : "release this booking for a reschedule code"}, while the site
-            could not tell whether its payment link was paid. Nothing has been done yet: the booking keeps its time until the site knows. It
-            is then {appointment.endRequest.kind === "cancel" ? "cancelled" : "released"} under its terms as they stood when the client
-            asked, and the client is emailed. The site asks by itself with its scheduled task; to finish it now, press &ldquo;Check whether it
-            was paid&rdquo; under <a href="#payment-link">Payment link</a>, or look the link up in Square and, when it was not paid, close it
-            there by hand.
+            On {formatInstant(new Date(appointment.endRequest.at))} the client asked to{" "}
+            {appointment.endRequest.kind === "cancel" ? "cancel this booking" : "reschedule this booking"}, but the site couldn&rsquo;t yet
+            tell whether its payment link was paid. The booking keeps its time until that&rsquo;s known. Then it&rsquo;s{" "}
+            {appointment.endRequest.kind === "cancel" ? "canceled" : "released for a reschedule code"} under the terms in place when the
+            client asked, and the client is emailed. The site checks automatically. To finish now, click &ldquo;Check whether it was
+            paid&rdquo; under <a href="#payment-link">Payment link</a>, or look up the link in Square and close it there if it wasn&rsquo;t
+            paid.
           </p>
         </div>
       )}
@@ -216,39 +216,39 @@ async function AppointmentDetails({
         {/* The terms it was made under, which a cancellation and a move follow (question 10). */}
         <details className="booking-terms" style={{ marginBottom: ".75rem" }}>
           <summary style={{ cursor: "pointer" }}>
-            Terms of this booking{appointment.terms.changedSince ? ": the settings have changed since it was made" : ""}
+            Booking terms{appointment.terms.changedSince ? " (settings have changed since it was booked)" : ""}
           </summary>
           <ul style={{ fontSize: ".85rem", margin: ".5rem 0 0" }}>
             <li>
-              Refunded when cancelled {hoursInWords(appointment.terms.refundWindowHours)} or more before it starts
-              {appointment.terms.refundFeePercent > 0 ? `, less the ${appointment.terms.refundFeePercent}% processing fee` : ""}.
+              Full refund if canceled at least {hoursInWords(appointment.terms.refundWindowHours)} before the start
+              {appointment.terms.refundFeePercent > 0 ? `, minus a ${appointment.terms.refundFeePercent}% processing fee` : ""}.
             </li>
             <li>
               {appointment.terms.maxReschedules > 0
-                ? `Moved online by the client until ${hoursInWords(appointment.terms.rescheduleCutoffHours)} before it starts, ${
+                ? `The client can reschedule online up to ${hoursInWords(appointment.terms.rescheduleCutoffHours)} before the start, ${
                     appointment.terms.maxReschedules === 1 ? "once" : `${appointment.terms.maxReschedules} times`
-                  }, free of charge. A further move is the studio's to make${
-                    appointment.terms.rescheduleFeeCents > 0 ? `, for ${formatCents(appointment.terms.rescheduleFeeCents)} each time the client asks` : ", at no charge"
+                  }, for free. After that, only staff can reschedule${
+                    appointment.terms.rescheduleFeeCents > 0 ? `, for a ${formatCents(appointment.terms.rescheduleFeeCents)} fee each time` : ", at no charge"
                   }.`
-                : "Not moved online: moving was switched off when it was made."}
+                : "No online rescheduling: it was turned off when this was booked."}
             </li>
-            <li>A reschedule code or credit it gives is valid for {appointment.terms.creditValidDays} days.</li>
+            <li>Reschedule codes and credit from this booking expire after {appointment.terms.creditValidDays} days.</li>
             <li>
               {appointment.terms.lateCancelKeepsCode
-                ? "A code or studio credit it was made with comes back after any cancellation."
-                : "A code or studio credit it was made with comes back only when the client cancels in time for a refund, or the studio cancels. Studio credit not given back is yours to decide: the client is asked to contact the studio."}
+                ? "Any code or credit used to book it is returned on any cancellation."
+                : "Any code or credit used to book it is returned only if the client cancels within the refund window, or the studio cancels. For credit, the client is asked to contact the studio, and you decide."}
             </li>
             {appointment.terms.cancelCodeEnabled && appointment.terms.cancelCodeUntilHours < appointment.terms.refundWindowHours && (
               <li>
-                Cancelled later than that, but {hoursInWords(appointment.terms.cancelCodeUntilHours)} or more before it starts: what was paid becomes a credit
-                code. Later: nothing, unless an owner refunds it.
+                Canceled after that, but at least {hoursInWords(appointment.terms.cancelCodeUntilHours)} before the start: the payment becomes credit. Later:
+                nothing back, unless an owner refunds it.
               </li>
             )}
-            {appointment.terms.weekdayCodeOnWeekdays && <li>Booked for a weekday, the code it is released for works on weekdays only (Monday to Friday, not a holiday).</li>}
+            {appointment.terms.weekdayCodeOnWeekdays && <li>A weekday booking&rsquo;s reschedule code works on weekdays only (Monday to Friday, not holidays).</li>}
           </ul>
           {appointment.terms.changedSince && (
             <p style={{ fontSize: ".8rem", margin: ".5rem 0 0" }}>
-              A booking keeps the terms it was made under; the settings of today apply to bookings made from now on.
+              Each booking keeps the terms it was made under. Current settings apply to new bookings.
             </p>
           )}
         </details>
@@ -271,7 +271,7 @@ async function AppointmentDetails({
 
       {appointment.may.setLabels && (
         <div className="admin-card">
-          <h3>Status label</h3>
+          <h3>Status</h3>
           <form action={setLabelAction} className="label-buttons">
             <input type="hidden" name="ref" value={appointment.ref} />
             {appointment.labelChoices.map((choice) => (
@@ -301,7 +301,7 @@ async function AppointmentDetails({
 
       {appointment.may.move && (
         <div className="admin-card" id="move">
-          <h3>Move to a new time</h3>
+          <h3>Reschedule</h3>
           <MoveToNewTime
             appointment={appointment}
             moveDate={moveDate}
@@ -318,7 +318,7 @@ async function AppointmentDetails({
 
       {changing && (
         <div className="admin-card" id="change">
-          <h3>Change the booking</h3>
+          <h3>Edit booking</h3>
           {changing.editable ? <ChangeBooking bookingRef={appointment.ref} options={changing} /> : <p style={{ margin: 0 }}>{changing.why}</p>}
         </div>
       )}
@@ -344,23 +344,23 @@ async function AppointmentDetails({
                     {" "}
                     · {formatInstant(new Date(charge.at))}, by {charge.createdBy}
                     {charge.kind === "overtime" && charge.minutes && charge.hourlyCents
-                      ? ` · ${overtimeBlocks(charge.minutes)} × 15 minutes started, each a quarter of ${formatCents(charge.hourlyCents)} an hour`
+                      ? ` · ${overtimeBlocks(charge.minutes)} × 15 min, at ${formatCents(charge.hourlyCents)}/hour`
                       : ""}
                   </span>
                   {charge.note && <div style={{ fontSize: ".8rem" }}>{charge.note}</div>}
-                  {charge.voided && <div style={{ fontSize: ".8rem" }}>Taken back by {charge.voidedBy}: it does not count.</div>}
+                  {charge.voided && <div style={{ fontSize: ".8rem" }}>Removed by {charge.voidedBy}. Not charged.</div>}
                   {appointment.may.changePayments && !charge.voided && (
                     <details>
-                      <summary style={{ fontSize: ".8rem", cursor: "pointer" }}>{charge.kind === "reschedule" ? "Let this fee go" : "Added by mistake"}</summary>
+                      <summary style={{ fontSize: ".8rem", cursor: "pointer" }}>{charge.kind === "reschedule" ? "Waive this fee" : "Remove this charge"}</summary>
                       <form action={voidChargeAction}>
                         <input type="hidden" name="ref" value={appointment.ref} />
                         <input type="hidden" name="chargeId" value={charge.id} />
                         <label className="form-label" htmlFor={`void-charge-${charge.id}`}>
-                          Why it is taken back
+                          Reason
                         </label>
                         <input id={`void-charge-${charge.id}`} name="reason" className="form-control" maxLength={CHARGE_NOTE_MAX} />
                         <button type="submit" className="btn btn-outline btn-small">
-                          Take this charge back
+                          Remove charge
                         </button>
                       </form>
                     </details>
@@ -380,7 +380,7 @@ async function AppointmentDetails({
                   <div className="admin-form-row">
                     <div className="form-group">
                       <label className="form-label" htmlFor="overtime-minutes">
-                        Minutes past the end
+                        Minutes over
                       </label>
                       <input
                         id="overtime-minutes"
@@ -404,17 +404,17 @@ async function AppointmentDetails({
                     </button>
                   </div>
                   <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
-                    Each 15 minutes started costs {formatCents(overtimeCents(appointment.charges.hourlyCents, 1))}, a quarter of
+                    Charged per 15 minutes (or part of it): {formatCents(overtimeCents(appointment.charges.hourlyCents, 1))} each, based on
                     the hourly rate of {formatCents(appointment.charges.hourlyCents)}
-                    {appointment.studios.length > 1 ? " (the one-hour prices of its studios for this day, added together)" : " (the studio's one-hour price for this day)"}.
-                    For example, 20 minutes is {formatCents(overtimeCents(appointment.charges.hourlyCents, 20))}.
+                    {appointment.studios.length > 1 ? " (the studios' 1-hour prices for this day, combined)" : " (the studio's 1-hour price for this day)"}.
+                    For example, 20 minutes = {formatCents(overtimeCents(appointment.charges.hourlyCents, 20))}.
                   </p>
                 </>
               ) : (
                 <p className="field-error" style={{ marginBottom: 0 }}>
                   {appointment.charges.missingRate.join(" and ") || "This booking's studio"}{" "}
-                  {appointment.charges.missingRate.length > 1 ? "have" : "has"} no one-hour price for this day under Prices, so
-                  overtime cannot be worked out. Add the price, or add the amount below as a cleaning or damage charge.
+                  {appointment.charges.missingRate.length > 1 ? "have" : "has"} no 1-hour price for this day under Prices, so overtime
+                  can&rsquo;t be calculated. Add the price, or enter the amount below as a cleaning or damage charge.
                 </p>
               )}
             </form>
@@ -428,7 +428,7 @@ async function AppointmentDetails({
                 <div className="admin-form-row">
                   <div className="form-group">
                     <label className="form-label" htmlFor="charge-kind">
-                      Charge for
+                      Type
                     </label>
                     <select id="charge-kind" name="kind" className="form-control" defaultValue="cleaning" required>
                       <option value="cleaning">Cleaning</option>
@@ -443,23 +443,23 @@ async function AppointmentDetails({
                   </div>
                   <div className="form-group">
                     <label className="form-label" htmlFor="charge-note">
-                      What it is for
+                      Description
                     </label>
                     <input id="charge-note" name="note" className="form-control" maxLength={CHARGE_NOTE_MAX} required />
                   </div>
                   <button type="submit" className="btn btn-dark btn-small">
-                    Add the charge
+                    Add charge
                   </button>
                 </div>
                 <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
-                  The client sees the charge and what it is for on their receipt.
+                  The client sees this charge and its description on their receipt.
                 </p>
               </form>
             </details>
           )}
 
           <p style={{ fontSize: ".78rem", margin: ".75rem 0 0" }}>
-            A charge adds to what the booking owes: collect it below, at the studio (Mark as paid) or with a payment link.
+            Charges are added to the balance due. Collect them below, in the studio (Mark as paid) or with a payment link.
           </p>
         </div>
       )}
@@ -467,8 +467,8 @@ async function AppointmentDetails({
       {/* For whoever cannot see the booking's payments: the fact, without its amount (the owners' decision of 2026-11-27). */}
       {appointment.refundOwed && !appointment.payments && (
         <p className="refund-owed" role="status">
-          <strong>A refund is owed to the client for this booking.</strong> It was paid for more than it costs now. The owners have been told, and
-          make the refund.
+          <strong>A refund is owed to the client.</strong> They paid more than the booking now costs. The owners have been notified and
+          will issue the refund.
         </p>
       )}
 
@@ -501,57 +501,54 @@ async function AppointmentDetails({
           <p>
             {appointment.payments.creditLeftCents > 0 && !ended ? (
               <>
-                <strong>{formatCents(appointment.payments.creditLeftCents)} was paid beyond the price.</strong> The
-                booking costs less than the client paid for it, as its price went down afterwards (a move to a day that
-                costs less, or a charge taken back). It is the client&rsquo;s: it is refunded when the studio agrees, to
-                the card below, or given back at the studio and recorded against its payment.
+                <strong>The client overpaid by {formatCents(appointment.payments.creditLeftCents)}.</strong> The price went
+                down after payment (rescheduled to a cheaper day, or a charge was removed). Refund it to the card below, or
+                in the studio and record it against the payment.
               </>
             ) : appointment.payments.dueCents > 0 ? (
               <>
-                <strong>{formatCents(appointment.payments.dueCents)} is still to pay.</strong>{" "}
+                <strong>Balance due: {formatCents(appointment.payments.dueCents)}.</strong>{" "}
                 {appointment.payments.chargesCents > 0 &&
                 paidTowardPrice >= appointment.payments.totalCents - appointment.payments.chargesCents
-                  ? `That is for the extra charges: collect it at the studio${linkPossible ? ", or with a payment link" : ""}.`
+                  ? `For extra charges. Collect it in the studio${linkPossible ? " or with a payment link" : ""}.`
                   : appointment.payments.madeInAdmin
-                    ? "This booking was made in the admin, so nothing was charged online."
+                    ? "Booked by staff, so nothing was charged online."
                     : appointment.payments.cardLapsed
-                      ? `The amount its card held lapsed before it was taken, so the card was not charged: collect what is still to pay at the studio${linkPossible ? ", or with a payment link" : ""}.`
+                      ? `The card hold expired before it was charged. Collect the balance in the studio${linkPossible ? " or with a payment link" : ""}.`
                       : paidTowardPrice > 0
-                        ? `That is what its price went up by after it was paid, when it was moved to a day that costs more. Collect it at the studio${linkPossible ? ", or with a payment link" : ""}.`
-                        : `Its code or membership hours paid what it cost when it was booked; that is what its price went up by afterwards, when it was moved to a day that costs more. Collect it at the studio${linkPossible ? ", or with a payment link" : ""}.`}
+                        ? `The price went up after payment, when it was rescheduled to a more expensive day. Collect the difference in the studio${linkPossible ? " or with a payment link" : ""}.`
+                        : `A code or membership hours covered the original price. It went up when rescheduled to a more expensive day. Collect the difference in the studio${linkPossible ? " or with a payment link" : ""}.`}
               </>
             ) : appointment.payments.held && appointment.payments.ended ? (
               <>
                 <strong>
-                  {formatCents(appointment.payments.held.cents)} is still held on the client&rsquo;s card, not taken.
+                  {formatCents(appointment.payments.held.cents)} is on hold on the client&rsquo;s card (not charged).
                 </strong>{" "}
-                The booking {appointment.payments.ended === "released" ? "was released for a reschedule code" : "was cancelled"}{" "}
-                first, so it is given back to the card: by the site, or by the card processor itself on{" "}
-                {formatInstant(new Date(appointment.payments.held.until))} at the latest. Nothing more is to pay.
+                The booking was {appointment.payments.ended === "released" ? "rescheduled" : "canceled"} first, so the hold will be released by{" "}
+                {formatInstant(new Date(appointment.payments.held.until))} at the latest. Nothing is due.
               </>
             ) : appointment.payments.held && appointment.payments.held.provider !== processorName ? (
               <>
-                <strong>{formatCents(appointment.payments.held.cents)} is held on the client&rsquo;s card, not taken yet.</strong>{" "}
-                It was reserved through another card processor than the one set up now, which the site does not ask: it is
-                not taken, and on {formatInstant(new Date(appointment.payments.held.until))} the card holds nothing, and the
-                booking owes its price.
+                <strong>{formatCents(appointment.payments.held.cents)} is on hold on the client&rsquo;s card (not charged yet).</strong>{" "}
+                It was placed through a different card processor than the current one, so the site can&rsquo;t charge it. The hold
+                expires on {formatInstant(new Date(appointment.payments.held.until))}, and then the full price is due.
               </>
             ) : appointment.payments.held ? (
               <>
-                <strong>{formatCents(appointment.payments.held.cents)} is held on the client&rsquo;s card, not taken yet.</strong>{" "}
-                Taking it did not go through, and the site tries again by itself. If it is still not taken by{" "}
-                {formatInstant(new Date(appointment.payments.held.until))}, the card holds nothing, and the booking owes its
-                price: you are emailed then.
+                <strong>{formatCents(appointment.payments.held.cents)} is on hold on the client&rsquo;s card (not charged yet).</strong>{" "}
+                The charge didn&rsquo;t go through, and the site is retrying automatically. If it isn&rsquo;t charged by{" "}
+                {formatInstant(new Date(appointment.payments.held.until))}, the hold expires, the full price is due, and you&rsquo;ll be
+                emailed.
               </>
             ) : appointment.payments.ended && appointment.payments.receivedCents < appointment.payments.totalCents ? (
               <>
-                <strong>Nothing more is to pay:</strong> the booking{" "}
-                {appointment.payments.ended === "released" ? "was released for a reschedule code" : "was cancelled"}.
+                <strong>Nothing is due:</strong> the booking was{" "}
+                {appointment.payments.ended === "released" ? "rescheduled" : "canceled"}.
               </>
             ) : appointment.payments.totalCents > 0 ? (
               <strong>Paid in full.</strong>
             ) : (
-              "Nothing was owed for this booking."
+              "Nothing was due for this booking."
             )}
           </p>
 
@@ -582,12 +579,12 @@ async function AppointmentDetails({
                             </a>
                           </>
                         )}
-                        {payment.voided && <div style={{ fontSize: ".8rem" }}>Taken back: it does not count.</div>}
+                        {payment.voided && <div style={{ fontSize: ".8rem" }}>Removed. Not counted.</div>}
                         {payment.held && (
                           <div style={{ fontSize: ".8rem" }}>
                             {ended
-                              ? "Not taken: the booking ended first, so it is given back to the card."
-                              : "Not received yet: the card holds it until it is taken."}
+                              ? "Not charged: the booking ended first, so the hold is released."
+                              : "Pending: on hold on the card until it's charged."}
                           </div>
                         )}
                         {payment.refundedCents > 0 && (
@@ -598,28 +595,28 @@ async function AppointmentDetails({
                           <div className="payment-fixes">
                             {payment.refundedCents === 0 && (
                               <details>
-                                <summary>Recorded by mistake</summary>
+                                <summary>Remove this payment</summary>
                                 <form action={voidPaymentAction}>
                                   <input type="hidden" name="ref" value={appointment.ref} />
                                   <input type="hidden" name="paymentId" value={payment.id} />
                                   <label className="form-label" htmlFor={`void-${payment.id}`}>
-                                    Why it is taken back
+                                    Reason
                                   </label>
                                   <input id={`void-${payment.id}`} name="reason" className="form-control" maxLength={200} />
                                   <button type="submit" className="btn btn-outline btn-small">
-                                    Take this record back
+                                    Remove payment
                                   </button>
                                 </form>
                               </details>
                             )}
                             {payment.refundedCents < payment.amountCents && (
                               <details>
-                                <summary>Record a refund given by hand</summary>
+                                <summary>Record an in-studio refund</summary>
                                 <form action={handRefundAction}>
                                   <input type="hidden" name="ref" value={appointment.ref} />
                                   <input type="hidden" name="paymentId" value={payment.id} />
                                   <label className="form-label" htmlFor={`refund-${payment.id}`}>
-                                    Amount given back ($)
+                                    Amount refunded ($)
                                   </label>
                                   <input id={`refund-${payment.id}`} name="amount" className="form-control" required {...MONEY_FIELD} />
                                   <label className="form-label" htmlFor={`refund-note-${payment.id}`}>
@@ -627,7 +624,7 @@ async function AppointmentDetails({
                                   </label>
                                   <input id={`refund-note-${payment.id}`} name="note" className="form-control" maxLength={180} />
                                   <button type="submit" className="btn btn-outline btn-small">
-                                    Record the refund
+                                    Record refund
                                   </button>
                                 </form>
                               </details>
@@ -644,11 +641,11 @@ async function AppointmentDetails({
           )}
           {appointment.payments.payments.some((payment) => payment.processor === "square" && !payment.held) && (
             <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
-              Square&rsquo;s receipt of a card payment shows its receipt number. Search for it under{" "}
+              To find a card payment or refund in Square, search for its receipt number under{" "}
               <a href={SQUARE_TRANSACTIONS} target="_blank" rel="noopener noreferrer">
                 Transactions in Square&rsquo;s Dashboard
-              </a>{" "}
-              to see the card or refund from there.
+              </a>
+              .
             </p>
           )}
 
@@ -682,7 +679,7 @@ async function AppointmentDetails({
                         name="reason"
                         className="form-control"
                         maxLength={180}
-                        defaultValue="The difference: the booking's price went down after it was paid"
+                        defaultValue="Price went down after payment"
                       />
                     </div>
                     <button type="submit" className="btn btn-dark btn-small">
@@ -691,17 +688,17 @@ async function AppointmentDetails({
                   </div>
                   <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
                     {appointment.payments.cardRefundableCents < appointment.payments.creditLeftCents
-                      ? `The card can take back ${formatCents(appointment.payments.cardRefundableCents)} of it; give the rest back at the studio, and record it against its payment above.`
-                      : "Sent to the card through the card processor, as a refund from Bookings is."}
+                      ? `Up to ${formatCents(appointment.payments.cardRefundableCents)} can go back to the card. Refund the rest in the studio and record it against the payment above.`
+                      : "Refunded to the card through the card processor."}
                   </p>
                 </form>
               ) : (
                 <p style={{ marginBottom: 0 }}>
                   {appointment.payments.cardRefundableCents > 0
-                    ? "An owner, or a manager the owners allow to refund, refunds it to the card here."
+                    ? "Owners, and staff allowed to issue refunds, can refund it to the card here."
                     : appointment.payments.handPaidPlace === "at the studio"
-                      ? "It was paid at the studio: give it back there, then record the refund against its payment above."
-                      : `It was paid ${appointment.payments.handPaidPlace}: give back what was paid through Acuity in Square or Acuity, the rest at the studio, then record each refund against its payment above.`}
+                      ? "It was paid in the studio. Refund it there, then record the refund against the payment above."
+                      : `It was paid ${appointment.payments.handPaidPlace}. Refund the Acuity part in Square or Acuity and the rest in the studio, then record each refund against its payment above.`}
                 </p>
               )}
             </div>
@@ -711,15 +708,15 @@ async function AppointmentDetails({
             <div className="payment-form" id="payment-link">
               <h4>Payment link</h4>
               <p>
-                A link to pay {formatCents(appointment.payLink.amountCents)} by card was emailed to the client on{" "}
+                A card payment link for {formatCents(appointment.payLink.amountCents)} was emailed to the client on{" "}
                 {formatInstant(new Date(appointment.payLink.createdAt))} by {appointment.payLink.createdBy}.{" "}
                 {foreignLink && processorName === null
-                  ? "Card payments are not set up on the site now (see the overview), so the site can neither ask Square about this link nor withdraw it, and the page the client was sent to offers nothing to pay. A client who still has Square's page open could pay there. Once card payments are set up again, the site asks about it by itself; or look it up in Square, and an owner closes it here by hand."
+                  ? "Card payments aren't set up right now (see the Overview), so the site can't check or cancel this link, and the client's payment page shows nothing to pay. A client who still has Square's page open could pay there. Once card payments are set up again, the site checks automatically. Or look it up in Square, and an owner can close it here."
                   : foreignLink
-                    ? "It was made by another card processor than the one set up now (in test mode, or with Square's other account), so the site cannot ask about it, and the page the client was sent to offers nothing to pay. Look it up there: an owner then closes it here by hand, and a new one can be emailed."
+                    ? "It was created with a different card processor than the current one (test mode, or another Square account), so the site can't check it, and the client's payment page shows nothing to pay. Look it up there, then an owner can close it here and send a new one."
                     : appointment.payments.ended
-                      ? "The booking has ended, and the link is still open: it is withdrawn as soon as the card processor says it was not paid. If the processor cannot say, look the link up in Square: an owner then closes it here by hand."
-                      : "It has not been paid yet."}
+                      ? "The booking has ended, but the link is still open. It's canceled as soon as the card processor confirms it wasn't paid. If it can't confirm, look up the link in Square, then an owner can close it here."
+                      : "Not paid yet."}
               </p>
               {appointment.may.recordPayment && !foreignLink && (
                 <>
@@ -733,34 +730,34 @@ async function AppointmentDetails({
                     <form action={sendPayLinkAction}>
                       <input type="hidden" name="ref" value={appointment.ref} />
                       <button type="submit" className="btn btn-outline btn-small">
-                        Email it again
+                        Resend link
                       </button>
                     </form>
                     <form action={cancelPayLinkAction}>
                       <input type="hidden" name="ref" value={appointment.ref} />
                       <button type="submit" className="btn btn-outline btn-small">
-                        Cancel the link
+                        Cancel link
                       </button>
                     </form>
                   </div>
                   <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
-                    When the client pays, the payment appears here by itself within a few minutes. To record money
-                    taken at the studio instead, cancel the link first, so that the client cannot pay twice.
+                    Payments show up here automatically within a few minutes. To record an in-studio payment instead,
+                    cancel the link first so the client can&rsquo;t pay twice.
                   </p>
                 </>
               )}
               {appointment.may.changePayments && (
                 <details style={{ marginTop: ".75rem" }}>
-                  <summary style={{ cursor: "pointer" }}>The card processor cannot say whether it was paid?</summary>
+                  <summary style={{ cursor: "pointer" }}>Card processor can&rsquo;t confirm the payment?</summary>
                   <form action={closePayLinkByHandAction}>
                     <input type="hidden" name="ref" value={appointment.ref} />
                     <p style={{ fontSize: ".8rem", margin: ".5rem 0" }}>
-                      Only for a link the processor no longer knows, made with other keys or for another location. Look
-                      it up in Square first; if it was not paid, delete it there, then close it here. The site then
-                      stops asking about it, and a payment can be recorded by hand.
+                      Only for a link the processor no longer recognizes (created with other keys or another location).
+                      Check Square first. If it wasn&rsquo;t paid, delete it there, then close it here. The site stops
+                      checking it, and you can record a payment manually.
                     </p>
                     <button type="submit" className="btn btn-outline btn-small">
-                      Close it by hand
+                      Close manually
                     </button>
                   </form>
                 </details>
@@ -788,7 +785,7 @@ async function AppointmentDetails({
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="payment-method">
-                    How it was paid
+                    Payment method
                   </label>
                   <select id="payment-method" name="method" className="form-control" required defaultValue="cash">
                     {Object.entries(PAYMENT_METHODS).map(([key, text]) => (
@@ -809,8 +806,8 @@ async function AppointmentDetails({
                 </button>
               </div>
               <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
-                This records money you took at the studio. Nothing is charged, and the client is emailed a confirmation.
-                The amount can be part of what is owed.
+                Records a payment taken in the studio. Nothing is charged, and the client is emailed a receipt. Partial
+                payments are fine.
               </p>
             </form>
           )}
@@ -818,14 +815,14 @@ async function AppointmentDetails({
           {appointment.may.recordPayment && !appointment.payLink && linkPossible && (
             <form action={sendPayLinkAction} className="payment-form">
               <input type="hidden" name="ref" value={appointment.ref} />
-              <h4>Or let the client pay by card</h4>
+              <h4>Or send a payment link</h4>
               <button type="submit" className="btn btn-outline btn-small">
                 Email a payment link for {formatCents(appointment.payments.dueCents)}
               </button>
               <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
-                The client is emailed a link to a card payment page
-                {cardProcessor === "mock" ? " (test mode: no card processor is connected, so no card is charged)" : " run by Square"}.
-                When they have paid, the payment appears here by itself.
+                The client is emailed a link to pay by card
+                {cardProcessor === "mock" ? " (test mode: no card is charged)" : " through Square"}. The payment shows up here
+                automatically.
               </p>
             </form>
           )}
@@ -838,15 +835,15 @@ async function AppointmentDetails({
           {appointment.petFee.creditCode ? (
             <p style={{ marginBottom: 0 }}>
               {appointment.petFee.returnedCents < appointment.petFee.cents
-                ? `Of the pet fee of ${formatCents(appointment.petFee.cents)}, ${formatCents(appointment.petFee.returnedCents)} was returned to the client as studio credit, code `
-                : `The pet fee of ${formatCents(appointment.petFee.cents)} was returned to the client as studio credit, code `}
+                ? `${formatCents(appointment.petFee.returnedCents)} of the ${formatCents(appointment.petFee.cents)} pet fee was returned as studio credit, code `
+                : `The ${formatCents(appointment.petFee.cents)} pet fee was returned as studio credit, code `}
               <strong>{appointment.petFee.creditCode}</strong>.
             </p>
           ) : (
             <>
               <p>
-                This booking has a pet fee of {formatCents(appointment.petFee.cents)}. It is not refunded to a card. If the
-                pet did not come, an owner can return it as studio credit from Codes.
+                Pet fee: {formatCents(appointment.petFee.cents)}. It isn&rsquo;t refundable to a card. If the pet didn&rsquo;t
+                come, an owner can return it as studio credit under Codes.
               </p>
               {appointment.petFee.canReturn ? (
                 <Link className="btn btn-outline btn-small" href={`/admin/codes?booking=${appointment.ref}#pet-fee-credit`}>
@@ -865,7 +862,7 @@ async function AppointmentDetails({
       <div className="admin-card">
         <h3>History</h3>
         {appointment.history.length === 0 ? (
-          <p style={{ marginBottom: 0 }}>No changes have been recorded for this booking.</p>
+          <p style={{ marginBottom: 0 }}>No changes yet.</p>
         ) : (
           <div className="data-table-wrap">
             <table className="data-table history-table">

@@ -234,7 +234,7 @@ export async function recordStudioPayment(
     if (link) {
       return refuse(
         "link_open",
-        `A payment link for ${formatCents(link.amountCents)} is open for this booking. Cancel the link before recording a payment by hand, so that the client cannot pay twice.`,
+        `A payment link for ${formatCents(link.amountCents)} is open for this booking. Cancel the link before recording a payment manually, so the client can't pay twice.`,
       );
     }
     if (input.amountCents > money.dueCents) {

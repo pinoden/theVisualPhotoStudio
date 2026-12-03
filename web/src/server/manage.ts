@@ -1454,7 +1454,7 @@ export type OwnerRefundResult =
  * owners' answer of 2026-11-20 to question 23: Square is asked first), and what the owner does about it.
  */
 function unconfirmedLinkText(unseen: Unseen, link: PayLinkView, deps: ManageDeps): string {
-  const close = 'close it on the appointment\'s page with "Close it by hand", then cancel';
+  const close = 'close it on the appointment\'s page with "Close manually", then cancel';
   const why = !deps.payments
     ? `No card processor is set up now, so the site cannot ask whether this booking's payment link for ${formatCents(link.amountCents)} was paid`
     : unseen === "foreign"

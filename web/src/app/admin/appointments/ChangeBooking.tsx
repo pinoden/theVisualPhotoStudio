@@ -11,7 +11,7 @@ import { changeConflictsAction, editBookingAction } from "./actions";
  */
 export function ChangeBooking({ bookingRef, options }: { bookingRef: string; options: Extract<EditOptions, { editable: true }> }) {
   return (
-    <form action={editBookingAction} className="change-booking" aria-label="Change the booking">
+    <form action={editBookingAction} className="change-booking" aria-label="Edit booking">
       <input type="hidden" name="ref" value={bookingRef} />
       <fieldset className="form-group">
         <legend className="form-label">Studios</legend>
@@ -58,13 +58,12 @@ export function ChangeBooking({ bookingRef, options }: { bookingRef: string; opt
         </fieldset>
       )}
       <p style={{ fontSize: ".85rem" }}>
-        The booking keeps its day and start. Its price is worked out again at today&rsquo;s prices, the add-ons it keeps at
-        theirs, and the client is emailed the change. What it then owes, or was paid beyond its new price, shows under
-        Payment below. Should the change pass over the opening hours, another booking or blocked time, a pop-up says so first,
-        and only OK saves it.
+        The date and start time stay the same. The price is recalculated at current prices (existing add-ons keep their
+        price), and the client is emailed. Any balance due or refund owed shows under Payment below. If the change overlaps
+        closed hours, another booking or blocked time, you&rsquo;ll be asked to confirm first.
       </p>
       <OverrideSubmit check={changeConflictsAction} className="btn btn-dark btn-small">
-        Save the change
+        Save changes
       </OverrideSubmit>
     </form>
   );

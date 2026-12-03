@@ -139,7 +139,7 @@ export function AppointmentDialog({
             />
             <p style={{ margin: ".75rem 0 0" }}>
               <Link href={move.closeHref} scroll={false}>
-                Keep the time it has
+                Cancel
               </Link>
             </p>
           </section>
@@ -207,8 +207,8 @@ export function AppointmentDialog({
                       <input type="hidden" name="back" value={selfHref} />
                       <input type="hidden" name="addonId" value={addon.addonId} />
                       <input type="hidden" name="quantity" value="0" />
-                      <button type="submit" className="btn btn-outline btn-small" aria-label={`Take ${addon.name} off`}>
-                        Take off
+                      <button type="submit" className="btn btn-outline btn-small" aria-label={`Remove ${addon.name}`}>
+                        Remove
                       </button>
                     </form>
                   </li>
@@ -252,7 +252,7 @@ export function AppointmentDialog({
         <section aria-labelledby="appt-dialog-payment">
           <h3 id="appt-dialog-payment">Payment</h3>
           {money === null || payments === null ? (
-            <p>Prices and payments are not shown at your level.</p>
+            <p>You don&rsquo;t have access to prices and payments.</p>
           ) : (
             <dl className="detail-list">
               <dt>Appointment price</dt>
@@ -304,7 +304,7 @@ export function AppointmentDialog({
             </ol>
           )}
           <p>
-            <Link href={`${page}#internal-notes`}>Add, change or delete notes</Link> on the appointment&rsquo;s page.
+            <Link href={`${page}#internal-notes`}>Add or edit notes</Link> on the full appointment page.
           </p>
         </section>
 
@@ -315,7 +315,7 @@ export function AppointmentDialog({
           <p>
             {appointment.termsAcceptedAt
               ? `Accepted online on ${formatInstant(new Date(appointment.termsAcceptedAt))}.`
-              : "Booked by the studio: the client accepted nothing online."}
+              : "Booked by staff, so nothing was signed online."}
           </p>
           {/* Signed again on the studio's iPad when the client arrives (the owners' Website Fixes of 2026-12-01, item 5). */}
           <p className="appt-in-person">
@@ -338,14 +338,14 @@ export function AppointmentDialog({
             </Link>
             {appointment.inPerson.length > 0 && (
               <a href={`${page}/in-person/${appointment.inPerson[0].id}/pdf`} className="btn btn-outline btn-small" target="_blank" rel="noopener noreferrer">
-                Download the in-person PDF
+                Download signed PDF
               </a>
             )}
           </div>
         </section>
 
         <p className="appt-dialog-full">
-          <Link href={page}>Open the appointment&rsquo;s page</Link>: labels, payments, charges, moving and its history.
+          <Link href={page}>Open full appointment page</Link> for status, payments, charges and history.
         </p>
       </dialog>
     </div>

@@ -144,13 +144,13 @@ async function Bookings({ searchParams }: Pick<PageProps<"/admin/bookings">, "se
                             </label>
                             {b.refundableCents < b.cardHeldCents && (
                               <div style={{ fontSize: ".75rem", maxWidth: "12rem" }}>
-                                The pet fee was already returned as studio credit, so it is not refunded to the card.
+                                The pet fee was already returned as studio credit, so it won&apos;t be refunded to the card.
                               </div>
                             )}
                             {b.studioHeldCents > 0 && (
                               <div style={{ fontSize: ".75rem", maxWidth: "12rem" }}>
-                                {formatCents(b.studioHeldCents)} of what was paid {b.studioHeldPlace} can be given back. It cannot be refunded from here:
-                                give back what is owed by hand, then record it on the appointment&apos;s page.
+                                {formatCents(b.studioHeldCents)} paid {b.studioHeldPlace} can&apos;t be refunded from here. Refund it in person, then
+                                record it on the appointment&apos;s page.
                               </div>
                             )}
                             <br />
@@ -168,9 +168,9 @@ async function Bookings({ searchParams }: Pick<PageProps<"/admin/bookings">, "se
                             <input type="hidden" name="back" value={back} />
                             {b.rescheduleCode && (
                               <div style={{ fontSize: ".75rem", maxWidth: "12rem", marginBottom: ".4rem" }}>
-                                Its money went into the reschedule code {b.rescheduleCode.code}
-                                {b.rescheduleCode.voided ? " (cancelled)" : ""}, which has {formatCents(b.rescheduleCode.valueCents)} left: a refund
-                                comes off the code, up to that.
+                                Its payment went into reschedule code {b.rescheduleCode.code}
+                                {b.rescheduleCode.voided ? " (canceled)" : ""}, which has {formatCents(b.rescheduleCode.valueCents)} left. A refund is
+                                deducted from the code, up to that amount.
                               </div>
                             )}
                             <label style={{ fontSize: ".8rem" }}>

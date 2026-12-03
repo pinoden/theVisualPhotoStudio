@@ -25,12 +25,12 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
       <div className="admin-card" id="sales">
         <h3>Sales</h3>
         <p style={{ fontSize: ".875rem" }}>
-          Lower the studios&rsquo; prices for some days: a Black Friday weekend, a quiet week. While a sale is on, the Rates page, the studios&rsquo; pages and the booking
-          screen show the usual price crossed out beside the sale&rsquo;s, and a booking made on those days is charged the lower price. It begins and ends by itself, at midnight.
-          Sessions with the studio&rsquo;s photographer or content creator, add-ons and memberships are not part of a sale.
+          Lower studio prices for certain days, like a Black Friday weekend or a slow week. During a sale, the Rates page, studio pages and booking page
+          show the regular price crossed out next to the sale price. Sales start and end automatically at midnight. Photography and content sessions,
+          add-ons and memberships aren&rsquo;t included.
         </p>
         {shown.length === 0 ? (
-          <p>No sale yet.</p>
+          <p>No sales yet.</p>
         ) : (
           <div className="data-table-wrap">
             <table className="data-table">
@@ -72,7 +72,7 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
             </table>
           </div>
         )}
-        <p className="avail-hint">A booking keeps the price it was made at when its sale ends, is changed or is deleted.</p>
+        <p className="avail-hint">Bookings keep the price they were made at, even if the sale ends, changes or is deleted.</p>
       </div>
 
       {/* A form of its own for each sale changed: one already on screen keeps what its fields held, not their new defaults. */}
@@ -82,7 +82,7 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
         <div className="admin-form-row">
           <div className="form-group" style={{ flex: "2 1 14rem" }}>
             <label className="form-label" htmlFor="sale-name">
-              Name, as clients read it
+              Name (shown to clients)
             </label>
             <input id="sale-name" name="name" className="form-control" maxLength={60} defaultValue={editing?.name ?? ""} placeholder="Black Friday" required />
           </div>
@@ -95,7 +95,7 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
         </div>
         {example && (
           <p className="avail-hint">
-            Prices on sale are whole dollars. {catalog.studios[0].name}&rsquo;s weekday hour, {formatCents(example.priceCents)} today: {[10, 15, 17, 20, 25].map((percent) => `${percent}% off is ${formatCents(salePriceCents(example.priceCents, percent))}`).join(", ")}. At most {SALE_PERCENT_MAX}%.
+            Sale prices are rounded to whole dollars. Example, {catalog.studios[0].name} weekday hour ({formatCents(example.priceCents)}): {[10, 15, 17, 20, 25].map((percent) => `${percent}% off = ${formatCents(salePriceCents(example.priceCents, percent))}`).join(", ")}. Up to {SALE_PERCENT_MAX}%.
           </p>
         )}
         <fieldset className="admin-fieldset">
@@ -105,10 +105,10 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
               <input type="checkbox" name="studio" value={studio.id} defaultChecked={editing?.studioIds.includes(studio.id) ?? false} /> {studio.name}
             </label>
           ))}
-          <p className="avail-hint">None ticked: every studio. Studios booked together at a price of their own are on sale when each of them is.</p>
+          <p className="avail-hint">None checked = all studios. Bundles are on sale when all of their studios are.</p>
           <div className="form-group" style={{ margin: ".75rem 0 0" }}>
             <label className="form-label" htmlFor="sale-days">
-              Days of studio time
+              Applies on
             </label>
             <select id="sale-days" name="days" className="form-control" defaultValue={editing?.days ?? "any"} aria-describedby="sale-days-help">
               {SALE_DAYS.map((days) => (
@@ -119,8 +119,8 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
             </select>
           </div>
           <p className="avail-hint" id="sale-days-help">
-            The holidays are those ticked under &ldquo;Holidays&rdquo; below. On the Rates page, a sale on weekdays lowers the weekday prices, one on weekends the
-            weekend prices; the bundles&rsquo; prices, the same on every day, show a sale only when it is for every day, and are lowered on the booking screen.
+            Holidays are the ones checked under &ldquo;Holidays&rdquo; below. On the Rates page, weekday sales lower weekday prices and weekend sales lower weekend
+            prices. Bundle prices (the same every day) show a sale there only if it applies every day, but are always discounted at checkout.
           </p>
         </fieldset>
         <div className="admin-form-row">
@@ -132,38 +132,37 @@ export function SalesCard({ sales, catalog, today, editing }: { sales: Sale[]; c
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="sale-book-until">
-              Booked until (the last day)
+              Booked until (last day)
             </label>
             <input id="sale-book-until" name="bookUntil" type="date" className="form-control" defaultValue={editing?.bookUntil ?? today} required />
           </div>
         </div>
-        <p className="avail-hint">The days on which a client can book at the sale&rsquo;s prices, whatever day their studio time is.</p>
+        <p className="avail-hint">When clients can book at the sale price, for any studio date.</p>
         <div className="admin-form-row">
           <div className="form-group">
             <label className="form-label" htmlFor="sale-visit-from">
-              For studio time from (optional)
+              Studio dates from (optional)
             </label>
             <input id="sale-visit-from" name="visitFrom" type="date" className="form-control" defaultValue={editing?.visitFrom ?? ""} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="sale-visit-until">
-              For studio time until (optional)
+              Studio dates until (optional)
             </label>
             <input id="sale-visit-until" name="visitUntil" type="date" className="form-control" defaultValue={editing?.visitUntil ?? ""} />
           </div>
         </div>
-        <p className="avail-hint">Fill these in to lower the prices only of studio time on some days: this weekend, or until Christmas. Left empty, the sale is for any day.</p>
+        <p className="avail-hint">Limit the sale to studio time on certain dates, such as this weekend or until Christmas. Leave empty for any date.</p>
         <label className="avail-check">
-          <input type="checkbox" name="withCodes" defaultChecked={editing?.withCodes ?? false} /> A discount code can be used on top of this sale
+          <input type="checkbox" name="withCodes" defaultChecked={editing?.withCodes ?? false} /> Allow discount codes on top of this sale
         </label>
         <p className="avail-hint">
-          Not ticked: a client gets the sale&rsquo;s price or their code&rsquo;s discount, whichever leaves them less to pay, and never both. A code that is not used
-          stays theirs. A discount code is a percentage off or a free hour; studio credit, a reschedule code and membership hours are payment, and pay a sale&rsquo;s
-          price like any other.
+          If unchecked, clients get either the sale price or their code&rsquo;s discount, whichever is lower, never both. Unused codes stay valid. This applies to
+          discount codes (percent off or free hour). Studio credit, reschedule codes and membership hours count as payment and can always be used.
         </p>
         <div className="avail-actions">
           <button type="submit" className="btn btn-dark btn-small">
-            {editing ? "Save the sale" : "Add the sale"}
+            {editing ? "Save sale" : "Add sale"}
           </button>
           {editing && (
             <Link href="/admin/prices#sales" className="btn btn-outline btn-small">
