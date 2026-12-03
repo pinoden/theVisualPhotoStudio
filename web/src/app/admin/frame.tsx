@@ -26,6 +26,7 @@ function linksFor(viewer: { role: string }, settings: AbilitySettings): (typeof 
     "/staff": true,
     "/admin/bookings": can(viewer, "refund", settings),
     "/admin/customers": can(viewer, "seeCustomers", settings),
+    "/admin/loyalty": can(viewer, "seeCustomers", settings),
     "/admin/waitlist": can(viewer, "seeCustomers", settings),
     // Blocking time can be a manager's; the opening hours are the owners'.
     "/admin/availability": can(viewer, "blockTime", settings),

@@ -2678,6 +2678,19 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   const earned = await latestEmail(page, "loyalty_code", jane.email);
   expect(earned.subject).toBe("You have earned a free hour in the studio");
 
+  // The Loyalty page has her too (question 160): found by her email, with her stamps and her new free hour, by client
+  // and by code.
+  await page.goto(`/admin/loyalty?q=${encodeURIComponent(jane.email)}`);
+  const janeOnLoyalty = onScreen(page.locator("#loyalty-clients li", { hasText: jane.email }));
+  await janeOnLoyalty.locator("summary").click();
+  await expect(janeOnLoyalty).toContainText(/[A-Z]-LR-\d{4}/);
+  await expect(janeOnLoyalty).toContainText("Stamps added or removed by staff: +5.");
+  expect(await accessibilityProblems(page), "the Loyalty page, by client").toEqual([]);
+  await page.getByRole("link", { name: "By code" }).click();
+  await expect(onScreen(page.locator("#loyalty-codes tr", { hasText: /[A-Z]-LR-\d{4}/ }))).toContainText("Available");
+  expect(await accessibilityProblems(page), "the Loyalty page, by code").toEqual([]);
+  await page.goto(janesPage);
+
   // A stamp cannot be changed without saying why: the browser asks for the reason before anything is sent.
   await byLabel(page, "How many").fill("1");
   await page.getByRole("button", { name: "Change stamps" }).click();

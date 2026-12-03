@@ -108,6 +108,23 @@ export const ADMIN_PAGES = [
     },
   },
   {
+    href: "/admin/loyalty",
+    label: "Loyalty",
+    group: "Bookings & clients",
+    words: "stamps rewards free hour loyalty program punch card",
+    sections: [
+      { label: "Loyalty overview", href: "/admin/loyalty#loyalty-overview", words: "enrolled issued redeemed unused" },
+      { label: "Reward codes", href: "/admin/loyalty?view=codes#loyalty-codes", words: "free hour codes LR" },
+      { label: "Loyalty clients", href: "/admin/loyalty?view=clients#loyalty-clients", words: "stamps balance history" },
+    ],
+    help: {
+      what: "The loyalty program in one place: how many clients are in it, every reward code and its status, and each client's stamps and rewards. Search by name, email or code, and filter by status and date.",
+      where: "Only here, in the admin. Clients see their own stamps and rewards on their account page (/account).",
+      when: "Shows the current state. Stamps and rewards are changed on each client's page, and show here right away.",
+      check: "Open a client to see their visits and rewards, then their page to add or remove stamps.",
+    },
+  },
+  {
     href: "/admin/customers",
     label: "Customers",
     group: "Bookings & clients",

@@ -73,6 +73,18 @@ export async function listRewards(db: DbLike, email: string, now: Date): Promise
     .from(promoCodes)
     .where(and(eq(promoCodes.email, address), eq(promoCodes.kind, "free_hour")))
     .orderBy(desc(promoCodes.createdAt));
+  return rewardsOf(db, codes, now);
+}
+
+/** Every free hour of every client, newest first, each with its client's address: the Loyalty page's list. */
+export async function listAllRewards(db: DbLike, now: Date): Promise<(Reward & { email: string })[]> {
+  const codes = await db.select().from(promoCodes).where(eq(promoCodes.kind, "free_hour")).orderBy(desc(promoCodes.createdAt));
+  const rewards = await rewardsOf(db, codes, now);
+  return rewards.map((reward, index) => ({ ...reward, email: codes[index].email ?? "" }));
+}
+
+/** The rewards these codes are, in the same order, each with its status and the booking that used it. */
+async function rewardsOf(db: DbLike, codes: CodeRow[], now: Date): Promise<Reward[]> {
   if (codes.length === 0) return [];
 
   // The bookings that used them and still stand. A cancelled booking gave its code back.

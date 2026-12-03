@@ -3512,3 +3512,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
 .signature-pad-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .9rem; color: var(--color-muted); }
 .signed-signature { display: block; max-width: 320px; width: 100%; height: auto; border: 1px solid var(--color-border); background: #fff; margin: .5rem 0; }
 
+
+/* Admin → Loyalty: one line a client, opened for their stamps and rewards (question 160). */
+.loyalty-clients { list-style: none; margin: 0; padding: 0; }
+.loyalty-clients > li { border-top: 1px solid var(--border, #e5e0d8); padding: .6rem 0; }
+.loyalty-clients summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline; }
+.loyalty-email { font-size: .85rem; }
+.loyalty-figures { font-size: .85rem; flex-basis: 100%; }
+.loyalty-history { font-size: .85rem; padding: .5rem 0 0 1rem; }
