@@ -404,7 +404,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         sample:
           "You asked for this on Tuesday, January 12, 2027 at 11:00 AM. It waited until we could confirm with the card processor whether the payment link for this booking was paid.",
       },
-      { key: "code", label: "The reschedule code", required: true, sample: "MOVE-4K7P2X" },
+      { key: "code", label: "The reschedule code", required: true, sample: "SMI-RS-1203" },
       VALID_UNTIL,
       BOOK_LINK,
     ],
@@ -443,7 +443,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         lines: true,
         required: true,
         sample:
-          "The pet fee of $25 is not refunded to a card. It is returned to you as studio credit:\n\nCode: PET-8M3Q2Z\nValid until: Thu, Mar 11, 2027, 10:00 AM\n\nBook at https://…/book and enter the code at checkout, with this email address. What you do not spend stays on the code.",
+          "The pet fee of $25 is not refunded to a card. It is returned to you as studio credit:\n\nCode: SMI-SC-1203\nValid until: Thu, Mar 11, 2027, 10:00 AM\n\nBook at https://…/book and enter the code at checkout, with this email address. What you do not spend stays on the code.",
       },
     ],
   },
@@ -483,7 +483,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         lines: true,
         required: true,
         sample:
-          "The pet fee of $25 is not refunded to a card. It is returned to you as studio credit:\n\nCode: PET-8M3Q2Z\nValid until: Thu, Mar 11, 2027, 10:00 AM\n\nBook at https://…/book and enter the code at checkout, with this email address. What you do not spend stays on the code.",
+          "The pet fee of $25 is not refunded to a card. It is returned to you as studio credit:\n\nCode: SMI-SC-1203\nValid until: Thu, Mar 11, 2027, 10:00 AM\n\nBook at https://…/book and enter the code at checkout, with this email address. What you do not spend stays on the code.",
       },
     ],
   },
@@ -589,12 +589,12 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
     parts: [
       ...CLIENT,
-      { key: "code", label: "The reschedule code", sample: "MOVE-4K7P2X" },
+      { key: "code", label: "The reschedule code", sample: "SMI-RS-1203" },
       {
         key: "refund",
         label: "The refund, how it was given back, and what is left on the code",
         required: true,
-        sample: "A refund of $50 to your card for booking VS-7K2M9Q came off your reschedule code MOVE-4K7P2X, which now has $126 left.",
+        sample: "A refund of $50 to your card for booking VS-7K2M9Q came off your reschedule code SMI-RS-1203, which now has $126 left.",
       },
     ],
   },
@@ -659,7 +659,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     parts: [
       ...CLIENT,
       { key: "amount", label: "The pet fee returned", required: true, sample: "$25" },
-      { key: "code", label: "The code that holds the credit", required: true, sample: "PET-8M3Q2Z" },
+      { key: "code", label: "The code that holds the credit", required: true, sample: "SMI-SC-1203" },
       VALID_UNTIL,
       BOOK_LINK,
     ],
@@ -690,7 +690,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       NAME,
       FIRST_NAME,
       { key: "visits", label: "How many visits earn a free hour", sample: "10" },
-      { key: "code", label: "The free hour's code", required: true, sample: "FREE-6T2W9K" },
+      { key: "code", label: "The free hour's code", required: true, sample: "SMI-LR-1203" },
       VALID_UNTIL,
       BOOK_LINK,
     ],
@@ -809,7 +809,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       { key: "plan", label: "The membership's name", sample: "Studio Paris, 5 hours a month" },
       { key: "hours", label: "The studio time each month", sample: "5 hours" },
       { key: "price", label: "What it costs a month", required: true, sample: "$300" },
-      { key: "code", label: "The membership code the member books with", required: true, sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code the member books with", required: true, sample: "SMI-MB-1203" },
       BOOK_LINK,
       { key: "next_billing", label: "The day the next month is billed", sample: "Friday, December 18, 2026" },
       { key: "account_link", label: "The link to the member's account, where they see their hours and cancel", link: true, sample: "/account/membership" },
@@ -836,7 +836,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       { key: "plan", label: "The membership's name", sample: "Studio Paris, 5 hours a month" },
       { key: "hours", label: "The studio time the month adds", sample: "5 hours" },
       { key: "price", label: "What the month cost", required: true, sample: "$300" },
-      { key: "code", label: "The membership code", required: true, sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code", required: true, sample: "SMI-MB-1203" },
       { key: "hours_left", label: "The studio time on the code now, this month's with what was left", sample: "6 hours 30 minutes" },
       { key: "next_billing", label: "The day the next month is billed", sample: "Monday, January 18, 2027" },
       { key: "account_link", label: "The link to the member's account", link: true, sample: "/account/membership" },
@@ -867,7 +867,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         required: true,
         sample: "The payment of $300 for the month from Monday, January 18, 2027 did not go through.",
       },
-      { key: "code", label: "The membership code", sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code", sample: "SMI-MB-1203" },
       { key: "hours_left", label: "The studio time left on the code", sample: "2 hours" },
     ],
   },
@@ -898,7 +898,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         required: true,
         sample: "The month you paid for runs until Monday, December 14, 2026.",
       },
-      { key: "code", label: "The membership code", required: true, sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code", required: true, sample: "SMI-MB-1203" },
       { key: "hours_left", label: "The studio time left on the code", sample: "3 hours 30 minutes" },
       BOOK_LINK,
     ],
@@ -912,7 +912,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
 const CUSTOMER: EmailPart = { key: "customer", label: "The client's name", sample: "Jane Smith" };
 const NOTICE_REFERENCE: EmailPart = { key: "reference", label: "The booking's reference", required: true, sample: "VS-7K2M9Q" };
 const AMOUNT = (label: string, sample: string): EmailPart => ({ key: "amount", label, required: true, sample });
-const MEMBER_CODE: EmailPart = { key: "code", label: "The membership's code", required: true, sample: "MEMBER-4K7P-2XQ9" };
+const MEMBER_CODE: EmailPart = { key: "code", label: "The membership's code", required: true, sample: "SMI-MB-1203" };
 const PLAN: EmailPart = { key: "plan", label: "The membership's name", sample: "Studio Paris, 5 hours a month" };
 
 const NOTICES: readonly EmailTemplateSpec[] = [

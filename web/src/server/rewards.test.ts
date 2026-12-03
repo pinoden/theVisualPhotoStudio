@@ -64,7 +64,7 @@ describe("a customer's rewards", () => {
       issuedAt: evening(DAYS[4]).toISOString(),
       expiresAt: daysAfter(evening(DAYS[4]), 90).toISOString(),
     });
-    expect(rewards[0].code).toMatch(/^THANKS-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(rewards[0].code).toMatch(/^[A-Z]{1,3}-LR-\d{4}(-\d+)?$/);
     // It is the customer's first free hour, and the database knows it by that number.
     expect((await codes())[0]).toMatchObject({ loyaltySeq: 1 });
   });

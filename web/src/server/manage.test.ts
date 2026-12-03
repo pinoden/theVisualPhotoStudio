@@ -505,7 +505,7 @@ describe("a late cancellation's credit code (the owner, 2026-11-28)", () => {
     expect(world.refundCalls).toHaveLength(0);
     const code = (await codeOf(booked.ref))!;
     expect(code).toMatchObject({ kind: "amount", value: 17600, email: "jane@example.com", photographyOnly: false });
-    expect(code.code).toMatch(/^CREDIT-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(code.code).toMatch(/^[A-Z]{1,3}-CC-\d{4}(-\d+)?$/);
     // Booked for a weekday: the code is for weekdays (question 92).
     expect(code.bookingDays).toEqual({ from: null, until: null, weekdays: [1, 2, 3, 4, 5], notOnSpecialDates: true });
     expect(done.message).toContain(`Your code is ${code.code}, valid until`);
@@ -625,7 +625,7 @@ describe("the reschedule code", () => {
     const row = await bookingRow(booked.ref);
 
     const result = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
-    expect(result.code).toMatch(/^MOVE-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(result.code).toMatch(/^[A-Z]{1,3}-RS-\d{4}(-\d+)?$/);
     expect(result.valueCents).toBe(17600);
     expect(result.expiresAt).toEqual(daysAfter(NOW, 90));
 

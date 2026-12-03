@@ -178,6 +178,7 @@ async function issueLateCancelCode(
     source: "cancel",
     photographyOnly: booking.photographerId !== null,
     email: booking.customerEmail,
+    holderName: booking.customerName,
     expiresAt,
     maxUses: 1_000_000, // limited by the money left on it, not by a count
     originBookingId: booking.id,
@@ -1380,6 +1381,7 @@ export async function requestRescheduleCode(db: Db, ref: string, actor: Actor, d
       source: "reschedule",
       photographyOnly,
       email: booking.customerEmail,
+    holderName: booking.customerName,
       expiresAt,
       maxUses: 1_000_000, // limited by the money left on it, not by a count
       rescheduleGeneration: booking.rescheduledCount + 1,

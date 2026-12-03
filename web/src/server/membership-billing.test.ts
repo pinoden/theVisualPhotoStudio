@@ -136,8 +136,8 @@ describe("each month of a membership", () => {
     expect((await world.emails("membership_started")).map((mail) => mail.toEmail)).toEqual(["jane@example.com"]);
     expect(await membershipsOf(world.db, "bob@example.com")).toEqual([]);
     const [unfinished] = await world.emails("owner_membership_unfinished");
-    expect(unfinished.subject).toMatch(/^CHECK SQUARE: membership MEMBER-.+ was not finished$/);
-    expect(unfinished.body).toContain("Look in Square for a payment of $300 with the reference MEMBER-");
+    expect(unfinished.subject).toMatch(/^CHECK SQUARE: membership [A-Z]{1,3}-MB-.+ was not finished$/);
+    expect(unfinished.body).toContain("Look in Square for a payment of $300 with the reference SMI-MB-");
   });
 
   it("records a month Square took before the member cancelled, with its hours, at the cancelling or by the task (the tester's finding)", async () => {

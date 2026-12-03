@@ -46,7 +46,7 @@ describe("buying a membership", () => {
       endsOn: null,
       minutesLeft: 300,
     });
-    expect(membership.code).toMatch(/^MEMBER-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/);
+    expect(membership.code).toMatch(/^[A-Z]{1,3}-MB-\d{4}(-\d+)?$/);
 
     const row = await rowOf(membership.id);
     expect(world.charges).toEqual([expect.objectContaining({ amountCents: 30000, idempotencyKey: membership.id, reference: membership.code, customerId: row.customerId })]);
@@ -153,7 +153,7 @@ describe("buying a membership", () => {
     expect(refused.ok ? "" : refused.message).toContain("The first month's refund did not go through either: the studio has been told");
     const [notice] = await world.emails("owner_membership_refund");
     expect(notice.toEmail).toBe(OWNER_EMAIL);
-    expect(notice.subject).toMatch(/^ACTION NEEDED: refund the first month of membership MEMBER-/);
+    expect(notice.subject).toMatch(/^ACTION NEEDED: refund the first month of membership [A-Z]{1,3}-MB-/);
     expect(notice.body).toContain("Jane Smith (jane@example.com) paid $300 for the first month");
     expect(notice.body).toContain("Refunds are down.");
   });

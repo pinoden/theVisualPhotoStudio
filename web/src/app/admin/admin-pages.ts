@@ -65,7 +65,7 @@ export const ADMIN_PAGES = [
       { label: "Agenda", href: "/admin/calendar?view=agenda", words: "list" },
     ],
     help: {
-      what: "All appointments: studio rentals, photography and content sessions, and blocked time. Click an appointment to view, reschedule or cancel it, or take a payment. Tap a free time or use “New booking” to book for a client.",
+      what: "All appointments: studio rentals, photography and content sessions, and blocked time. Click an appointment to view, reschedule or cancel it, or take a payment. Use “New booking” to book for a client.",
       where: "Booked times disappear from /book for everyone and appear in the client’s account. The client is emailed when you book, reschedule or cancel.",
       when: "Right away.",
       check: "On /book, choose the same studio and day: the time you booked is no longer available.",

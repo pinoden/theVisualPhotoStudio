@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db/client";
-import { bundleName, bundleTables, priceTable, studioCombinationError } from "@/lib/catalog-view";
+import { adminPriceRows, bundleCalculatedRows, bundleName, bundleTables, studioCombinationError } from "@/lib/catalog-view";
 import { durationLabel, longDateLabel } from "@/lib/domain/time";
 import { centsToInput, PRICE_FIELD } from "@/lib/parse";
 import { loadCatalog } from "@/server/catalog";
@@ -95,6 +95,10 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
           </button>
         </form>
         <p style={{ fontSize: ".8rem", margin: ".75rem 0 0" }}>
+          Lengths marked &ldquo;calculated&rdquo; in the price lists below show their price in gray. Type a price to set it
+          yourself, or leave it empty to keep the calculated one.
+        </p>
+        <p style={{ fontSize: ".8rem", margin: ".5rem 0 0" }}>
           Unlisted lengths are priced from the listed ones and rounded to the dollar. Between two lengths, the price is in
           between: with 2 hours at $230 and 3 hours at $320, 2.5 hours is $275. Beyond the longest, it keeps rising at the
           same rate: with 4 hours at $400 and 5 hours at $490, 6 hours is $580. Bookings can&rsquo;t be shorter than the
@@ -176,27 +180,28 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
                 </tr>
               </thead>
               <tbody>
-                {priceTable(catalog, studio.id, true).map((row) => (
-                  <tr key={row.durationMinutes}>
-                    <td>{durationLabel(row.durationMinutes)}</td>
+                {adminPriceRows(catalog, studio.id).map((row) => (
+                  <tr key={row.durationMinutes} className={row.calculated ? "price-calculated" : undefined}>
                     <td>
-                      <input
-                        name={`price:weekday:${row.durationMinutes}`}
-                        className="price-input"
-                        {...PRICE_FIELD}
-                        aria-label={`${studio.name} ${durationLabel(row.durationMinutes)} weekday price`}
-                        defaultValue={row.weekdayCents === null ? "" : centsToInput(row.weekdayCents)}
-                      />
+                      {durationLabel(row.durationMinutes)}
+                      {row.calculated && <span className="price-calculated-note"> calculated</span>}
                     </td>
-                    <td>
-                      <input
-                        name={`price:weekend:${row.durationMinutes}`}
-                        className="price-input"
-                        {...PRICE_FIELD}
-                        aria-label={`${studio.name} ${durationLabel(row.durationMinutes)} weekend price`}
-                        defaultValue={row.weekendCents === null ? "" : centsToInput(row.weekendCents)}
-                      />
-                    </td>
+                    {(["weekday", "weekend"] as const).map((dayType) => {
+                      const cents = dayType === "weekday" ? row.weekdayCents : row.weekendCents;
+                      return (
+                        <td key={dayType}>
+                          <input
+                            name={`price:${dayType}:${row.durationMinutes}`}
+                            className="price-input"
+                            {...PRICE_FIELD}
+                            aria-label={`${studio.name} ${durationLabel(row.durationMinutes)} ${dayType} price${row.calculated ? " (calculated)" : ""}`}
+                            {...(row.calculated
+                              ? { defaultValue: "", placeholder: cents === null ? "" : centsToInput(cents) }
+                              : { defaultValue: cents === null ? "" : centsToInput(cents) })}
+                          />
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -255,20 +260,28 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
                     </tr>
                   </thead>
                   <tbody>
-                    {bundle.prices.map((row) => (
-                      <tr key={row.durationMinutes}>
-                        <td>{durationLabel(row.durationMinutes)}</td>
-                        <td>
-                          <input
-                            name={`price:${row.durationMinutes}`}
-                            className="price-input"
-                            {...PRICE_FIELD}
-                            aria-label={`${bundle.name} ${durationLabel(row.durationMinutes)} price`}
-                            defaultValue={centsToInput(row.priceCents)}
-                          />
-                        </td>
-                      </tr>
-                    ))}
+                    {[
+                      ...bundle.prices.map((row) => ({ ...row, calculated: false })),
+                      ...bundleCalculatedRows(catalog, bundle.ids).map((row) => ({ ...row, calculated: true })),
+                    ]
+                      .sort((a, b) => a.durationMinutes - b.durationMinutes)
+                      .map((row) => (
+                        <tr key={row.durationMinutes} className={row.calculated ? "price-calculated" : undefined}>
+                          <td>
+                            {durationLabel(row.durationMinutes)}
+                            {row.calculated && <span className="price-calculated-note"> calculated</span>}
+                          </td>
+                          <td>
+                            <input
+                              name={`price:${row.durationMinutes}`}
+                              className="price-input"
+                              {...PRICE_FIELD}
+                              aria-label={`${bundle.name} ${durationLabel(row.durationMinutes)} price${row.calculated ? " (calculated)" : ""}`}
+                              {...(row.calculated ? { defaultValue: "", placeholder: centsToInput(row.priceCents) } : { defaultValue: centsToInput(row.priceCents) })}
+                            />
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>

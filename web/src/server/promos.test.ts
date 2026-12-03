@@ -240,7 +240,7 @@ describe("issuing codes", () => {
       expiresAt: null,
       originBookingId: row.id,
     });
-    expect(first.code).toMatch(/^THANKS-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(first.code).toMatch(/^[A-Z]{1,3}-LR-\d{4}(-\d+)?$/);
     expect(second).toBeNull();
     // A different kind of code for the same booking is still allowed.
     expect(await creditCode(100, { originBookingId: row.id })).not.toBeNull();

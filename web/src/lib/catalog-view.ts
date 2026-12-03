@@ -68,6 +68,36 @@ export function priceTable(
 }
 
 /**
+ * A studio's price list as the owners edit it (Admin → Prices): every length they listed, hidden ones too, and between
+ * them every length the site works out (`between`), each marked calculated with the price it works out to (the owners,
+ * 2026-12-03: half-hour lengths, "allow me to adjust the price of each duration individually"). A price typed for a
+ * calculated length lists it.
+ */
+export function adminPriceRows(
+  catalog: Pick<Catalog, "rules">,
+  studioId: string,
+): { durationMinutes: number; weekdayCents: number | null; weekendCents: number | null; calculated: boolean }[] {
+  const rules = catalog.rules.filter((r) => r.studioId === studioId);
+  const listed = new Set(rules.filter((r) => !r.between).map((r) => r.durationMinutes));
+  const durations = [...new Set(rules.map((r) => r.durationMinutes))].sort((a, b) => a - b);
+  return durations.map((durationMinutes) => {
+    const calculated = !listed.has(durationMinutes);
+    const of = (dayType: "weekday" | "weekend") =>
+      rules.find((r) => r.durationMinutes === durationMinutes && r.dayType === dayType && Boolean(r.between) === calculated)?.priceCents ?? null;
+    return { durationMinutes, weekdayCents: of("weekday"), weekendCents: of("weekend"), calculated };
+  });
+}
+
+/** A bundle's lengths the site works out between those the owners listed, with their prices (`adminPriceRows`). */
+export function bundleCalculatedRows(catalog: Pick<Catalog, "bundlePrices">, studioIds: readonly string[]): { durationMinutes: number; priceCents: number }[] {
+  const key = [...studioIds].sort().join("+");
+  return catalog.bundlePrices
+    .filter((price) => price.between && [...price.studioIds].sort().join("+") === key)
+    .map((price) => ({ durationMinutes: price.durationMinutes, priceCents: price.priceCents }))
+    .sort((a, b) => a.durationMinutes - b.durationMinutes);
+}
+
+/**
  * What studios booked together are called: "All three studios" for every studio of three or more, else the calendar's
  * name for them, which is the owner's for the bundles they named ("Paris + Dayglow", "Paris + Blanche":
  * `appointmentLook`). One studio, its name.

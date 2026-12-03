@@ -77,7 +77,7 @@ describe("cancelling a booking that has a pet fee", () => {
       originBookingId: (await row(booked.ref)).id,
       expiresAt: daysAfter(NOW, 90),
     });
-    expect(credit.code).toMatch(/^PET-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(credit.code).toMatch(/^[A-Z]{1,3}-SC-\d{4}(-\d+)?$/);
 
     const [mail] = await world.emails("booking_cancelled");
     expect(mail.body).toContain("A refund of $74.10 is on its way to your card ($3.90 processing fee kept)");
@@ -252,7 +252,7 @@ describe("cancelling a booking that has a pet fee", () => {
     // Taking back the cash record would leave the credit standing for money nobody paid: not while it stands.
     expect(await voidStudioPayment(world.db, owner, cash.id, "", NOW)).toMatchObject({
       ok: false,
-      message: expect.stringMatching(/^The pet fee of this booking was returned as studio credit \(code PET-[0-9A-Z-]+\) for what was paid\. Cancel that code under Codes first/),
+      message: expect.stringMatching(/^The pet fee of this booking was returned as studio credit \(code [A-Z]{1,3}-SC-[0-9-]+\) for what was paid\. Cancel that code under Codes first/),
     });
   });
 

@@ -1,9 +1,9 @@
-import { randomInt } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbLike } from "@/db/client";
 import { bookings, MEMBERSHIP_STATUSES, membershipMinutes, membershipPayments, membershipPlanPrices, membershipPlans, membershipPlanStudios, memberships, studios } from "@/db/schema";
 import { studioCombinationError } from "@/lib/catalog-view";
+import { codeNameBase, firstFreeName, nameLetters } from "@/lib/domain/code-names";
 import { formatCents } from "@/lib/domain/pricing";
 import { durationLabel, longDateLabel } from "@/lib/domain/time";
 import { emailField, hashToken, lineField, phoneField } from "./input-fields";
@@ -208,13 +208,15 @@ export type JoinProblem =
   | "rate_limited";
 export type JoinResult = { ok: true; membership: MembershipView } | { ok: false; status: number; code: JoinProblem; message: string };
 
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-
-/** A member's code: MEMBER- and eight letters and numbers that cannot be mistaken for one another. */
-function membershipCode(): string {
-  let body = "";
-  for (let i = 0; i < 8; i++) body += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-  return `MEMBER-${body.slice(0, 4)}-${body.slice(4)}`;
+/**
+ * A member's code, named as the site's other codes for a client (the owners, 2026-12-03): the last name's first three
+ * letters, MB and the day it started, SMI-MB-1203, with a number after it when that is taken. It works only with the
+ * member's email address (`findUsableMembership`). Memberships made before keep their MEMBER-XXXX-XXXX.
+ */
+async function membershipCode(db: DbLike, name: string, email: string, now: Date): Promise<string> {
+  const base = codeNameBase(nameLetters(name, email), "MB", localDateOf(now));
+  const taken = await db.select({ code: memberships.code }).from(memberships).where(or(eq(memberships.code, base), like(memberships.code, `${base}-%`)));
+  return firstFreeName(base, taken.map((row) => row.code));
 }
 
 type MembershipRow = typeof memberships.$inferSelect;
@@ -315,7 +317,7 @@ export async function joinMembership(db: Db, raw: unknown, deps: JoinDeps): Prom
           planName: plan.name,
           minutesPerMonth: plan.minutes,
           priceCents: plan.priceCents,
-          code: membershipCode(),
+          code: await membershipCode(db, input.customer.name, input.customer.email, deps.now),
           status: "starting",
           requestKey,
           provider: payments.name,
@@ -539,9 +541,10 @@ export interface UsableMembership {
   studioNames: string[];
 }
 
-/** True for a membership's code (`MEMBER-XXXX-XXXX`), which the code field takes as it takes the others. */
+/** True for a membership's code (SMI-MB-1203, or `MEMBER-XXXX-XXXX` from before), which the code field takes as it takes the others. */
 export function isMembershipCode(raw: string): boolean {
-  return normalizeCode(raw).startsWith("MEMBER-");
+  const code = normalizeCode(raw);
+  return code.startsWith("MEMBER-") || /^[A-Z]{1,3}-MB-\d{4}(?:-\d+)?$/.test(code);
 }
 
 /** "Studio Blanche or Studio Paris". */
