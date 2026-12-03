@@ -855,7 +855,7 @@ test("a Studio Attendant sees the day sheet of any day, changes a label, and non
   expect(appointment).not.toContain("$");
   expect(appointment).toContain(bob.email);
   // An attendant's menu: the pages they can open, no Photography and no Content Creation (the owners' levels of 2026-12-01).
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked Time");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked Time");
   await shot(page, "16b-staff-appointment");
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await expect(byText(page, "Marked Confirmed.")).toBeVisible();
@@ -2786,7 +2786,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await signIn(page, MANAGER);
   await page.getByRole("link", { name: "Studio calendar" }).click();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked Time");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked Time");
 
   // She sees a day nobody assigned to her, with the client's contact details, and no price.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
@@ -2840,7 +2840,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   const photographerContext = await browser.newContext();
   const pat = await photographerContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/calendar");
-  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked TimeWhat you offerPhotography");
+  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeWhat you offerPhotography");
   await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
