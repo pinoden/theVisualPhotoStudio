@@ -102,7 +102,7 @@ describe("cancelling", () => {
     expect((await world.emails("booking_cancelled"))[0].body).toContain("is on its way to your card");
     const [followUp] = await world.emails("refund_not_yet");
     expect(followUp.toEmail).toBe("jane@example.com");
-    expect(followUp.subject).toBe(`Your refund for booking ${booked.ref}`);
+    expect(followUp.subject).toBe(`Refund update for booking ${booked.ref}`);
     expect(followUp.body).toContain(
       `About your cancelled booking ${booked.ref}: A refund of $167.20 is due to your card ($8.80 processing fee kept), and has not reached it yet: the studio has been told, and will see that it does.`,
     );
@@ -505,7 +505,7 @@ describe("a late cancellation's credit code (the owner, 2026-11-28)", () => {
     expect(world.refundCalls).toHaveLength(0);
     const code = (await codeOf(booked.ref))!;
     expect(code).toMatchObject({ kind: "amount", value: 17600, email: "jane@example.com", photographyOnly: false });
-    expect(code.code).toMatch(/^CREDIT-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(code.code).toMatch(/^[A-Z]{1,3}-CC-\d{4}(-\d+)?$/);
     // Booked for a weekday: the code is for weekdays (question 92).
     expect(code.bookingDays).toEqual({ from: null, until: null, weekdays: [1, 2, 3, 4, 5], notOnSpecialDates: true });
     expect(done.message).toContain(`Your code is ${code.code}, valid until`);
@@ -625,7 +625,7 @@ describe("the reschedule code", () => {
     const row = await bookingRow(booked.ref);
 
     const result = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
-    expect(result.code).toMatch(/^MOVE-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(result.code).toMatch(/^[A-Z]{1,3}-RS-\d{4}(-\d+)?$/);
     expect(result.valueCents).toBe(17600);
     expect(result.expiresAt).toEqual(daysAfter(NOW, 90));
 
@@ -966,7 +966,7 @@ describe("the owner", () => {
     expectOk(await ownerCancelBooking(world.db, booked.ref, { refundCents: 2000 }, world.manageDeps()));
     const [mail] = await world.emails("booking_cancelled");
     expect(mail.body).toContain(`Your booking ${booked.ref} on`);
-    expect(mail.body).toContain("has been cancelled by the studio.");
+    expect(mail.body).toContain("has been cancelled.\nThe studio cancelled it. Please contact us with any questions.");
     expect(mail.body).toContain("A refund of $20 is on its way to your card.");
     expect(mail.body).toContain("The code you used for this booking can be used again.");
     expect(mail.body).toContain("Please contact us with any questions.");

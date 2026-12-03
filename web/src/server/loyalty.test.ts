@@ -69,7 +69,7 @@ describe("earning a free hour", () => {
       usedCount: 0,
       originBookingId: fifth.id, // the visit that completed the five
     });
-    expect(code.code).toMatch(/^THANKS-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(code.code).toMatch(/^[A-Z]{1,3}-LR-\d{4}(-\d+)?$/);
     expect(code.expiresAt).toEqual(daysAfter(evening(DAYS[4]), 90)); // the owner's answer of 2026-11-15: 90 days
 
     const [mail] = await world.emails("loyalty_code");

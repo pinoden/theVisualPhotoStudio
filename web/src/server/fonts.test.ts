@@ -52,7 +52,7 @@ describe("adding a font of one's own", () => {
     expect(await addFont(world.db, owner, { ...HORIZON, holdsLicence: false }, NOW)).toMatchObject({ ok: false });
     expect(await addFont(world.db, owner, { ...HORIZON, licence: "  " }, NOW)).toMatchObject({ ok: false });
     const refused = await addFont(world.db, owner, { ...HORIZON, licence: "" }, NOW);
-    expect(!refused.ok && refused.message).toContain("A font may only be on a website with a licence for that.");
+    expect(!refused.ok && refused.message).toContain("A font can only be used on a website with a license that allows it.");
     expect(await addFont(world.db, owner, { ...HORIZON, name: "" }, NOW)).toMatchObject({ ok: false, message: "Give the font its name." });
     expect(await addFont(world.db, owner, { ...HORIZON, group: "wingdings" }, NOW)).toMatchObject({ ok: false });
     expect(await listFonts(world.db, owner)).toEqual([]);

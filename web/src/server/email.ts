@@ -60,17 +60,29 @@ async function composed(db: DbLike, message: QueuedEmail): Promise<{ subject: st
   return { subject: fill(text.subject), body: fill(text.body) };
 }
 
+/** A booking's reference standing alone in a text: VS- and six letters or digits (a code such as VS-AB12-CD34 is not one). */
+const BOOKING_REF = /\bVS-[0-9A-Z]{6}(?![0-9A-Z-])/;
+
+/** The booking an email is about: its template's reference, or the first reference in its subject or text. */
+function bookingRefOf(message: QueuedEmail, text: { subject: string; body: string }): string | null {
+  const given = message.template?.parts.reference;
+  if (given && BOOKING_REF.test(given)) return BOOKING_REF.exec(given)![0];
+  return BOOKING_REF.exec(text.subject)?.[0] ?? BOOKING_REF.exec(text.body)?.[0] ?? null;
+}
+
 /** Queue a message. Answers its id, with which it can be replaced while it waits (`replaceQueuedEmail`). */
 export async function queueEmail(db: DbLike, message: QueuedEmail): Promise<string> {
   // One the owners switched off is not written at all (item 17 of the Website Fixes of 2026-11-30): "" for its id.
   const key = message.template?.key ?? (isTemplateKey(message.kind) ? message.kind : null);
   if (key && SWITCHABLE_EMAILS.has(key) && (await loadEmailsOff(db)).includes(key)) return "";
+  const text = await composed(db, message);
   const [row] = await db
     .insert(emailOutbox)
     .values({
       toEmail: message.to.trim().toLowerCase(),
       replyTo: message.replyTo?.trim().toLowerCase() || null,
-      ...(await composed(db, message)),
+      ...text,
+      bookingRef: bookingRefOf(message, text),
       kind: message.kind,
       expiresAt: message.expiresAt ?? null,
     })
@@ -99,15 +111,17 @@ export function reviewRequestEmail(input: { email: string; name: string; ref: st
  * queued one is already being sent, or was sent.
  */
 export async function replaceQueuedEmail(db: DbLike, id: string, message: QueuedEmail): Promise<boolean> {
+  const text = await composed(db, message);
   const replaced = await db
     .update(emailOutbox)
-    .set({ ...(await composed(db, message)), kind: message.kind })
+    .set({ ...text, bookingRef: bookingRefOf(message, text), kind: message.kind })
     .where(and(eq(emailOutbox.id, id), isNull(emailOutbox.sentAt), eq(emailOutbox.attempts, 0)))
     .returning({ id: emailOutbox.id });
   return replaced.length > 0;
 }
 
-export type SendResult = { ok: true } | { ok: false; error: string };
+/** `id`: the email service's own id for the message, when it gives one (Resend does). */
+export type SendResult = { ok: true; id?: string } | { ok: false; error: string };
 
 export interface EmailTransport {
   name: string;
@@ -141,7 +155,10 @@ export function resendTransport(config: { apiKey: string; from: string }): Email
             ...(message.replyTo ? { reply_to: message.replyTo } : {}),
           }),
         });
-        if (response.ok) return { ok: true };
+        if (response.ok) {
+          const answer = (await response.json().catch(() => null)) as { id?: unknown } | null;
+          return typeof answer?.id === "string" ? { ok: true, id: answer.id } : { ok: true };
+        }
         const detail = await response.text().catch(() => "");
         return { ok: false, error: `HTTP ${response.status} ${detail.slice(0, 300)}` };
       } catch (error) {
@@ -219,7 +236,7 @@ export async function deliverPendingEmails(
       ...(claimed.replyTo ? { replyTo: claimed.replyTo } : {}),
     });
     if (result.ok) {
-      await db.update(emailOutbox).set({ sentAt: now, error: null }).where(eq(emailOutbox.id, row.id));
+      await db.update(emailOutbox).set({ sentAt: now, error: null, providerId: result.id ?? null }).where(eq(emailOutbox.id, row.id));
       sent++;
     } else {
       await db.update(emailOutbox).set({ error: result.error }).where(eq(emailOutbox.id, row.id));
@@ -408,7 +425,7 @@ export function bookingMovedEmail(input: {
         ? `. To move it again, ask the studio: each further move costs ${money(asked.againFeeCents!)}.`
         : ", and it cannot be moved again online.";
   return written(
-    "booking_moved",
+    "booking_updated",
     { to: input.to, kind: "booking_moved" },
     {
       name: input.name,
@@ -416,7 +433,8 @@ export function bookingMovedEmail(input: {
       studios: input.studios,
       when: input.now,
       duration: input.duration,
-      old_time: input.was,
+      addons_line: "",
+      before: input.was,
       reschedule_note: asked
         ? `As you asked for this change, it counts as a reschedule under the rental terms: if the booking is cancelled now, it is not refunded${again}`
         : "",
@@ -439,7 +457,7 @@ export function bookingChangedEmail(input: {
   priceNote: string;
 }): QueuedEmail {
   return written(
-    "booking_changed",
+    "booking_updated",
     { to: input.to, kind: "booking_changed" },
     {
       name: input.name,
@@ -447,9 +465,10 @@ export function bookingChangedEmail(input: {
       studios: input.studios,
       when: input.when,
       duration: input.duration,
-      addons: input.addons,
+      addons_line: `Add-ons and extra guests: ${input.addons}`,
       before: input.before,
       price_note: input.priceNote,
+      reschedule_note: "",
     },
   );
 }
@@ -507,9 +526,16 @@ export function cancellationEmail(input: {
     : [];
   const outcome = [...(input.refund ? [refundSentence(input.refund)] : []), ...input.lines];
   return written(
-    input.byStudio ? "booking_cancelled_by_studio" : "booking_cancelled",
+    "booking_cancelled",
     { to: input.to, kind: "booking_cancelled" },
-    { name: input.name, reference: input.ref, when: input.when, outcome: outcome.join("\n"), pet_credit: petCredit.join("\n") },
+    {
+      name: input.name,
+      reference: input.ref,
+      when: input.when,
+      by_studio: input.byStudio ? "The studio cancelled it. Please contact us with any questions." : "",
+      outcome: outcome.join("\n"),
+      pet_credit: petCredit.join("\n"),
+    },
   );
 }
 
@@ -519,9 +545,13 @@ export function cancellationEmail(input: {
  */
 export function refundNotYetEmail(input: { to: string; name: string; ref: string; cents: number; feeCents: number }): QueuedEmail {
   return written(
-    "refund_not_yet",
+    "refund_update",
     { to: input.to, kind: "refund_not_yet" },
-    { name: input.name, reference: input.ref, refund: refundSentence({ cents: input.cents, feeCents: input.feeCents, state: "not_yet" }) },
+    {
+      name: input.name,
+      reference: input.ref,
+      refund: `About your cancelled booking ${input.ref}: ${refundSentence({ cents: input.cents, feeCents: input.feeCents, state: "not_yet" })}`,
+    },
   );
 }
 
@@ -536,9 +566,17 @@ export function petCreditEmail(input: {
   bookUrl: string;
 }): QueuedEmail {
   return written(
-    "pet_credit",
+    "studio_credit",
     { to: input.to, kind: "pet_credit" },
-    { name: input.name, reference: input.ref, amount: money(input.cents), code: input.code, valid_until: input.expires, book_link: input.bookUrl },
+    {
+      name: input.name,
+      reference: input.ref,
+      reason: `Your pet did not come to booking ${input.ref}, so the pet fee of ${money(input.cents)} is returned to you as studio credit.`,
+      amount: money(input.cents),
+      code: input.code,
+      valid_until: input.expires,
+      book_link: input.bookUrl,
+    },
   );
 }
 
@@ -597,9 +635,9 @@ export function codeRefundEmail(input: {
         : ". That code can no longer be used.";
   const notYet = !input.byHand && input.state === "not_yet" ? ` The refund has not reached your card yet: ${REFUND_NOT_YET}` : "";
   return written(
-    "reschedule_code_refund",
+    "refund_update",
     { to: input.to, kind: "reschedule_code_refund" },
-    { name: input.name, reference: input.ref, code: input.code, refund: `${what} for booking ${input.ref} came off your reschedule code ${input.code}${left}${notYet}` },
+    { name: input.name, reference: input.ref, refund: `${what} for booking ${input.ref} came off your reschedule code ${input.code}${left}${notYet}` },
   );
 }
 
@@ -615,12 +653,11 @@ export function latePaymentEmail(input: { to: string; name: string; ref: string;
       ? "so it is refunded to your card in full. Banks usually show a refund within 5 to 10 business days."
       : `so it is due back to your card in full. It has not reached your card yet: ${REFUND_NOT_YET}`;
   return written(
-    input.state === "sent" ? "late_payment_refunded" : "late_payment_due",
+    "refund_update",
     { to: input.to, kind: "late_payment_refunded" },
     {
       name: input.name,
       reference: input.ref,
-      amount: money(input.amountCents),
       // "Recorded": a payment the processor could not tell the site about at the time may have been made before.
       refund: `Your payment of ${money(input.amountCents)} through the payment link for booking ${input.ref} was recorded after the booking ${ended}, ${back}`,
     },

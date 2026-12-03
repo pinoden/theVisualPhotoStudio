@@ -145,7 +145,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
             </>
           )}
           <dt>Account</dt>
-          <dd>{customer.hasAccount ? "Has signed in to their account." : "Has never signed in. They can at any time, with this email address."}</dd>
+          <dd>{customer.hasAccount ? "Has signed in to their account." : "Has never signed in. They can sign in any time with this email address."}</dd>
         </dl>
         {!known && (
           <p className="field-error" style={{ marginBottom: 0 }}>
@@ -169,7 +169,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
                 <dd>{customer.standing.days.length}</dd>
               </div>
               <div>
-                <dt>Added or taken by hand</dt>
+                <dt>Added or removed by staff</dt>
                 <dd>{customer.standing.adjustment > 0 ? `+${customer.standing.adjustment}` : customer.standing.adjustment}</dd>
               </div>
               <div>
@@ -179,8 +179,8 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
             </dl>
             {customer.stampsCountedFrom && (
               <p style={{ fontSize: ".85rem" }}>
-                Stamps are counted from {formatInstant(new Date(customer.stampsCountedFrom))}, when loyalty was switched on
-                again. Visits and changes from before that moment do not count. Free hours already sent stay valid.
+                Stamps count from {formatInstant(new Date(customer.stampsCountedFrom))}, when loyalty was turned back on.
+                Earlier visits and changes don&apos;t count. Free hours already sent still work.
               </p>
             )}
             {customer.standing.days.length > 0 && (
@@ -191,15 +191,15 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
           </>
         ) : (
           <p>
-            Loyalty is switched off in Settings, so no stamps are counted and none can be changed. Switching it on starts
-            every customer&apos;s stamps from that moment.
+            Loyalty is turned off in Settings, so stamps aren&apos;t counted and can&apos;t be changed. Turning it on starts
+            everyone&apos;s stamps over from that moment.
           </p>
         )}
 
         {correctLoyalty && customer.standing && (
         <form action={adjustStampsAction} className="payment-form">
           <input type="hidden" name="email" value={customer.email} />
-          <h4>Correct the stamps</h4>
+          <h4>Fix stamps</h4>
           <div className="admin-form-row">
             <div className="form-group">
               <label className="form-label" htmlFor="stamp-direction">
@@ -207,7 +207,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
               </label>
               <select id="stamp-direction" name="direction" className="form-control" defaultValue="add" required>
                 <option value="add">Add stamps</option>
-                <option value="take">Take stamps away</option>
+                <option value="take">Remove stamps</option>
               </select>
             </div>
             <div className="form-group">
@@ -237,22 +237,22 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
             </button>
           </div>
           <p style={{ fontSize: ".78rem", margin: ".5rem 0 0" }}>
-            For a visit the site never counted, or a stamp given by mistake. The visits themselves are not touched, and
-            the change is recorded with your address and your reason. Stamps that complete a free hour send it to the
-            customer at once.
+            Use this for a visit that wasn&apos;t counted or a stamp given by mistake. The visits stay as they are, and the
+            change is saved with your email and reason. If the stamps complete a free hour, the client gets it right
+            away.
           </p>
         </form>
         )}
 
         {customer.stampChanges.length > 0 && (
           <>
-            <h4>Changes made by hand</h4>
+            <h4>Changes made by staff</h4>
             <ul className="plain-list" style={{ fontSize: ".85rem" }}>
               {customer.stampChanges.map((change, index) => (
                 <li key={index}>
-                  {formatInstant(new Date(change.at))}: {count(Math.abs(change.stamps), "stamp")} {change.stamps > 0 ? "added" : "taken away"} by{" "}
+                  {formatInstant(new Date(change.at))}: {count(Math.abs(change.stamps), "stamp")} {change.stamps > 0 ? "added" : "removed"} by{" "}
                   {change.actor}. {change.reason}
-                  {customer.stampsCountedFrom && new Date(change.at) < new Date(customer.stampsCountedFrom) && " (Before loyalty started again: not counted.)"}
+                  {customer.stampsCountedFrom && new Date(change.at) < new Date(customer.stampsCountedFrom) && " (Before loyalty was turned back on: not counted.)"}
                 </li>
               ))}
             </ul>
@@ -263,7 +263,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
       <div className="admin-card" id="rewards">
         <h3>Rewards</h3>
         {customer.rewards.length === 0 ? (
-          <p>No reward yet.{viewer.role === "owner" && " A free hour can be handed out under Codes."}</p>
+          <p>No reward yet.{viewer.role === "owner" && " You can give a free hour under Codes."}</p>
         ) : (
           <ul className="reward-list">
             {customer.rewards.map((reward) => (
@@ -293,7 +293,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
                     <input type="hidden" name="email" value={customer.email} />
                     <input type="hidden" name="codeId" value={reward.id} />
                     <label className="form-label" htmlFor={`cancel-${reward.id}`}>
-                      Why it is cancelled
+                      Reason for canceling
                     </label>
                     <input id={`cancel-${reward.id}`} name="reason" className="form-control" minLength={REASON_MIN} maxLength={REASON_MAX} required />
                     <button type="submit" className="btn btn-outline btn-small">
@@ -306,11 +306,11 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
                     <input type="hidden" name="email" value={customer.email} />
                     <input type="hidden" name="codeId" value={reward.id} />
                     <label className="form-label" htmlFor={`restore-${reward.id}`}>
-                      Why it is given back
+                      Reason for restoring
                     </label>
                     <input id={`restore-${reward.id}`} name="reason" className="form-control" minLength={REASON_MIN} maxLength={REASON_MAX} required />
                     <button type="submit" className="btn btn-outline btn-small">
-                      Give this reward back
+                      Restore this reward
                     </button>
                   </form>
                 )}
@@ -320,11 +320,11 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
         )}
         {customer.rewardChanges.length > 0 && (
           <>
-            <h4>Changes made by hand</h4>
+            <h4>Changes made by staff</h4>
             <ul className="plain-list" style={{ fontSize: ".85rem" }}>
               {customer.rewardChanges.map((change, index) => (
                 <li key={index}>
-                  {formatInstant(new Date(change.at))}: {change.code ?? "A reward"} {change.kind === "reward_cancelled" ? "cancelled" : "given back"} by{" "}
+                  {formatInstant(new Date(change.at))}: {change.code ?? "A reward"} {change.kind === "reward_cancelled" ? "cancelled" : "restored"} by{" "}
                   {change.actor}. {change.reason}
                 </li>
               ))}
@@ -342,7 +342,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
                 <tr>
                   <th>Code</th>
                   <th>Worth</th>
-                  <th>State</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -469,7 +469,7 @@ function AccessLog({ views, total, years }: { views: CustomerView[]; total: numb
         see this list.
       </p>
       {views.length === 0 ? (
-        <p style={{ marginBottom: 0 }}>Nobody had opened them before this visit, which shows here from the next one.</p>
+        <p style={{ marginBottom: 0 }}>No one has opened them before. Your visit will show here next time.</p>
       ) : (
         <>
           <ul className="access-log">

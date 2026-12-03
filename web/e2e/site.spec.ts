@@ -588,7 +588,7 @@ test("a customer signs in, sees their booking, and turns it into a reschedule co
   await card.getByRole("button", { name: "Yes, release it and send my code" }).click();
   await expect(byText(card, /Your code is worth \$115 .* The code is for a booking on a weekday/)).toBeVisible();
   rescheduleCode = (await card.locator(".booking-ref").innerText()).trim();
-  expect(rescheduleCode).toMatch(/^MOVE-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  expect(rescheduleCode).toMatch(/^[A-Z]{1,3}-RS-\d{4}(-\d+)?$/);
   await shot(page, "10-reschedule-code");
 
   const mail = await latestEmail(page, "reschedule_code", jane.email);
@@ -729,7 +729,7 @@ test("a code only works for the person it was sent to", async ({ page }) => {
 
 test("cancelling a week or more ahead refunds the card automatically", async ({ page }) => {
   await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date: FAR, duration: "1 hr", time: "10:00 AM", customer: bob });
-  await confirmAndGetRef(page, "Confirm & pay $68");
+  const ref = await confirmAndGetRef(page, "Confirm & pay $68");
 
   await page.getByRole("button", { name: "Cancel booking" }).click();
   await expect(
@@ -740,8 +740,13 @@ test("cancelling a week or more ahead refunds the card automatically", async ({ 
   await expect(byText(page, "Your booking is cancelled. You will be refunded $64.60 to your card. The 5% processing fee ($3.40) is not refundable.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Booking Cancelled" })).toBeVisible();
 
-  const toOwner = await latestEmail(page, "owner_refund_notice", OWNER);
-  expect(toOwner.body).toContain("An automatic refund of $64.60 was sent");
+  // The client is told; the owners are not emailed about a refund that went through (question 162: routine refunds
+  // show in the admin, and that email is off until an owner switches it on under Emails).
+  expect((await latestEmail(page, "booking_cancelled", bob.email)).body).toContain(ref);
+  const outbox = await page.context().newPage();
+  await outbox.goto("/dev/outbox");
+  await expect(outbox.locator(".admin-card", { hasText: `To ${OWNER} · owner_refund_notice` }).filter({ hasText: ref })).toHaveCount(0);
+  await outbox.close();
 });
 
 test("a pet fee is not refunded to the card: it comes back as studio credit", async ({ page }) => {
@@ -773,7 +778,7 @@ test("a pet fee is not refunded to the card: it comes back as studio credit", as
   ).toBeVisible();
   const mail = await latestEmail(page, "booking_cancelled", bob.email);
   expect(mail.body).toContain("The pet fee of $40 is not refunded to a card. It is returned to you as studio credit:");
-  const petCode = /Code: (PET-[0-9A-Z]{4}-[0-9A-Z]{4})/.exec(mail.body)?.[1];
+  const petCode = /Code: ([A-Z]{1,3}-SC-\d{4}(?:-\d+)?)/.exec(mail.body)?.[1];
   expect(petCode).toBeTruthy();
 
   // The credit pays for part of his next booking: Studio Paris for an hour is $68, so $28 is left to pay.
@@ -1028,6 +1033,11 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   }
   await shot(page, "17c2-calendar-popup");
   expect(await accessibilityProblems(page), "an appointment's pop-up over the calendar").toEqual([]);
+  // The emails about it, collapsed until asked for (the owners, 2026-12-03: "Show All Emails Sent").
+  const sentEmails = popup.locator("details.appt-emails");
+  await expect(sentEmails.locator("li").first()).toBeHidden();
+  await sentEmails.locator("summary", { hasText: /^Show All Emails Sent \(\d+\)$/ }).click();
+  await expect(sentEmails.locator("li", { hasText: "Booking confirmed" })).toContainText(`To ${bob.email}`);
   // Escape closes it, back to the calendar as it was.
   await page.keyboard.press("Escape");
   await expect(popup).toHaveCount(0);
@@ -1065,7 +1075,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(page.getByRole("heading", { name: "Bob Brown", level: 1 })).toBeVisible();
   await expect(onScreen(page.locator(".admin-card h3 .status-badge"))).toHaveText("Rescheduled");
   await expect(page.getByRole("row", { name: /Confirmed → Rescheduled/ })).toContainText("Moved from");
-  expect((await latestEmail(page, "booking_moved", bob.email)).body).toContain("New time: ");
+  expect((await latestEmail(page, "booking_moved", bob.email)).body).toContain("Your booking at ");
   await shot(page, "17f-appointment-moved");
   // "Edit" led the owner to the form that changes it (item 5; "Editing price is for owner only", 2026-11-23): an extra
   // guest costs more, the rest is to pay, the client is emailed; taken away again, the booking is as it was.
@@ -1163,7 +1173,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(byLabel(page, "Booking reference")).toHaveValue(appointmentPath.split("/").at(-1)!);
   await page.getByRole("button", { name: "Issue studio credit" }).click();
   await expect(page).toHaveURL((url) => url.pathname === appointmentPath);
-  await expect(byText(page, /The pet fee of \$40 is now studio credit\. The client has been emailed the code PET-/)).toBeVisible();
+  await expect(byText(page, /The pet fee of \$40 is now studio credit\. The client has been emailed the code [A-Z]{1,3}-SC-\d{4}/)).toBeVisible();
   await expect(byText(page, /was returned as studio credit, code/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to Codes" })).toHaveCount(0);
   expect((await latestEmail(page, "pet_credit", jane.email)).body).toContain("the pet fee of $40 is returned to you as studio credit");
@@ -1726,7 +1736,7 @@ test("one pair of angel wings is booked once for any overlapping time, and the o
 
   // The owners see who has them reserved.
   await page.goto("/admin/props");
-  const card = onScreen(page.locator(".admin-card", { hasText: "Reserved from now on" }).filter({ hasText: "Angel wings" }));
+  const card = onScreen(page.locator(".admin-card", { hasText: "Upcoming reservations" }).filter({ hasText: "Angel wings" }));
   await expect(card).toContainText("Wynn Wings");
   await expect(card).toContainText("10:00 AM - 11:00 AM");
   expect(await accessibilityProblems(page), "Props & Resources").toEqual([]);
@@ -2212,7 +2222,7 @@ test("a client buys a membership, gets its code, sees it in their account and ca
   await page.getByRole("button", { name: "Pay $300 and join" }).click();
   await expect(page.getByRole("heading", { name: "Welcome! Your membership has started." })).toBeVisible();
   const code = (await onScreen(page.locator(".copy-code-text")).innerText()).trim();
-  expect(code).toMatch(/^MEMBER-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  expect(code).toMatch(/^[A-Z]{1,3}-MB-\d{4}(-\d+)?$/);
   const welcome = await latestEmail(page, "membership_started", max.email);
   expect(welcome.subject).toBe("Your membership: Studio Paris, 5 hours a month");
   expect(welcome.body).toContain(`Your membership code: ${code}`);
@@ -2456,7 +2466,7 @@ test("a booking made with a discount code is moved without paying the discount a
   await page.getByRole("button", { name: "Yes, release it and send my code" }).click();
   await expect(byText(page, /Your code is worth \$68 /)).toBeVisible();
   const moveCode = (await onScreen(page.locator(".notice .booking-ref")).innerText()).trim();
-  expect(moveCode).toMatch(/^MOVE-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  expect(moveCode).toMatch(/^[A-Z]{1,3}-RS-\d{4}(-\d+)?$/);
 
   // The same booking a week later costs nothing more.
   await bookStudioFirstToPayment(page, {
@@ -2663,7 +2673,7 @@ test("the owners look a customer up, see what they paid, and correct their stamp
     byText(page, "5 stamps added. The customer now has 5 stamps. That completed 1 free hour, emailed to the customer just now."),
   ).toBeVisible();
   await expect(rewards.locator("li.reward")).toHaveCount(4);
-  await expect(rewards.locator("li.reward", { hasText: /THANKS-/ })).toContainText("Available");
+  await expect(rewards.locator("li.reward", { hasText: /[A-Z]-LR-\d{4}/ })).toContainText("Available");
   await expect(onScreen(page.locator("#loyalty"))).toContainText(`5 stamps added by ${FIFTH_OWNER}. Five visits on the old booking system`);
   const earned = await latestEmail(page, "loyalty_code", jane.email);
   expect(earned.subject).toBe("You have earned a free hour in the studio");
@@ -2675,16 +2685,16 @@ test("the owners look a customer up, see what they paid, and correct their stamp
 
   // The free hour that was handed out once too often is cancelled, with a reason, and then given back.
   const spare = rewards.locator("li.reward", { hasText: freeHourCodes[2] });
-  await byLabel(spare, "Why it is cancelled").fill("Handed out once too often");
+  await byLabel(spare, "Reason for canceling").fill("Handed out once too often");
   await spare.getByRole("button", { name: "Cancel this reward" }).click();
   await expect(byText(page, `Reward ${freeHourCodes[2]} cancelled. It can no longer be used, and the customer sees it as Canceled.`)).toBeVisible();
   await expect(spare).toContainText("Canceled");
-  await byLabel(spare, "Why it is given back").fill("It was the right number after all");
-  await spare.getByRole("button", { name: "Give this reward back" }).click();
-  await expect(byText(page, `Reward ${freeHourCodes[2]} given back.`)).toBeVisible();
+  await byLabel(spare, "Reason for restoring").fill("It was the right number after all");
+  await spare.getByRole("button", { name: "Restore this reward" }).click();
+  await expect(byText(page, `Reward ${freeHourCodes[2]} restored.`)).toBeVisible();
   await expect(spare).toContainText("Available");
   await expect(rewards).toContainText(`${freeHourCodes[2]} cancelled by ${FIFTH_OWNER}. Handed out once too often`);
-  await expect(rewards).toContainText(`${freeHourCodes[2]} given back by ${FIFTH_OWNER}. It was the right number after all`);
+  await expect(rewards).toContainText(`${freeHourCodes[2]} restored by ${FIFTH_OWNER}. It was the right number after all`);
 
   // From an appointment, the client's name leads to this page.
   await onScreen(page.locator("#appointments")).getByRole("link").first().click();
@@ -2707,7 +2717,7 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, "Settings saved.")).toBeVisible();
   await page.goto(janesPage);
-  await expect(onScreen(page.locator("#loyalty"))).toContainText("Loyalty is switched off in Settings, so no stamps are counted and none can be changed.");
+  await expect(onScreen(page.locator("#loyalty"))).toContainText("Loyalty is turned off in Settings, so stamps aren't counted and can't be changed.");
   await page.goto("/admin/settings");
   await expect(loyaltySwitch).not.toBeChecked();
   await expect(byText(page, /Stamps count from/)).toHaveCount(0);
@@ -2722,12 +2732,12 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await expect(loyaltySwitch).toBeChecked();
   await page.goto(janesPage);
   const loyalty = onScreen(page.locator("#loyalty"));
-  await expect(loyalty).toContainText("when loyalty was switched on again");
+  await expect(loyalty).toContainText("when loyalty was turned back on");
   await expect(loyalty.locator(".stamp-facts div", { hasText: "Stamps in all" })).toContainText("0");
   // The five stamps added before are still on record, marked as not counted, and her free hours are as they were.
-  await expect(loyalty).toContainText("Five visits on the old booking system (Before loyalty started again: not counted.)");
+  await expect(loyalty).toContainText("Five visits on the old booking system (Before loyalty was turned back on: not counted.)");
   await expect(rewards.locator("li.reward")).toHaveCount(4);
-  await expect(rewards.locator("li.reward", { hasText: /THANKS-/ })).toContainText("Available");
+  await expect(rewards.locator("li.reward", { hasText: /[A-Z]-LR-\d{4}/ })).toContainText("Available");
 
   // Who opened her records, for the owners (question 27): this page, once however often it was opened since, and the
   // file of the year downloaded above.
@@ -2821,7 +2831,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
-  await expect(pat.getByRole("heading", { name: "Sessions on sale" })).toHaveCount(0);
+  await expect(pat.getByRole("heading", { name: "Sessions offered" })).toHaveCount(0);
   await openNotFound(pat, "/admin/content");
   await photographerContext.close();
 });
@@ -2961,13 +2971,13 @@ test("a client without a photographer books a session, and the photographer cann
   await page.goto("/book");
   await expect(page.getByRole("complementary", { name: "Want reels or stories made for you?" })).toHaveCount(0);
   await page.goto("/admin/content");
-  await expect(page.locator("#sessions-on-sale")).toContainText("No content creation session is on sale yet");
-  const sale = page.getByRole("form", { name: "Put a session on sale" });
+  await expect(page.locator("#sessions-on-sale")).toContainText("No content creation session is offered yet");
+  const sale = page.getByRole("form", { name: "Add a session" });
   await byLabel(sale, "Studio").selectOption({ label: "Studio Paris" });
   await byLabel(sale, "Length").selectOption("60");
   await byLabel(sale, "Price ($)").fill("150");
   await byLabel(sale, "Includes").fill("3 reels and 5 stories");
-  await sale.getByRole("button", { name: "Put on sale" }).click();
+  await sale.getByRole("button", { name: "Add session" }).click();
   await expect(byText(page, "Session put on sale. Clients can book it on /book/content now.")).toBeVisible();
   expect(await accessibilityProblems(page), "Admin → Content Creation").toEqual([]);
 
@@ -3312,13 +3322,15 @@ test("the owners list their equipment beside the paid add-ons, staff add an add-
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
 
-  // Leaving, she books her next visit with the team on the iPad: a tap on a free time of the calendar opens the booking
-  // with the studio, the day and the time chosen, an hour long (the owner, 2026-12-01: "easy to add a new appointment
-  // through the calendar with only touchpad").
+  // Leaving, she books her next visit with the team on the iPad. A free time of the calendar is no longer a place to tap
+  // (the owners, 2026-12-03: it "interferes with scrolling"); New booking opened with the studio, the day and the time
+  // chosen still starts there, an hour long.
   const next = dateAhead(167);
   await page.goto(`/admin/calendar?view=day&date=${next}&studio=blanche`);
-  await page.getByRole("link", { name: /^New booking in Studio Blanche, .*, 11:00 AM$/ }).click();
-  await expect(page).toHaveURL(/\/admin\/calendar\/new\?.*start=660/);
+  await expect(page.getByRole("link", { name: /^New booking in / })).toHaveCount(0);
+  await page.getByRole("link", { name: "New booking", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/calendar/new\\?date=${next}&studio=`));
+  await page.goto(`${page.url()}&start=660`);
   await expect(page.getByRole("heading", { name: "2. Time and client" })).toBeVisible();
   await expect(byLabel(page, "Free start times")).toHaveValue("660");
   await expect(byLabel(page, "Length")).toHaveValue("60");

@@ -169,7 +169,7 @@ async function Library({ searchParams }: Pick<PageProps<"/admin/website/media">,
                       What the picture shows
                     </label>
                     <input id={`alt-${item.id}`} name="alt" className="form-control" maxLength={MEDIA_LIMITS.alt} defaultValue={item.alt} />
-                    <div className="editor-hint">For someone who cannot see it, and for search engines.</div>
+                    <div className="editor-hint">For people who can&apos;t see it, and for search engines.</div>
                   </div>
                   <div className="form-group">
                     <label className="form-label" htmlFor={`caption-${item.id}`}>

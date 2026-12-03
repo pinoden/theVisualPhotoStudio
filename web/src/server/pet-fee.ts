@@ -98,7 +98,7 @@ export async function studioRefundableCents(
  */
 export async function issuePetCredit(
   tx: DbLike,
-  booking: Pick<BookingRow, "id" | "ref" | "customerEmail">,
+  booking: Pick<BookingRow, "id" | "ref" | "customerEmail" | "customerName">,
   cents: number,
   deps: { now: Date; validDays: number },
 ): Promise<{ code: string; expiresAt: Date } | null> {
@@ -109,6 +109,7 @@ export async function issuePetCredit(
     value: cents,
     source: "pet_fee",
     email: booking.customerEmail,
+    holderName: booking.customerName,
     expiresAt,
     maxUses: 1_000_000, // limited by the money left on it, not by a count
     originBookingId: booking.id,

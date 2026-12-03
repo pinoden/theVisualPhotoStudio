@@ -45,7 +45,7 @@ function State({ state }: { state: EditingState<unknown> }) {
       </p>
     );
   }
-  return <p className="website-state">As the site was built. Nothing has been changed here yet.</p>;
+  return <p className="website-state">As originally built. Nothing has been changed yet.</p>;
 }
 
 /**
@@ -123,7 +123,7 @@ async function Website({ searchParams }: Pick<PageProps<"/admin/website">, "sear
         {design && (
           <section className="admin-card" aria-labelledby="website-design">
             <h3 id="website-design">Design</h3>
-            <p>Colours, fonts, the size and weight of headings and text, buttons and spacing, for the whole website.</p>
+            <p>Colors, fonts, the size and weight of headings and text, buttons and spacing, for the whole website.</p>
             <State state={design} />
             <Link href="/admin/website/design" className="btn btn-dark btn-small">
               Edit the design
@@ -145,7 +145,7 @@ async function Website({ searchParams }: Pick<PageProps<"/admin/website">, "sear
         )}
         <section className="admin-card" aria-labelledby="website-pictures">
           <h3 id="website-pictures">Pictures</h3>
-          <p>The media library: every picture the website can show, each described once. Collections put pictures in sets, with dates if they are seasonal.</p>
+          <p>The media library: every picture the website can show, each with its description. Collections group pictures into sets, with dates for seasonal ones.</p>
           <p className="website-state">
             {count(pictures?.length ?? 0, "picture")}
             {undescribed > 0 && (
@@ -162,7 +162,7 @@ async function Website({ searchParams }: Pick<PageProps<"/admin/website">, "sear
         {fonts && (
           <section className="admin-card" aria-labelledby="website-fonts">
             <h3 id="website-fonts">Your fonts</h3>
-            <p>A font of your own, such as a brand font, added as files. The design can then use it like a font of the library.</p>
+            <p>Upload your own font, such as a brand font. The design can then use it like any other font.</p>
             <p className="website-state">{fonts.length === 0 ? "None added yet." : `${count(fonts.length, "font")}: ${fonts.map((font) => font.name).join(", ")}.`}</p>
             <Link href="/admin/website/fonts" className="btn btn-dark btn-small">
               Open your fonts

@@ -33,19 +33,14 @@ export const TEMPLATE_KEYS = [
   "booking_confirmation",
   "booking_reminder",
   "review_request",
-  "booking_moved",
-  "booking_changed",
+  "booking_updated",
   "reschedule_code",
   "booking_cancelled",
-  "booking_cancelled_by_studio",
-  "refund_not_yet",
+  "refund_update",
   "payment_link",
   "payment_received",
   "reservation_lapsed",
-  "reschedule_code_refund",
-  "late_payment_refunded",
-  "late_payment_due",
-  "pet_credit",
+  "studio_credit",
   "loyalty_code",
   "login_code",
   "email_change_code",
@@ -79,9 +74,8 @@ export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
  * essentials, and always go.
  */
 export const SWITCHABLE_EMAILS: ReadonlySet<TemplateKey> = new Set<TemplateKey>([
-  "refund_not_yet",
+  "refund_update",
   "reservation_lapsed",
-  "reschedule_code_refund",
   "owner_hand_refund",
   "owner_refund_owed",
   "owner_refund_sent",
@@ -94,6 +88,24 @@ export const SWITCHABLE_EMAILS: ReadonlySet<TemplateKey> = new Set<TemplateKey>(
   "owner_membership_problem",
   "owner_membership_unfinished",
 ]);
+
+/**
+ * The template of an email by its kind, where the two differ: kinds kept apart for the site's own use that share one
+ * template since the owners had them combined (2026-12-03: "Booking Updated", "Refund Update", "Studio Credit Update").
+ */
+const TEMPLATE_OF_KIND: Readonly<Record<string, TemplateKey>> = {
+  booking_moved: "booking_updated",
+  booking_changed: "booking_updated",
+  refund_not_yet: "refund_update",
+  reschedule_code_refund: "refund_update",
+  late_payment_refunded: "refund_update",
+  pet_credit: "studio_credit",
+};
+
+/** The template an email of this kind is written from, or null for one written from none (a message of the site's). */
+export function templateOfKind(kind: string): TemplateKey | null {
+  return TEMPLATE_OF_KIND[kind] ?? (isTemplateKey(kind) ? kind : null);
+}
 
 export function isTemplateKey(value: string): value is TemplateKey {
   return (TEMPLATE_KEYS as readonly string[]).includes(value);
@@ -277,40 +289,46 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     ],
   },
   {
-    key: "booking_moved",
-    title: "Booking rescheduled by staff",
+    key: "booking_updated",
+    title: "Booking updated",
     group: "Rescheduling and cancellations",
-    when: "When staff reschedule a booking.",
-    subject: "Your booking {{reference}} has a new time",
+    when: "When staff reschedule a booking or change its studios, length, guests or add-ons.",
+    subject: "Your booking {{reference}} has been updated",
     body: lines(
       "Hi {{name}},",
       "",
-      "Your booking at {{studio_name}} has been moved.",
+      "Your booking at {{studio_name}} has been updated.",
       "",
       "Reference: {{reference}}",
       "Studio: {{studios}}",
-      "New time: {{when}} ({{duration}})",
-      "It was: {{old_time}}",
+      "When: {{when}} ({{duration}})",
+      "{{addons_line}}",
+      "Before: {{before}}",
       "",
       "{{price_note}}",
       "",
       "{{reschedule_note}}",
       "",
-      "The link in your confirmation email still opens this booking. If the new time does not suit you, please reply to this email or call us.",
+      "The link in your confirmation email still opens this booking. If the change does not suit you, please reply to this email or call us.",
       "",
       ...SIGN_OFF,
     ),
     parts: [
       ...CLIENT,
       STUDIOS,
-      { ...WHEN, label: "The new day and start time" },
+      WHEN,
       DURATION,
-      { key: "old_time", label: "The day and start time it had before", sample: "Fri, Dec 11, 2026, 2:00 PM" },
+      {
+        key: "addons_line",
+        label: "Its add-ons and extra guests now, after “Add-ons and extra guests:”",
+        only: "Only when its studios, length, guests or add-ons changed",
+        sample: "Add-ons and extra guests: Extra guest × 2",
+      },
+      { key: "before", label: "What it was before: its day and time, or its studios, length and add-ons", sample: "Fri, Dec 11, 2026, 2:00 PM" },
       {
         key: "price_note",
-        label:
-          "The booking's new total when its new day is priced differently (a weekday for a weekend, or the other way round), and what follows: what is still to pay, what is refunded, or what went back on the client's code",
-        only: "Only when the new day changed the price",
+        label: "Its new total, and what follows: what is still to pay, what is refunded, or what went back on the client's code",
+        only: "Only when the change changed the price",
         lines: true,
         required: true,
         sample: "Its new day is priced as a weekend day, so its total is now $190 instead of $176.\nStill to pay: $14, at the studio or with a payment link we email you.",
@@ -322,45 +340,6 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         required: true,
         sample:
           "As you asked for this change, it counts as a reschedule under the rental terms: if the booking is cancelled now, it is not refunded. To move it again, ask the studio: each further move costs $20.",
-      },
-    ],
-  },
-  {
-    key: "booking_changed",
-    title: "Booking changed by staff",
-    group: "Rescheduling and cancellations",
-    when: "When an owner changes a booking's studios, length, guests or add-ons.",
-    subject: "Your booking {{reference}} has changed",
-    body: lines(
-      "Hi {{name}},",
-      "",
-      "We have changed your booking at {{studio_name}}.",
-      "",
-      "Reference: {{reference}}",
-      "Studio: {{studios}}",
-      "When: {{when}} ({{duration}})",
-      "Add-ons and extra guests: {{addons}}",
-      "It was: {{before}}",
-      "",
-      "{{price_note}}",
-      "",
-      "The link in your confirmation email still opens this booking. If the change does not suit you, please reply to this email or call us.",
-      "",
-      ...SIGN_OFF,
-    ),
-    parts: [
-      ...CLIENT,
-      STUDIOS,
-      WHEN,
-      DURATION,
-      { key: "addons", label: "Its add-ons and extra guests now, or \"None\"", sample: "Extra guest × 2" },
-      { key: "before", label: "What it held before: its studios, length and add-ons", sample: "Studio Paris, 1 hour" },
-      {
-        key: "price_note",
-        label: "Its new total, and what follows: what is still to pay, what is refunded, or what went back on the client's code",
-        lines: true,
-        required: true,
-        sample: "Its total is now $136 instead of $68.\nStill to pay: $68, at the studio or with a payment link we email you.",
       },
     ],
   },
@@ -404,7 +383,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         sample:
           "You asked for this on Tuesday, January 12, 2027 at 11:00 AM. It waited until we could confirm with the card processor whether the payment link for this booking was paid.",
       },
-      { key: "code", label: "The reschedule code", required: true, sample: "MOVE-4K7P2X" },
+      { key: "code", label: "The reschedule code", required: true, sample: "SMI-RS-1203" },
       VALID_UNTIL,
       BOOK_LINK,
     ],
@@ -413,12 +392,13 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "booking_cancelled",
     title: "Booking canceled",
     group: "Rescheduling and cancellations",
-    when: "When a client cancels a booking online.",
+    when: "When a client cancels a booking online, or staff cancel it.",
     subject: "Booking cancelled: {{reference}}",
     body: lines(
       "Hi {{name}},",
       "",
       "Your booking {{reference}} on {{when}} has been cancelled.",
+      "{{by_studio}}",
       "",
       "{{outcome}}",
       "",
@@ -430,8 +410,15 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       ...CLIENT,
       WHEN,
       {
+        key: "by_studio",
+        label: "That the studio cancelled it, and to contact the studio with questions",
+        only: "Only when staff cancelled it",
+        sample: "The studio cancelled it. Please contact us with any questions.",
+      },
+      {
         key: "outcome",
         label: "What the cancellation does: the refund and when the card shows it, or why nothing is refunded, and any code given back",
+        only: "Only when there is a refund, or more to say about the money",
         lines: true,
         required: true,
         sample: "A refund of $167.20 is on its way to your card ($8.80 processing fee kept). Banks usually show it within 5 to 10 business days.",
@@ -443,64 +430,24 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         lines: true,
         required: true,
         sample:
-          "The pet fee of $25 is not refunded to a card. It is returned to you as studio credit:\n\nCode: PET-8M3Q2Z\nValid until: Thu, Mar 11, 2027, 10:00 AM\n\nBook at https://…/book and enter the code at checkout, with this email address. What you do not spend stays on the code.",
+          "The pet fee of $25 is not refunded to a card. It is returned to you as studio credit:\n\nCode: SMI-SC-1203\nValid until: Thu, Mar 11, 2027, 10:00 AM\n\nBook at https://…/book and enter the code at checkout, with this email address. What you do not spend stays on the code.",
       },
     ],
   },
   {
-    key: "booking_cancelled_by_studio",
-    title: "Booking canceled by staff",
-    group: "Rescheduling and cancellations",
-    when: "When staff cancel a booking.",
-    subject: "Booking cancelled: {{reference}}",
-    body: lines(
-      "Hi {{name}},",
-      "",
-      "Your booking {{reference}} on {{when}} has been cancelled by the studio.",
-      "",
-      "{{outcome}}",
-      "Please contact us with any questions.",
-      "",
-      "{{pet_credit}}",
-      "",
-      ...SIGN_OFF,
-    ),
-    parts: [
-      ...CLIENT,
-      WHEN,
-      {
-        key: "outcome",
-        label: "What the cancellation does: the refund the studio chose and when the card shows it, what was paid at the studio, and any code given back",
-        only: "Only when there is a refund, or more to say about the money",
-        lines: true,
-        required: true,
-        sample: "A refund of $176 is on its way to your card. Banks usually show it within 5 to 10 business days.",
-      },
-      {
-        key: "pet_credit",
-        label: "The pet fee, returned as studio credit: the code, until when it can be used, and how to use it",
-        only: "Only when the pet fee is returned as studio credit",
-        lines: true,
-        required: true,
-        sample:
-          "The pet fee of $25 is not refunded to a card. It is returned to you as studio credit:\n\nCode: PET-8M3Q2Z\nValid until: Thu, Mar 11, 2027, 10:00 AM\n\nBook at https://…/book and enter the code at checkout, with this email address. What you do not spend stays on the code.",
-      },
-    ],
-  },
-  {
-    key: "refund_not_yet",
-    title: "Refund delayed",
-    group: "Rescheduling and cancellations",
-    when: "When a refund promised in a cancellation email hasn't gone through.",
-    subject: "Your refund for booking {{reference}}",
-    body: lines("Hi {{name}},", "", "About your cancelled booking {{reference}}: {{refund}}", "", ...SIGN_OFF),
+    key: "refund_update",
+    title: "Refund update",
+    group: "Payments",
+    when: "When a refund hasn't reached the card yet, when a refund comes off a reschedule code, or when a payment made after a booking ended is refunded.",
+    subject: "Refund update for booking {{reference}}",
+    body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
     parts: [
       ...CLIENT,
       {
         key: "refund",
-        label: "The refund, and that the studio has been told it has not reached the card yet",
+        label: "The refund: how much, why, how it is given back, and whether it has reached the card yet",
         required: true,
-        sample: "A refund of $167.20 is due to your card ($8.80 processing fee kept), and has not reached it yet: the studio has been told, and will see that it does.",
+        sample: "A refund of $167.20 for your cancelled booking VS-7K2M9Q is due to your card ($8.80 processing fee kept), and has not reached it yet: the studio has been told, and will see that it does.",
       },
     ],
   },
@@ -581,74 +528,17 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     parts: [...CLIENT, WHEN, { key: "due", label: "What is still to pay", required: true, sample: "$176" }],
   },
   {
-    key: "reschedule_code_refund",
-    title: "Refund deducted from reschedule code",
-    group: "Payments",
-    when: "When staff refund a booking that was exchanged for a reschedule code. The refund is deducted from the code.",
-    subject: "A refund for booking {{reference}}",
-    body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
-    parts: [
-      ...CLIENT,
-      { key: "code", label: "The reschedule code", sample: "MOVE-4K7P2X" },
-      {
-        key: "refund",
-        label: "The refund, how it was given back, and what is left on the code",
-        required: true,
-        sample: "A refund of $50 to your card for booking VS-7K2M9Q came off your reschedule code MOVE-4K7P2X, which now has $126 left.",
-      },
-    ],
-  },
-  {
-    key: "late_payment_refunded",
-    title: "Late payment refunded",
-    group: "Payments",
-    when: "When a payment link is paid after its booking was canceled or rescheduled. The payment is refunded in full.",
-    subject: "Your payment for booking {{reference}} is refunded",
-    body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
-    parts: [
-      ...CLIENT,
-      // Not needed: {{refund}}, which this email cannot do without, states the payment.
-      { key: "amount", label: "The amount paid", sample: "$176" },
-      {
-        key: "refund",
-        label: "The payment, why it is refunded, and when the card shows it",
-        required: true,
-        sample:
-          "Your payment of $176 through the payment link for booking VS-7K2M9Q was recorded after the booking was cancelled, so it is refunded to your card in full. Banks usually show a refund within 5 to 10 business days.",
-      },
-    ],
-  },
-  {
-    key: "late_payment_due",
-    title: "Late payment refund delayed",
-    group: "Payments",
-    when: "Like “Late payment refunded”, when the refund hasn't gone through yet.",
-    subject: "Your payment for booking {{reference}} is due back to your card",
-    body: lines("Hi {{name}},", "", "{{refund}}", "", ...SIGN_OFF),
-    parts: [
-      ...CLIENT,
-      // Not needed: {{refund}}, which this email cannot do without, states the payment.
-      { key: "amount", label: "The amount paid", sample: "$176" },
-      {
-        key: "refund",
-        label: "The payment, why it is due back, and that the studio has been told it has not reached the card yet",
-        required: true,
-        sample:
-          "Your payment of $176 through the payment link for booking VS-7K2M9Q was recorded after the booking was cancelled, so it is due back to your card in full. It has not reached your card yet: the studio has been told, and will see that it does.",
-      },
-    ],
-  },
-  {
-    key: "pet_credit",
-    title: "Pet fee returned as credit",
+    key: "studio_credit",
+    title: "Studio credit update",
     group: "Codes and sign-in",
-    when: "When staff record that a pet didn't come (Admin → Codes). The pet fee becomes studio credit.",
-    subject: "Your pet fee for booking {{reference}} is now studio credit",
+    when: "When studio credit is given to a client: for now, a pet fee returned when the pet didn't come (Admin → Codes).",
+    subject: "Studio credit for booking {{reference}}",
     body: lines(
       "Hi {{name}},",
       "",
-      "Your pet did not come to booking {{reference}}, so the pet fee of {{amount}} is returned to you as studio credit.",
+      "{{reason}}",
       "",
+      "Credit: {{amount}}",
       "Code: {{code}}",
       "Valid until: {{valid_until}}",
       "",
@@ -658,8 +548,14 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     ),
     parts: [
       ...CLIENT,
-      { key: "amount", label: "The pet fee returned", required: true, sample: "$25" },
-      { key: "code", label: "The code that holds the credit", required: true, sample: "PET-8M3Q2Z" },
+      {
+        key: "reason",
+        label: "Why the credit is given",
+        required: true,
+        sample: "Your pet did not come to booking VS-7K2M9Q, so the pet fee is returned to you as studio credit.",
+      },
+      { key: "amount", label: "The credit", required: true, sample: "$25" },
+      { key: "code", label: "The code that holds the credit", required: true, sample: "SMI-SC-1203" },
       VALID_UNTIL,
       BOOK_LINK,
     ],
@@ -690,7 +586,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       NAME,
       FIRST_NAME,
       { key: "visits", label: "How many visits earn a free hour", sample: "10" },
-      { key: "code", label: "The free hour's code", required: true, sample: "FREE-6T2W9K" },
+      { key: "code", label: "The free hour's code", required: true, sample: "SMI-LR-1203" },
       VALID_UNTIL,
       BOOK_LINK,
     ],
@@ -809,7 +705,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       { key: "plan", label: "The membership's name", sample: "Studio Paris, 5 hours a month" },
       { key: "hours", label: "The studio time each month", sample: "5 hours" },
       { key: "price", label: "What it costs a month", required: true, sample: "$300" },
-      { key: "code", label: "The membership code the member books with", required: true, sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code the member books with", required: true, sample: "SMI-MB-1203" },
       BOOK_LINK,
       { key: "next_billing", label: "The day the next month is billed", sample: "Friday, December 18, 2026" },
       { key: "account_link", label: "The link to the member's account, where they see their hours and cancel", link: true, sample: "/account/membership" },
@@ -836,7 +732,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
       { key: "plan", label: "The membership's name", sample: "Studio Paris, 5 hours a month" },
       { key: "hours", label: "The studio time the month adds", sample: "5 hours" },
       { key: "price", label: "What the month cost", required: true, sample: "$300" },
-      { key: "code", label: "The membership code", required: true, sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code", required: true, sample: "SMI-MB-1203" },
       { key: "hours_left", label: "The studio time on the code now, this month's with what was left", sample: "6 hours 30 minutes" },
       { key: "next_billing", label: "The day the next month is billed", sample: "Monday, January 18, 2027" },
       { key: "account_link", label: "The link to the member's account", link: true, sample: "/account/membership" },
@@ -867,7 +763,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         required: true,
         sample: "The payment of $300 for the month from Monday, January 18, 2027 did not go through.",
       },
-      { key: "code", label: "The membership code", sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code", sample: "SMI-MB-1203" },
       { key: "hours_left", label: "The studio time left on the code", sample: "2 hours" },
     ],
   },
@@ -898,7 +794,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
         required: true,
         sample: "The month you paid for runs until Monday, December 14, 2026.",
       },
-      { key: "code", label: "The membership code", required: true, sample: "MEMBER-4K7P-2XQ9" },
+      { key: "code", label: "The membership code", required: true, sample: "SMI-MB-1203" },
       { key: "hours_left", label: "The studio time left on the code", sample: "3 hours 30 minutes" },
       BOOK_LINK,
     ],
@@ -912,7 +808,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
 const CUSTOMER: EmailPart = { key: "customer", label: "The client's name", sample: "Jane Smith" };
 const NOTICE_REFERENCE: EmailPart = { key: "reference", label: "The booking's reference", required: true, sample: "VS-7K2M9Q" };
 const AMOUNT = (label: string, sample: string): EmailPart => ({ key: "amount", label, required: true, sample });
-const MEMBER_CODE: EmailPart = { key: "code", label: "The membership's code", required: true, sample: "MEMBER-4K7P-2XQ9" };
+const MEMBER_CODE: EmailPart = { key: "code", label: "The membership's code", required: true, sample: "SMI-MB-1203" };
 const PLAN: EmailPart = { key: "plan", label: "The membership's name", sample: "Studio Paris, 5 hours a month" };
 
 const NOTICES: readonly EmailTemplateSpec[] = [

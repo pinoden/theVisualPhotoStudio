@@ -1,7 +1,9 @@
 import { randomInt } from "node:crypto";
-import { and, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
-import { promoCodes } from "@/db/schema";
+import { and, desc, eq, gt, gte, isNull, like, lt, or, sql } from "drizzle-orm";
+import { bookings, promoCodes } from "@/db/schema";
 import type { DbLike } from "@/db/client";
+import { localDateOf } from "./tz";
+import { codeNameBase, firstFreeName, NAMED_CODE, nameLetters, type CodeKindLetters } from "@/lib/domain/code-names";
 import type { PromoDef, PromoKind } from "@/lib/domain/pricing";
 import { isLimiting, readPromoDays, type PromoDays } from "@/lib/domain/promo-days";
 
@@ -52,9 +54,12 @@ function randomCode(prefix: string): string {
   return `${prefix}-${body.slice(0, 4)}-${body.slice(4)}`;
 }
 
-/** Shaped like a code the site makes (`randomCode`): staff tell a reschedule code or a free hour by it, so an owner's own code may not look like one. */
+/**
+ * Shaped like a code the site makes (`randomCode`, or a client's code named as SMI-RS-1203): staff tell a reschedule
+ * code or a free hour by it, so an owner's own code may not look like one.
+ */
 export function looksSiteMade(code: string): boolean {
-  return new RegExp(`^(?:${Object.values(PREFIX).join("|")})-[A-Z0-9]{4}-[A-Z0-9]{4}$`).test(code);
+  return NAMED_CODE.test(code) || new RegExp(`^(?:${[...Object.values(PREFIX), "MEMBER"].join("|")})-[A-Z0-9]{4}-[A-Z0-9]{4}$`).test(code);
 }
 
 /** Look a code up for a customer. Does not consume it. */
@@ -206,6 +211,8 @@ export interface IssuePromoInput {
   issuedAt?: Date;
   /** Its text, when an owner named it (in capitals: `normalizeCode`). Otherwise the site makes one up. */
   code?: string;
+  /** The client's name, for the code's name (SMI-RS-1203); looked up from their last booking when left out. */
+  holderName?: string;
   /** The days a booking with it may be on (question 80); left out, any day. */
   bookingDays?: PromoDays | null;
   /** The studios and bundles, and the lengths, it is for (item 21 of the Website Fixes); left out, any. */
@@ -216,6 +223,42 @@ export interface IssuePromoInput {
 const PREFIX: Record<PromoSource, string> = { loyalty: "THANKS", reschedule: "MOVE", manual: "VS", pet_fee: "PET", cancel: "CREDIT" };
 
 /**
+ * The kind letters of a client's code (the owners, 2026-12-03: "a consistent, short naming convention for automatically
+ * generated codes"): a reschedule code RS, a cancellation's credit CC, a free hour LR, the pet fee's credit and credit an
+ * owner gives a client SC. Null for a code with a random name: one not tied to an email address (a discount for
+ * everyone, which a guessable name would hand out), and an owner's discount or free hour for one client, which is not
+ * one of the owners' kinds.
+ */
+function kindLetters(input: IssuePromoInput, email: string | null): CodeKindLetters | null {
+  if (!email) return null;
+  if (input.source === "reschedule") return "RS";
+  if (input.source === "cancel") return "CC";
+  if (input.source === "loyalty") return "LR";
+  if (input.source === "pet_fee") return "SC";
+  return input.kind === "amount" ? "SC" : null;
+}
+
+/** The next free name for a client's code (SMI-RS-1203, then SMI-RS-1203-2 …), among every code ever made. */
+async function namedCode(tx: DbLike, kind: CodeKindLetters, email: string, holderName: string | undefined, at: Date): Promise<string> {
+  let name = holderName?.trim() ?? "";
+  if (name === "") {
+    const [last] = await tx
+      .select({ name: bookings.customerName })
+      .from(bookings)
+      .where(sql`lower(${bookings.customerEmail}) = ${email}`)
+      .orderBy(desc(bookings.createdAt))
+      .limit(1);
+    name = last?.name ?? "";
+  }
+  const base = codeNameBase(nameLetters(name, email), kind, localDateOf(at));
+  const taken = await tx
+    .select({ code: promoCodes.code })
+    .from(promoCodes)
+    .where(or(eq(promoCodes.code, base), like(promoCodes.code, `${base}-%`)));
+  return firstFreeName(base, taken.map((row) => row.code));
+}
+
+/**
  * Create a new code. Returns null when the code already exists: one for the
  * same origin booking and source, or the same numbered free hour of the same
  * customer (the database allows only one of each), which makes issuing safe
@@ -224,13 +267,16 @@ const PREFIX: Record<PromoSource, string> = { loyalty: "THANKS", reschedule: "MO
 export async function issuePromo(tx: DbLike, given: IssuePromoInput): Promise<{ id: string; code: string } | null> {
   let input = given;
   const email = input.email ? input.email.trim().toLowerCase() : null;
+  const letters = kindLetters(input, email);
   for (let attempt = 0; attempt < 6; attempt++) {
+    const made =
+      input.code ?? (letters && email ? await namedCode(tx, letters, email, input.holderName, input.issuedAt ?? new Date()) : randomCode(PREFIX[input.source]));
     // ON CONFLICT DO NOTHING instead of catching an error: a failed statement
     // would abort the surrounding transaction.
     const rows = await tx
       .insert(promoCodes)
       .values({
-        code: input.code ?? randomCode(PREFIX[input.source]),
+        code: made,
         kind: input.kind,
         value: input.value,
         issuedCents: input.value,
@@ -276,7 +322,7 @@ export async function issuePromo(tx: DbLike, given: IssuePromoInput): Promise<{ 
         continue;
       }
     }
-    // Otherwise the random code text collided with an existing one; try another.
+    // Otherwise the code's text collided with an existing one (a random one, or a name taken at the same moment); try another.
   }
   throw new Error("Could not generate a unique code.");
 }

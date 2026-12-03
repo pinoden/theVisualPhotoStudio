@@ -62,8 +62,8 @@ async function Fonts({ searchParams }: Pick<PageProps<"/admin/website/fonts">, "
       <div className="admin-card">
         <p style={{ margin: 0, fontSize: ".9rem" }}>
           The design chooses from a library of fonts that are free to use. A font of your own, such as a brand font,
-          is added here as files and can then be chosen in the design like any other. A font may only be on a website
-          with a licence that covers a website: a licence for print or for one computer does not.
+          is added here as files and can then be chosen in the design like any other. A font can only be used on a website
+          with a license that covers a website: a license for print or for one computer does not.
         </p>
       </div>
 
@@ -75,10 +75,10 @@ async function Fonts({ searchParams }: Pick<PageProps<"/admin/website/fonts">, "
               The Visuals Photo Studio 0123456789
             </p>
           ) : (
-            <p className="media-needs">It has no file yet, so the design cannot use it. Add one below.</p>
+            <p className="media-needs">It has no file yet, so the design can&apos;t use it. Add one below.</p>
           )}
           <p className="media-facts">
-            Licence, in your words: {font.licence} · Added by {font.uploadedBy}
+            License, in your words: {font.licence} · Added by {font.uploadedBy}
             {font.inUse && " · The design uses this font."}
           </p>
 
@@ -203,13 +203,13 @@ async function Fonts({ searchParams }: Pick<PageProps<"/admin/website/fonts">, "
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="font-licence">
-            The licence you hold for it
+            The license you hold for it
           </label>
           <textarea id="font-licence" name="licence" className="form-control" rows={2} maxLength={FONT_LIMITS.licence} minLength={3} required />
-          <div className="editor-hint">In your own words: where you bought it and what it covers. For example: web licence from the maker, bought in 2025.</div>
+          <div className="editor-hint">In your own words: where you bought it and what it covers. For example: web license from the maker, bought in 2025.</div>
         </div>
         <label style={{ display: "block", fontSize: ".9rem", margin: "0 0 1rem" }}>
-          <input type="checkbox" name="holdsLicence" required /> I hold a licence that allows this font on a website
+          <input type="checkbox" name="holdsLicence" required /> I hold a license that allows this font on a website
         </label>
         <button type="submit" className="btn btn-dark btn-small">
           Add the font

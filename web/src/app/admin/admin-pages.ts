@@ -65,7 +65,7 @@ export const ADMIN_PAGES = [
       { label: "Agenda", href: "/admin/calendar?view=agenda", words: "list" },
     ],
     help: {
-      what: "All appointments: studio rentals, photography and content sessions, and blocked time. Click an appointment to view, reschedule or cancel it, or take a payment. Tap a free time or use “New booking” to book for a client.",
+      what: "All appointments: studio rentals, photography and content sessions, and blocked time. Click an appointment to view, reschedule or cancel it, or take a payment. Use “New booking” to book for a client.",
       where: "Booked times disappear from /book for everyone and appear in the client’s account. The client is emailed when you book, reschedule or cancel.",
       when: "Right away.",
       check: "On /book, choose the same studio and day: the time you booked is no longer available.",
@@ -162,7 +162,7 @@ export const ADMIN_PAGES = [
     words: "block close unavailable holiday off",
     sections: [
       { label: "Block time", href: "/admin/availability#block-form", words: "close studio day off private event repairs" },
-      { label: "Blocked from now on", href: "/admin/availability#blocks", words: "remove unblock" },
+      { label: "Upcoming blocks", href: "/admin/availability#blocks", words: "remove unblock" },
     ],
     help: {
       what: "Times when a studio cannot be booked: a private event, repairs, a day off.",
@@ -279,13 +279,13 @@ export const ADMIN_PAGES = [
     group: "What you offer",
     words: "photographer sessions packages photos portfolio",
     sections: [
-      { label: "Sessions on sale", href: "/admin/photography#sessions-on-sale", words: "packages price" },
+      { label: "Sessions offered", href: "/admin/photography#sessions-on-sale", words: "packages price" },
       { label: "Photographer’s working hours", href: "/admin/photography#working-hours", words: "photographer hours" },
       { label: "Photographer’s days off", href: "/admin/photography#blocked-time", words: "vacation blocked" },
       { label: "Photography photos", href: "/admin/photography#photography-photos", words: "gallery portfolio pictures" },
     ],
     help: {
-      what: "The photographer’s sessions on sale, working hours, days off and blocked time, and the photos shown for photography.",
+      what: "The photographer’s sessions, working hours, days off and blocked time, and the photos shown for photography.",
       where: "Sessions and times: the photography booking page (/book/photography). Photos: wherever a website page has a Gallery set to “the photos chosen under Admin → Photography” (the Photography page, /services, has one).",
       when: "At once. A photo added to the picture library alone shows nowhere: it must be added under Photos here.",
       check: "Open /book/photography for the times, and /services for the photos.",
@@ -297,12 +297,12 @@ export const ADMIN_PAGES = [
     group: "What you offer",
     words: "content creator reels videos social sessions",
     sections: [
-      { label: "Content sessions on sale", href: "/admin/content#sessions-on-sale", words: "packages price" },
+      { label: "Content sessions offered", href: "/admin/content#sessions-on-sale", words: "packages price" },
       { label: "Content creator’s working hours", href: "/admin/content#working-hours", words: "hours" },
       { label: "Content creator’s days off", href: "/admin/content#blocked-time", words: "vacation blocked" },
     ],
     help: {
-      what: "The content creator’s sessions on sale, working hours, days off and blocked time.",
+      what: "The content creator’s sessions, working hours, days off and blocked time.",
       where: "The content creation booking page (/book/content).",
       when: "Right away.",
       check: "Open /book/content and choose a day.",
@@ -322,7 +322,7 @@ export const ADMIN_PAGES = [
       { label: "Your fonts", href: "/admin/website/fonts", words: "typeface upload" },
     ],
     help: {
-      what: "The website itself: its pages and their text and pictures, its design (colours, fonts), and its header, menu and footer.",
+      what: "The website itself: its pages and their text and pictures, its design (colors, fonts), and its header, menu and footer.",
       where: "Every public page of the website.",
       when: "Pages, the design and the header, menu and footer: not until you press Publish; until then your change is a draft that only the admin sees in the preview. Pictures and collections: at once, but a picture shows only where something uses it: a page’s block (published), a collection a gallery shows, or a studio’s, prop’s, setup’s or photography photo.",
       check: "Press “Preview” to see the draft. After Publish, open the page in a private window (or reload it) to see what visitors see.",

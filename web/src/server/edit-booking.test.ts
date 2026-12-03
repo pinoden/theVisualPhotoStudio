@@ -55,9 +55,9 @@ describe("an owner changes a booking", () => {
     expect(events.at(-1)).toMatchObject({ actor: "owner@studio.test", note: expect.stringMatching(/^Changed from Studio Paris, 1 hour to Studio Dayglow \+ Studio Paris, 2 hours, Pet fee: \$[\d.,]+ instead of \$[\d.,]+$/) });
     const mail = (await world.emails("booking_changed")).at(-1)!;
     expect(mail.toEmail).toBe("jane@example.com");
-    expect(mail.subject).toBe(`Your booking ${booked.ref} has changed`);
+    expect(mail.subject).toBe(`Your booking ${booked.ref} has been updated`);
     expect(mail.body).toContain("Add-ons and extra guests: Pet fee");
-    expect(mail.body).toContain("It was: Studio Paris, 1 hour");
+    expect(mail.body).toContain("Before: Studio Paris, 1 hour");
     expect(mail.body).toMatch(/Its total is now \$[\d.,]+ instead of \$[\d.,]+\.\nStill to pay: \$[\d.,]+, at the studio or with a payment link we email you\./);
 
     // And back to less than was paid: the difference is the client's, to refund.

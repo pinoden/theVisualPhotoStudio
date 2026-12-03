@@ -63,25 +63,22 @@ export async function ServiceAdmin({ service, searchParams }: { service: Service
       <div className="admin-card">
         <h3>How it works</h3>
         <p style={{ fontSize: ".875rem", margin: 0 }}>
-          A {words.session} needs a studio and the {words.person}. Customers are offered only the times at which both are
-          free: inside the {words.person}&rsquo;s working hours, outside the time blocked below, and never while the{" "}
-          {words.person} is at another session, whatever the studio. A session holds the {words.person} for its length and
-          the 15 minutes after it.
-          {!photography && " The notice, the refund window, the codes for sessions and the booking forms for sessions are photography's: Settings and Booking Forms & Agreements."}
+          A {words.session} needs a studio and the {words.person}. Clients see only times when both are free: within
+          the {words.person}&rsquo;s working hours, outside the time blocked below, and never while the {words.person} is
+          at another session in any studio. A session takes up the {words.person} for its length plus 15 minutes.
+          {!photography && " Notice, refund window, codes and booking forms work as for photography: see Settings and Booking Forms & Agreements."}
         </p>
-        {viewer.role === "owner" && (
+        {viewer.role === "owner" && photography && (
           <p style={{ fontSize: ".875rem", margin: ".75rem 0 0" }}>
-            The {words.person} can set the working hours and days off here themselves: add them under{" "}
-            <Link href="/admin/staff">Staff</Link> as a Studio Attendant, and switch on &ldquo;Set the hours the photographer
-            and the content creator work, and block their time&rdquo; under &ldquo;What Studio Attendants can do&rdquo; (it
-            applies to every attendant).
+            The photographer can set their own working hours and days off here: add them under{" "}
+            <Link href="/admin/staff">Staff</Link> as a Photographer.
           </p>
         )}
       </div>
 
       {!photographer ? (
         <div className="admin-card">
-          There is no {words.person} to book, so no {words.session}s are on sale.
+          There is no {words.person} to book, so no {words.session}s are offered.
         </div>
       ) : (
         <>
@@ -251,11 +248,11 @@ export async function ServiceAdmin({ service, searchParams }: { service: Service
 
       {viewer.role === "owner" && (
         <div className="admin-card" id="sessions-on-sale">
-          <h3>Sessions on sale</h3>
+          <h3>Sessions offered</h3>
           <p style={{ fontSize: ".875rem" }}>
             The price of a session includes the studio. A change applies to new bookings; sessions already booked keep
             what they were sold with.
-            {packages.length === 0 && ` No ${words.session} is on sale yet: clients are offered none until one is added below.`}
+            {packages.length === 0 && ` No ${words.session} is offered yet. Clients can book one once you add it below.`}
           </p>
           {catalog && <AddSession service={service} studios={catalog.studios.map((studio) => ({ id: studio.id, name: studio.name }))} />}
           {studios.map((studio) => (
@@ -293,7 +290,7 @@ export async function ServiceAdmin({ service, searchParams }: { service: Service
                         <input id={`pack-${id}-includes`} name="includes" className="form-control" maxLength={200} defaultValue={pack.includes} />
                       </div>
                       <label className="admin-check">
-                        <input type="checkbox" name="onSale" defaultChecked={pack.active} /> On sale
+                        <input type="checkbox" name="onSale" defaultChecked={pack.active} /> Offered
                       </label>
                       <button type="submit" className="btn btn-dark btn-small">
                         Save
@@ -362,8 +359,8 @@ function PhotographyPhotos({ photos, showing }: { photos: Picture[]; showing: { 
                 </form>
                 <form action={removePhotographyPhotoAction}>
                   <input type="hidden" name="mediaId" value={photo.id} />
-                  <button type="submit" className="btn btn-outline btn-small" aria-label={`Take off photo ${index + 1}`}>
-                    Take off
+                  <button type="submit" className="btn btn-outline btn-small" aria-label={`Remove photo ${index + 1}`}>
+                    Remove
                   </button>
                 </form>
               </span>
@@ -380,7 +377,7 @@ function PhotographyPhotos({ photos, showing }: { photos: Picture[]; showing: { 
 function AddSession({ service, studios }: { service: Service; studios: { id: string; name: string }[] }) {
   const lengths = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
   return (
-    <form action={addPhotoPackageAction} className="admin-form-row" aria-label="Put a session on sale">
+    <form action={addPhotoPackageAction} className="admin-form-row" aria-label="Add a session">
       <input type="hidden" name="service" value={service} />
       <div className="form-group">
         <label className="form-label" htmlFor={`add-${service}-studio`}>
@@ -419,7 +416,7 @@ function AddSession({ service, studios }: { service: Service; studios: { id: str
         <input id={`add-${service}-includes`} name="includes" className="form-control" maxLength={200} />
       </div>
       <button type="submit" className="btn btn-dark btn-small">
-        Put on sale
+        Add session
       </button>
     </form>
   );

@@ -97,10 +97,9 @@ describe("what stops a template from being used", () => {
       ["payment_received", "amount"],
       ["payment_received", "balance"],
       ["reservation_lapsed", "due"],
-      // The late payment's emails state it in {{refund}}, which they keep already.
-      ["late_payment_refunded", "refund"],
-      ["late_payment_due", "refund"],
-      ["pet_credit", "amount"],
+      // A refund's update states it in {{refund}}: a delayed refund, one off a reschedule code, a late payment's.
+      ["refund_update", "refund"],
+      ["studio_credit", "amount"],
       ["membership_started", "price"],
       ["membership_month_paid", "price"],
     ] as const;

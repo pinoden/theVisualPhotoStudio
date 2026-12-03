@@ -35,7 +35,7 @@ async function Hours({ searchParams }: Pick<PageProps<"/admin/hours">, "searchPa
       <div className="admin-card">
         <h3>Blocked time</h3>
         <p style={{ fontSize: ".875rem", marginBottom: 0 }}>
-          Blocking a time, a day, several days or every week, in one studio or all of them, is under{" "}
+          To block a time, a day, several days or the same time every week, in one studio or all of them, go to{" "}
           <Link href="/admin/availability">Availability &amp; Blocked Time</Link>.
         </p>
       </div>
