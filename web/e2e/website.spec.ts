@@ -550,7 +550,7 @@ test("the owner adds a font of their own and uses it in the design, and gives th
   await page.getByRole("checkbox", { name: "I hold a license that allows this font on a website" }).check();
   await page.getByRole("button", { name: "Add the font" }).click();
   await expect(byText(page, "Font added. Now add its files: one for each weight you use.")).toBeVisible();
-  await expect(byText(page, "It has no file yet, so the design cannot use it. Add one below.")).toBeVisible();
+  await expect(byText(page, "It has no file yet, so the design can't use it. Add one below.")).toBeVisible();
 
   // Its file: a real font that comes with the framework. A file that is not a font is refused.
   await byLabel(page, "Add a file of Horizon Test").setInputFiles({ name: "horizon.woff2", mimeType: "font/woff2", buffer: Buffer.from("not a font at all, just words") });

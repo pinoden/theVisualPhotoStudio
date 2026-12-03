@@ -1173,7 +1173,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(byLabel(page, "Booking reference")).toHaveValue(appointmentPath.split("/").at(-1)!);
   await page.getByRole("button", { name: "Issue studio credit" }).click();
   await expect(page).toHaveURL((url) => url.pathname === appointmentPath);
-  await expect(byText(page, /The pet fee of \$40 is now studio credit\. The client has been emailed the code PET-/)).toBeVisible();
+  await expect(byText(page, /The pet fee of \$40 is now studio credit\. The client has been emailed the code [A-Z]{1,3}-SC-\d{4}/)).toBeVisible();
   await expect(byText(page, /was returned as studio credit, code/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to Codes" })).toHaveCount(0);
   expect((await latestEmail(page, "pet_credit", jane.email)).body).toContain("the pet fee of $40 is returned to you as studio credit");
