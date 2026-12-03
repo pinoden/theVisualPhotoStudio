@@ -428,7 +428,7 @@ describe("a booking that stops being active", () => {
     expect(await checkOpenPayLinks(world.db, { ...deps(), ownerEmail: "owner@studio.test" })).toEqual({ paid: 1, closed: 0 });
     expect(await world.db.select().from(refunds)).toMatchObject([{ amountCents: 17600, automatic: true, status: "failed", reason: `Paid after ${made.ref} was cancelled` }]);
     const [late] = await world.emails("late_payment_refunded");
-    expect(late.subject).toBe(`Your payment for booking ${made.ref} is due back to your card`);
+    expect(late.subject).toBe(`Refund update for booking ${made.ref}`);
     expect(late.body).toContain(
       `Your payment of $176 through the payment link for booking ${made.ref} was recorded after the booking was cancelled, so it is due back to your card in full. It has not reached your card yet`,
     );

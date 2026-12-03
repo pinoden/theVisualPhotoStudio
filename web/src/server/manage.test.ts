@@ -102,7 +102,7 @@ describe("cancelling", () => {
     expect((await world.emails("booking_cancelled"))[0].body).toContain("is on its way to your card");
     const [followUp] = await world.emails("refund_not_yet");
     expect(followUp.toEmail).toBe("jane@example.com");
-    expect(followUp.subject).toBe(`Your refund for booking ${booked.ref}`);
+    expect(followUp.subject).toBe(`Refund update for booking ${booked.ref}`);
     expect(followUp.body).toContain(
       `About your cancelled booking ${booked.ref}: A refund of $167.20 is due to your card ($8.80 processing fee kept), and has not reached it yet: the studio has been told, and will see that it does.`,
     );
@@ -966,7 +966,7 @@ describe("the owner", () => {
     expectOk(await ownerCancelBooking(world.db, booked.ref, { refundCents: 2000 }, world.manageDeps()));
     const [mail] = await world.emails("booking_cancelled");
     expect(mail.body).toContain(`Your booking ${booked.ref} on`);
-    expect(mail.body).toContain("has been cancelled by the studio.");
+    expect(mail.body).toContain("has been cancelled.\nThe studio cancelled it. Please contact us with any questions.");
     expect(mail.body).toContain("A refund of $20 is on its way to your card.");
     expect(mail.body).toContain("The code you used for this booking can be used again.");
     expect(mail.body).toContain("Please contact us with any questions.");

@@ -233,7 +233,8 @@ describe("every email to a client", () => {
       emails.ownerMembershipProblemNotice({ to: "o@x.test", code: "C", customer: "Jane", planName: "P", problem: "It did not go through." }),
       emails.ownerMembershipUnfinishedNotice({ to: "o@x.test", code: "C", customer: "Jane", planName: "P", amountCents: 100 }),
     ];
-    expect(written.map((message) => message.template?.key).sort()).toEqual([...TEMPLATE_KEYS].sort());
+    // Several emails share a template since the owners had them combined (2026-12-03).
+    expect([...new Set(written.map((message) => message.template?.key))].sort()).toEqual([...TEMPLATE_KEYS].sort());
     for (const message of written) {
       const spec = EMAIL_TEMPLATES[message.template!.key];
       expect(Object.keys(message.template!.parts).sort(), spec.key).toEqual(spec.parts.map((part) => part.key).sort());

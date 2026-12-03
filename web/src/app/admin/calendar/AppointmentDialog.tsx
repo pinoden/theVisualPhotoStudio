@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursText, type AppointmentLook } from "@/lib/domain/appointment-look";
 import { LABEL_MEANING, LABEL_TEXT } from "@/lib/domain/labels";
-import { EMAIL_TEMPLATES, isTemplateKey } from "@/lib/email-templates";
+import { EMAIL_TEMPLATES, templateOfKind } from "@/lib/email-templates";
 import { formatCents } from "@/lib/domain/pricing";
 import { longDateLabel } from "@/lib/domain/time";
 import type { Appointment, moveOptions } from "@/server/appointments";
@@ -23,7 +23,8 @@ function nameParts(name: string): { first: string; last: string } {
 
 /** What an email is, by the name it has under Admin → Emails ("Booking confirmed"); its kind as it is otherwise. */
 function emailKindName(kind: string): string {
-  return isTemplateKey(kind) ? EMAIL_TEMPLATES[kind].title : kind.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
+  const key = templateOfKind(kind);
+  return key ? EMAIL_TEMPLATES[key].title : kind.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
 }
 
 /** "Sent Dec 3, 2:05 PM · Delivered · Opened Dec 3, 4:10 PM", or why it was not sent. */

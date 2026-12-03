@@ -1070,7 +1070,7 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(page.getByRole("heading", { name: "Bob Brown", level: 1 })).toBeVisible();
   await expect(onScreen(page.locator(".admin-card h3 .status-badge"))).toHaveText("Rescheduled");
   await expect(page.getByRole("row", { name: /Confirmed → Rescheduled/ })).toContainText("Moved from");
-  expect((await latestEmail(page, "booking_moved", bob.email)).body).toContain("New time: ");
+  expect((await latestEmail(page, "booking_moved", bob.email)).body).toContain("Your booking at ");
   await shot(page, "17f-appointment-moved");
   // "Edit" led the owner to the form that changes it (item 5; "Editing price is for owner only", 2026-11-23): an extra
   // guest costs more, the rest is to pay, the client is emailed; taken away again, the booking is as it was.

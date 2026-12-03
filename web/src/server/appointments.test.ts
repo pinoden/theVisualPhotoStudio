@@ -263,8 +263,8 @@ describe("moving a booking to a new time", () => {
     expect(history.at(-1)).toMatchObject({ from: "confirmed", to: "rescheduled", actor: "owner@studio.test" });
     expect(history.at(-1)!.note).toMatch(/^Moved from .*Nov 18.* to .*Nov 19/);
     const [mail] = await world.emails("booking_moved");
-    expect(mail).toMatchObject({ toEmail: "bob@example.com", subject: `Your booking ${morningRef} has a new time` });
-    expect(mail.body).toContain("New time: ");
+    expect(mail).toMatchObject({ toEmail: "bob@example.com", subject: `Your booking ${morningRef} has been updated` });
+    expect(mail.body).toContain("When: ");
   });
 
   it("obeys the rules every booking obeys: opening hours, no overlap, and 15 minutes between appointments", async () => {

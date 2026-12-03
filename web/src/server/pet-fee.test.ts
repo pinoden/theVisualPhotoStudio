@@ -188,7 +188,7 @@ describe("cancelling a booking that has a pet fee", () => {
       "No refund; $118 of what was paid at the studio is for the studio to give back by hand",
     );
     const [mail] = await world.emails("booking_cancelled");
-    expect(mail.body).toContain("has been cancelled by the studio.");
+    expect(mail.body).toContain("has been cancelled.\nThe studio cancelled it. Please contact us with any questions.");
     expect(mail.body).toContain("What you paid at the studio ($118) cannot be sent back online: the studio will be in touch with you about it.");
   });
 

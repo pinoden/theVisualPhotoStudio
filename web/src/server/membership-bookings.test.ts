@@ -205,6 +205,7 @@ describe("cancelling or moving a booking paid with minutes", () => {
     expectOk(await ownerCancelBooking(world.db, booked.ref, { refundCents: 0 }, world.manageDeps()));
     expect(await left()).toBe(300);
     const [mail] = await world.emails("booking_cancelled");
-    expect(mail.body).toContain("The membership time it used (2 hours) goes back to your membership.\nPlease contact us with any questions.");
+    expect(mail.body).toContain("The studio cancelled it. Please contact us with any questions.");
+    expect(mail.body).toContain("The membership time it used (2 hours) goes back to your membership.");
   });
 });
