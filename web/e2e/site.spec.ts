@@ -855,7 +855,7 @@ test("a Studio Attendant sees the day sheet of any day, changes a label, and non
   expect(appointment).not.toContain("$");
   expect(appointment).toContain(bob.email);
   // An attendant's menu: the pages they can open, no Photography and no Content Creation (the owners' levels of 2026-12-01).
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked Time");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked Time");
   await shot(page, "16b-staff-appointment");
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await expect(byText(page, "Marked Confirmed.")).toBeVisible();
@@ -2678,6 +2678,19 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   const earned = await latestEmail(page, "loyalty_code", jane.email);
   expect(earned.subject).toBe("You have earned a free hour in the studio");
 
+  // The Loyalty page has her too (question 160): found by her email, with her stamps and her new free hour, by client
+  // and by code.
+  await page.goto(`/admin/loyalty?q=${encodeURIComponent(jane.email)}`);
+  const janeOnLoyalty = onScreen(page.locator("#loyalty-clients li", { hasText: jane.email }));
+  await janeOnLoyalty.locator("summary").click();
+  await expect(janeOnLoyalty).toContainText(/[A-Z]-LR-\d{4}/);
+  await expect(janeOnLoyalty).toContainText("Stamps added or removed by staff: +5.");
+  expect(await accessibilityProblems(page), "the Loyalty page, by client").toEqual([]);
+  await page.getByRole("link", { name: "By code" }).click();
+  await expect(onScreen(page.locator("#loyalty-codes tr", { hasText: /[A-Z]-LR-\d{4}/ }))).toContainText("Available");
+  expect(await accessibilityProblems(page), "the Loyalty page, by code").toEqual([]);
+  await page.goto(janesPage);
+
   // A stamp cannot be changed without saying why: the browser asks for the reason before anything is sent.
   await byLabel(page, "How many").fill("1");
   await page.getByRole("button", { name: "Change stamps" }).click();
@@ -2773,7 +2786,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await signIn(page, MANAGER);
   await page.getByRole("link", { name: "Studio calendar" }).click();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked Time");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked Time");
 
   // She sees a day nobody assigned to her, with the client's contact details, and no price.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
@@ -2827,7 +2840,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   const photographerContext = await browser.newContext();
   const pat = await photographerContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/calendar");
-  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistCustomersScheduleAvailability & Blocked TimeWhat you offerPhotography");
+  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeWhat you offerPhotography");
   await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();

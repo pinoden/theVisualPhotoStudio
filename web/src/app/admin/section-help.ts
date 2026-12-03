@@ -799,6 +799,35 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     },
   ],
   // A customer's own page (Customers → a customer).
+  "/admin/loyalty": [
+    {
+      match: "Overview",
+      help: {
+        what: "How many clients have a stamp or a reward, and how many free hours were issued, redeemed, left unused, expired or canceled.",
+        where: "Only here.",
+        when: "Shows the current state.",
+        check: "The counts match the list under By code.",
+      },
+    },
+    {
+      match: "Reward codes",
+      help: {
+        what: "Every free hour code, newest first: who has it, when it was issued and expires, its status, and the appointment it paid for.",
+        where: "The same codes are under Codes and on each client's page and account.",
+        when: "Shows the current state.",
+        check: "Search for a code, or filter by status and the date it was issued.",
+      },
+    },
+    {
+      match: "Clients",
+      help: {
+        what: "Each client with a stamp or a reward: their stamps, how many toward the next free hour, and their rewards. Open one to see the visits that gave stamps.",
+        where: "Changes to stamps and rewards are made on the client's page, with a reason, and recorded there.",
+        when: "Shows the current state.",
+        check: "Search by name, email or code.",
+      },
+    },
+  ],
   "/admin/customers/*": [
     {
       match: "Contact",
