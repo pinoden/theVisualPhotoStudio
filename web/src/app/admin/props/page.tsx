@@ -32,7 +32,7 @@ export default function PropsPage(props: PageProps<"/admin/props">) {
  * Props & Resources (the owner's admin brief of 2026-11-22, item 10): the add-ons that are things in a limited number,
  * how many there are, and who has them reserved, from now on. They are added and changed here (the owner, 2026-11-28:
  * "admin should be able to add items with description and images there"), or with the other add-ons under Studios &
- * add-ons ("How many there are"). Overlapping bookings never hold more of one than there are
+ * add-ons ("How many you have"). Overlapping bookings never hold more of one than there are
  * (src/server/props.ts).
  */
 async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchParams">) {
@@ -69,7 +69,7 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
       </div>
       {props.length === 0 ? (
         <div className="admin-card">
-          <p>No add-on has a number set yet.</p>
+          <p>No add-on has a quantity yet.</p>
         </div>
       ) : (
         props.map((prop) => {
@@ -112,13 +112,13 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
                   <dl className="detail-list">
                     <dt>Price</dt>
                     <dd>{formatCents(prop.priceCents)}</dd>
-                    <dt>How many there are</dt>
+                    <dt>How many you have</dt>
                     <dd>{prop.stock}</dd>
                     <dt>Offered with</dt>
                     <dd>{studioName(prop.studioId)}</dd>
                     <dt>Status</dt>
                     <dd>
-                      {prop.active ? "Offered" : "Taken off: not offered for now"}
+                      {prop.active ? "Offered" : "Hidden: not offered for now"}
                       {prop.awayFrom && prop.awayTo && prop.awayTo >= today && `. Away ${prop.awayFrom === prop.awayTo ? "on" : "from"} ${awayText(prop.awayFrom, prop.awayTo)}`}
                     </dd>
                   </dl>
@@ -136,7 +136,7 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
                 </div>
               </div>
 
-              <h4>Away for some days</h4>
+              <h4>Unavailable for some days</h4>
               {prop.awayFrom && prop.awayTo && prop.awayTo >= today ? (
                 <form action={clearPropAwayAction} className="prop-away">
                   <p style={{ fontSize: ".875rem" }}>
@@ -171,7 +171,7 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
                   </button>
                 </form>
               )}
-              <h4>Reserved from now on</h4>
+              <h4>Upcoming reservations</h4>
               {upcoming.length === 0 ? (
                 <p>Not reserved.</p>
               ) : (

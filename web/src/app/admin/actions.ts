@@ -782,7 +782,7 @@ export async function publishStudioUploadsAction(formData: FormData): Promise<vo
   if (photos.length === 0) failed(studiosBack(formData), "Choose the photos to publish first.");
   const db = await getDb();
   for (const photo of photos) {
-    if (photo.alt.trim() === "") failed(studiosBack(formData), "Say what each photo shows before publishing it.");
+    if (photo.alt.trim() === "") failed(studiosBack(formData), "Describe what each photo shows before publishing it.");
     const described = await describeMedia(db, viewer, photo.id, { alt: photo.alt, caption: "" }, new Date());
     if (!described.ok) failed(studiosBack(formData), described.message);
   }

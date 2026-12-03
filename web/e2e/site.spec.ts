@@ -1731,7 +1731,7 @@ test("one pair of angel wings is booked once for any overlapping time, and the o
 
   // The owners see who has them reserved.
   await page.goto("/admin/props");
-  const card = onScreen(page.locator(".admin-card", { hasText: "Reserved from now on" }).filter({ hasText: "Angel wings" }));
+  const card = onScreen(page.locator(".admin-card", { hasText: "Upcoming reservations" }).filter({ hasText: "Angel wings" }));
   await expect(card).toContainText("Wynn Wings");
   await expect(card).toContainText("10:00 AM - 11:00 AM");
   expect(await accessibilityProblems(page), "Props & Resources").toEqual([]);
@@ -2680,16 +2680,16 @@ test("the owners look a customer up, see what they paid, and correct their stamp
 
   // The free hour that was handed out once too often is cancelled, with a reason, and then given back.
   const spare = rewards.locator("li.reward", { hasText: freeHourCodes[2] });
-  await byLabel(spare, "Why it is cancelled").fill("Handed out once too often");
+  await byLabel(spare, "Reason for canceling").fill("Handed out once too often");
   await spare.getByRole("button", { name: "Cancel this reward" }).click();
   await expect(byText(page, `Reward ${freeHourCodes[2]} cancelled. It can no longer be used, and the customer sees it as Canceled.`)).toBeVisible();
   await expect(spare).toContainText("Canceled");
-  await byLabel(spare, "Why it is given back").fill("It was the right number after all");
-  await spare.getByRole("button", { name: "Give this reward back" }).click();
-  await expect(byText(page, `Reward ${freeHourCodes[2]} given back.`)).toBeVisible();
+  await byLabel(spare, "Reason for restoring").fill("It was the right number after all");
+  await spare.getByRole("button", { name: "Restore this reward" }).click();
+  await expect(byText(page, `Reward ${freeHourCodes[2]} restored.`)).toBeVisible();
   await expect(spare).toContainText("Available");
   await expect(rewards).toContainText(`${freeHourCodes[2]} cancelled by ${FIFTH_OWNER}. Handed out once too often`);
-  await expect(rewards).toContainText(`${freeHourCodes[2]} given back by ${FIFTH_OWNER}. It was the right number after all`);
+  await expect(rewards).toContainText(`${freeHourCodes[2]} restored by ${FIFTH_OWNER}. It was the right number after all`);
 
   // From an appointment, the client's name leads to this page.
   await onScreen(page.locator("#appointments")).getByRole("link").first().click();
@@ -2712,7 +2712,7 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(byText(page, "Settings saved.")).toBeVisible();
   await page.goto(janesPage);
-  await expect(onScreen(page.locator("#loyalty"))).toContainText("Loyalty is switched off in Settings, so no stamps are counted and none can be changed.");
+  await expect(onScreen(page.locator("#loyalty"))).toContainText("Loyalty is turned off in Settings, so stamps aren't counted and can't be changed.");
   await page.goto("/admin/settings");
   await expect(loyaltySwitch).not.toBeChecked();
   await expect(byText(page, /Stamps count from/)).toHaveCount(0);
@@ -2727,10 +2727,10 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   await expect(loyaltySwitch).toBeChecked();
   await page.goto(janesPage);
   const loyalty = onScreen(page.locator("#loyalty"));
-  await expect(loyalty).toContainText("when loyalty was switched on again");
+  await expect(loyalty).toContainText("when loyalty was turned back on");
   await expect(loyalty.locator(".stamp-facts div", { hasText: "Stamps in all" })).toContainText("0");
   // The five stamps added before are still on record, marked as not counted, and her free hours are as they were.
-  await expect(loyalty).toContainText("Five visits on the old booking system (Before loyalty started again: not counted.)");
+  await expect(loyalty).toContainText("Five visits on the old booking system (Before loyalty was turned back on: not counted.)");
   await expect(rewards.locator("li.reward")).toHaveCount(4);
   await expect(rewards.locator("li.reward", { hasText: /[A-Z]-LR-\d{4}/ })).toContainText("Available");
 
@@ -2826,7 +2826,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
-  await expect(pat.getByRole("heading", { name: "Sessions on sale" })).toHaveCount(0);
+  await expect(pat.getByRole("heading", { name: "Sessions offered" })).toHaveCount(0);
   await openNotFound(pat, "/admin/content");
   await photographerContext.close();
 });
@@ -2966,13 +2966,13 @@ test("a client without a photographer books a session, and the photographer cann
   await page.goto("/book");
   await expect(page.getByRole("complementary", { name: "Want reels or stories made for you?" })).toHaveCount(0);
   await page.goto("/admin/content");
-  await expect(page.locator("#sessions-on-sale")).toContainText("No content creation session is on sale yet");
-  const sale = page.getByRole("form", { name: "Put a session on sale" });
+  await expect(page.locator("#sessions-on-sale")).toContainText("No content creation session is offered yet");
+  const sale = page.getByRole("form", { name: "Add a session" });
   await byLabel(sale, "Studio").selectOption({ label: "Studio Paris" });
   await byLabel(sale, "Length").selectOption("60");
   await byLabel(sale, "Price ($)").fill("150");
   await byLabel(sale, "Includes").fill("3 reels and 5 stories");
-  await sale.getByRole("button", { name: "Put on sale" }).click();
+  await sale.getByRole("button", { name: "Add session" }).click();
   await expect(byText(page, "Session put on sale. Clients can book it on /book/content now.")).toBeVisible();
   expect(await accessibilityProblems(page), "Admin → Content Creation").toEqual([]);
 

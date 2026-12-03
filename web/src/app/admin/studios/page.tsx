@@ -113,9 +113,8 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
                 required
               />
               <div style={HELP}>
-                Shown on the booking screen, in the calendar, in emails and on receipts, past ones included. Links to
-                the studio keep working. The website&apos;s pages name it in their own words too: change those under
-                Website → Pages.
+                Shown on the booking page, the calendar, emails and receipts, old ones too. Links to the studio keep
+                working. Website pages that mention the studio by name are changed under Website → Pages.
               </div>
             </div>
             <div className="form-group">
@@ -178,7 +177,7 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor={`studio-${studio.slug}-buffer`}>
-                  Kept free after a booking (minutes)
+                  Break after each booking (minutes)
                 </label>
                 <input
                   id={`studio-${studio.slug}-buffer`}
@@ -194,7 +193,7 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
               </div>
             </div>
             <fieldset className="studio-facts-fields">
-              <legend className="form-label">What photographers choose by (each shown only when written)</legend>
+              <legend className="form-label">Details for photographers (each shows only if filled in)</legend>
               <div className="admin-form-row">
                 {(
                   [
@@ -221,7 +220,7 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor={`studio-${studio.slug}-included`}>
-                  What comes with it, one thing a line
+                  What&apos;s included, one item per line
                 </label>
                 <textarea
                   id={`studio-${studio.slug}-included`}
@@ -236,9 +235,9 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
             </fieldset>
             {/* The studio's sections (the owner's brief of 2026-11-24, item 1): those written, and three empty ones to add more. */}
             <fieldset className="studio-facts-fields studio-sections-fields">
-              <legend className="form-label">More about the studio, in sections (shown on the studios page, each opened by its title)</legend>
+              <legend className="form-label">More about the studio, in sections (on the Our Studios page; each opens from its title)</legend>
               <p className="avail-hint">
-                A section without a title is not shown, so empty a title to remove its section. In the text, start a line
+                A section without a title isn&apos;t shown, so clear a title to remove its section. In the text, start a line
                 with &ldquo;- &rdquo; to make it a point of a list.
               </p>
               {[...studio.facts.sections, ...Array.from({ length: 3 }, () => ({ title: "", text: "" }))]
@@ -280,9 +279,9 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
               </button>
             </div>
             <div style={HELP}>
-              The guest number is shown to customers and is not enforced. The time kept free after a booking is the
-              least gap between two appointments: 15 is 7 minutes before and 7 after each, as the calendar draws them. A
-              new value applies to bookings made from now on.
+              Clients see the number of guests, but it isn&apos;t enforced. The break after a booking is the shortest gap
+              between two appointments: 15 means 7 minutes before and 7 after each, as the calendar shows them.
+              Changes apply to bookings made from now on.
             </div>
           </form>
           <StudioPhotos studio={studio} />
@@ -292,9 +291,9 @@ async function StudiosAndAddons({ searchParams }: Pick<PageProps<"/admin/studios
             <input type="hidden" name="active" value="false" />
             <h4 className="editor-subtitle">Take {studio.name} off the site</h4>
             <p style={HELP}>
-              It is then offered nowhere: not on the booking screen, in new bookings, in the website&apos;s studio blocks
-              or in the prices. Its past bookings and receipts keep it, nothing is deleted, and it can be put back below.
-              While a booking still to come holds it, it stays.
+              It won&apos;t be offered anywhere: not on the booking page, in new bookings, in the website&apos;s studio
+              sections or in the prices. Its past bookings and receipts stay, nothing is deleted, and you can bring it
+              back below. A studio with upcoming bookings can&apos;t be taken off.
             </p>
             <button type="submit" className="btn btn-outline btn-small">
               Take {studio.name} off the site

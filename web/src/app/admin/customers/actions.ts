@@ -31,7 +31,7 @@ export async function adjustStampsAction(formData: FormData): Promise<void> {
   const amount = intInRange(formText(formData.get("stamps")), 1, MAX_STAMPS_AT_ONCE);
   const direction = formText(formData.get("direction"));
   if (amount === null || (direction !== "add" && direction !== "take")) {
-    redirect(withMessage(page, "error", `Enter how many stamps, from 1 to ${MAX_STAMPS_AT_ONCE}, and whether to add them or take them away.`));
+    redirect(withMessage(page, "error", `Enter how many stamps, from 1 to ${MAX_STAMPS_AT_ONCE}, and whether to add or remove them.`));
   }
   const result = await adjustStamps(
     await getDb(),
@@ -64,6 +64,6 @@ export async function restoreRewardAction(formData: FormData): Promise<void> {
   const owner = await requireStaff(page);
   const result = await restoreReward(await getDb(), owner, formText(formData.get("codeId")), formText(formData.get("reason")), new Date());
   if (!result.ok) redirect(withMessage(page, "error", result.message));
-  redirect(withMessage(page, "notice", `Reward ${result.code} given back. It can be used again, until the date it always had.`));
+  redirect(withMessage(page, "notice", `Reward ${result.code} restored. It can be used again until its original expiry date.`));
 }
 

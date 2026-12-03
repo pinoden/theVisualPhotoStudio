@@ -311,10 +311,10 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
     {
-      match: "Blocked from now on",
+      match: "Upcoming blocks",
       help: {
-        what: "Every block from today on. A block can be removed.",
-        where: "Removed, its times are offered again on the booking page (/book).",
+        what: "Every block from today on. You can edit or remove each one.",
+        where: "Once a block is removed, its times show again on the booking page (/book).",
         when: AT_ONCE,
         check: "Start a booking on /book for that day.",
       },
@@ -358,7 +358,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
     {
-      match: "Sessions on sale",
+      match: "Sessions offered",
       help: {
         what: "The sessions clients can book: studio, length, price and what is included. The price includes the studio.",
         where: "The photography booking page (/book/photography).",
@@ -396,7 +396,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
     {
-      match: "Sessions on sale",
+      match: "Sessions offered",
       help: {
         what: "The sessions clients can book: studio, length, price and what is included. With none, none is offered.",
         where: "The content creation booking page (/book/content).",
@@ -418,7 +418,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "Design",
       help: {
-        what: "Colours, fonts, sizes, buttons and spacing for the whole website.",
+        what: "Colors, fonts, sizes, buttons and spacing for the whole website.",
         where: "Every public page.",
         when: "Only once published.",
         check: "The design editor’s preview; after Publish, any public page.",
@@ -509,7 +509,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "Add a font",
       help: {
-        what: "A font of your own, with the licence you hold for it. Its files are added in the next step.",
+        what: "A font of your own, with the license you hold for it. Its files are added in the next step.",
         where: "Nowhere until the design uses it and is published.",
         when: "Once the design using it is published.",
         check: "Choose it under Design, and preview.",
@@ -821,7 +821,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "Rewards",
       help: {
-        what: "The free hours the client has earned, and whether each is used. A reward can be cancelled, or given back.",
+        what: "The free hours the client has earned, and whether each is used. A reward can be canceled or restored.",
         where: "The client’s account (/account/rewards), and the code they type on /book.",
         when: AT_ONCE,
         check: "-",
@@ -906,7 +906,7 @@ const SUBPAGE_HELP: { path: string; title: string; help: PageHelp }[] = [
     path: "/admin/website/design",
     title: "Design",
     help: {
-      what: "The look of the whole website: colours, fonts, the size and weight of headings and text, buttons and spacing.",
+      what: "The look of the whole website: colors, fonts, the size and weight of headings and text, buttons and spacing.",
       where: "Every public page.",
       when: "Not until you press Publish. The preview shows the draft.",
       check: "After Publish, open any public page in a private window.",
@@ -946,7 +946,7 @@ const SUBPAGE_HELP: { path: string; title: string; help: PageHelp }[] = [
     path: "/admin/website/fonts",
     title: "Your fonts",
     help: {
-      what: "Fonts of your own, added as files, with the licence you hold for each.",
+      what: "Fonts of your own, added as files, with the license you hold for each.",
       where: "Nowhere until the design uses one.",
       when: "Once the design that uses it is published.",
       check: "Choose it under Design, preview, publish.",

@@ -55,9 +55,9 @@ async function Setups({ searchParams }: Pick<PageProps<"/admin/setups">, "search
     <AdminFrame active="/admin/setups" title="Seasonal setups" query={await searchParams}>
       <div className="admin-card">
         <p style={{ fontSize: ".9rem", marginBottom: 0 }}>
-          The decor installations of a season in a studio, included with its rental. The{" "}
-          <Link href="/styled-setups">Styled Setups</Link> page shows them as current, upcoming or past by their days, each with its pictures and a
-          button that books its studio, and the booking screen tells a client who books that studio on one of those days. A change shows at once.
+          Seasonal decor set up in a studio, included with its rental. The{" "}
+          <Link href="/styled-setups">Styled Setups</Link> page shows each one as current, upcoming or past by its dates, with its pictures and a
+          button to book its studio. Clients who book that studio on one of those days are told about it. Changes show right away.
         </p>
       </div>
       <div className="admin-card" id="new-setup">
@@ -96,7 +96,7 @@ function SetupCard({ setup, studios, pictures, state }: { setup: Setup; studios:
       </p>
       <h4>Pictures</h4>
       {photos.length === 0 ? (
-        <p style={{ fontSize: ".875rem" }}>None yet. The first is the largest on the page, and the only one once the setup is past.</p>
+        <p style={{ fontSize: ".875rem" }}>None yet. The first picture is shown largest, and it is the only one shown once the setup is over.</p>
       ) : (
         <ol className="media-ordered">
           {photos.map((photo, index) => (
@@ -118,8 +118,8 @@ function SetupCard({ setup, studios, pictures, state }: { setup: Setup; studios:
                 </form>
                 <form action={removeSetupPhotoAction}>
                   <PhotoFields hidden={hidden} mediaId={photo.id} />
-                  <button type="submit" className="btn btn-outline btn-small" aria-label={`Take off picture ${index + 1} of ${setup.name}`}>
-                    Take off
+                  <button type="submit" className="btn btn-outline btn-small" aria-label={`Remove picture ${index + 1} of ${setup.name}`}>
+                    Remove
                   </button>
                 </form>
               </span>
@@ -210,7 +210,7 @@ function SetupFields({ id, setup, studios }: { id: string; setup?: Setup; studio
       </div>
       <div className="form-group">
         <label style={{ display: "block", fontSize: ".9rem" }}>
-          <input type="checkbox" name="fixed" defaultChecked={setup?.fixed ?? true} /> Fixed in the room: it cannot be moved during a booking
+          <input type="checkbox" name="fixed" defaultChecked={setup?.fixed ?? true} /> Fixed in place: it can&apos;t be moved during a booking
         </label>
       </div>
     </>

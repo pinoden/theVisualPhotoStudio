@@ -55,7 +55,7 @@ const group = (page: Page, title: string) =>
 test("the owner changes the design as a draft, sees it in the preview, and visitors get it only once it is published", async ({ page, browser }) => {
   await signIn(page, OWNER, "/admin/website");
   await expect(page.getByRole("heading", { name: "Website", level: 1 })).toBeVisible();
-  await expect(byText(page, "As the site was built. Nothing has been changed here yet.")).toHaveCount(2);
+  await expect(byText(page, "As originally built. Nothing has been changed yet.")).toHaveCount(2);
   await shot(page, "40-admin-website");
 
   await page.getByRole("link", { name: "Edit the design" }).click();
@@ -400,9 +400,9 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await requestsSettled(page);
   await page.getByLabel("Upload photos of Studio Blanche").setInputFiles(await pictureFile("blanche-corner.jpg", 1200, 900, "#c9b8a6"));
   const preview = blanche.getByRole("group", { name: "Photos to publish" });
-  await expect(preview).toContainText("A preview: nothing is on the website yet.");
+  await expect(preview).toContainText("This is a preview; nothing is on the website yet.");
   await preview.getByRole("button", { name: "Publish the photo" }).click();
-  await expect(preview.getByRole("alert")).toContainText("Say what each photo shows");
+  await expect(preview.getByRole("alert")).toContainText("Describe what each photo shows");
   await preview.getByLabel("What blanche-corner.jpg shows").fill("Studio Blanche: the reading corner");
   await preview.getByRole("button", { name: "Publish the photo" }).click();
   await expect(byText(page, "Photo published. Customers see it now.")).toBeVisible();
@@ -418,7 +418,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await expect.poll(photoTexts).toEqual(["Studio Blanche: the reading corner", "Studio Blanche: the white cyclorama wall", "Studio Blanche: the window side"]);
   // Back as the tests after this one expect them: the window side first, then the wall.
   await requestsSettled(page);
-  await blanche.getByRole("button", { name: "Take off photo 1 of Studio Blanche" }).click();
+  await blanche.getByRole("button", { name: "Remove photo 1 of Studio Blanche" }).click();
   await expect(byText(page, /The photo was taken off the studio/)).toBeVisible();
   await requestsSettled(page);
   await blanche.locator(".studio-photo-grid > li").nth(1).dragTo(blanche.locator(".studio-photo-grid > li").nth(0));
@@ -546,8 +546,8 @@ test("the owner adds a font of their own and uses it in the design, and gives th
 
   // A font needs the owners' word on its licence.
   await byLabel(page, "Name of the font").fill("Horizon Test");
-  await byLabel(page, "The licence you hold for it").fill("Web licence from the maker, bought in 2025");
-  await page.getByRole("checkbox", { name: "I hold a licence that allows this font on a website" }).check();
+  await byLabel(page, "The license you hold for it").fill("Web licence from the maker, bought in 2025");
+  await page.getByRole("checkbox", { name: "I hold a license that allows this font on a website" }).check();
   await page.getByRole("button", { name: "Add the font" }).click();
   await expect(byText(page, "Font added. Now add its files: one for each weight you use.")).toBeVisible();
   await expect(byText(page, "It has no file yet, so the design cannot use it. Add one below.")).toBeVisible();
@@ -654,12 +654,12 @@ test("the owner writes what photographers choose a studio by and gives it a floo
   await byLabel(blanche, "Ceiling height").fill("14 ft");
   await byLabel(blanche, "Light").fill("Floor-to-ceiling windows facing southeast");
   await byLabel(blanche, "Cyclorama").fill("10 × 15 ft white cyclorama wall");
-  await byLabel(blanche, "What comes with it, one thing a line").fill("Paper backdrops\n\n  C-stands and sandbags  \nClothing rack and steamer\n");
+  await byLabel(blanche, "What's included, one item per line").fill("Paper backdrops\n\n  C-stands and sandbags  \nClothing rack and steamer\n");
   await page.getByRole("button", { name: "Save Studio Blanche" }).click();
   await expect(byText(page, "Studio saved.")).toBeVisible();
   // What is kept: one thing a line, without the empty line and the spaces around a thing.
   await page.goto("/admin/studios?open=blanche");
-  await expect(byLabel(blanche, "What comes with it, one thing a line")).toHaveValue("Paper backdrops\nC-stands and sandbags\nClothing rack and steamer");
+  await expect(byLabel(blanche, "What's included, one item per line")).toHaveValue("Paper backdrops\nC-stands and sandbags\nClothing rack and steamer");
 
   // A floor plan is a picture of the library, described like any other.
   await page.goto("/admin/website/media");
@@ -738,7 +738,7 @@ test("the owner writes what photographers choose a studio by and gives it a floo
   await expect(gallery.first()).toHaveAttribute("alt", /^Floor plan of Studio Blanche/);
   await drawn(gallery.nth(1));
   // Taken off, it leaves the page; the other stays.
-  await photos.getByRole("button", { name: "Take off photo 1" }).click();
+  await photos.getByRole("button", { name: "Remove photo 1" }).click();
   await expect(byText(page, "The photo was taken off. It is still in the media library.")).toBeVisible();
   await guest.reload();
   await expect(gallery).toHaveCount(1);

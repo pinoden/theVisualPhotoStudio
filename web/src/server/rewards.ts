@@ -150,7 +150,7 @@ export type AdjustStampsResult =
   | { ok: false; message: string };
 
 export const LOYALTY_OFF =
-  "Loyalty is switched off in Settings, so stamps cannot be changed. Switching it on starts every customer's stamps from nothing: change them after that.";
+  "Loyalty is turned off in Settings, so stamps can't be changed. Turning it on starts everyone's stamps over; change them after that.";
 
 /**
  * Add stamps to a customer, or take some away, with a reason: a visit from

@@ -62,7 +62,7 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
 
       {items.length === 0 && (
         <div className="admin-card">
-          <p>No item yet: the page shows only the paid add-ons.</p>
+          <p>No items yet. The page shows only the paid add-ons.</p>
         </div>
       )}
       {items.map((item, index) => {

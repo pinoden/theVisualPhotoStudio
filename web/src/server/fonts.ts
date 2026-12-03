@@ -142,7 +142,7 @@ export async function addFont(
   if (!name) return { ok: false, message: "Give the font its name." };
   if (!isGroup(input.group)) return { ok: false, message: "Say what kind of font it is." };
   if (!input.holdsLicence || licence.length < 3) {
-    return { ok: false, message: "A font may only be on a website with a licence for that. Tick the box and say which licence you hold." };
+    return { ok: false, message: "A font can only be used on a website with a license that allows it. Tick the box and say which license you hold." };
   }
   const [row] = await db.insert(siteFonts).values({ name, kind: input.group, licence, uploadedBy: viewer.email, createdAt: now }).returning({ id: siteFonts.id });
   return { ok: true, id: row.id };

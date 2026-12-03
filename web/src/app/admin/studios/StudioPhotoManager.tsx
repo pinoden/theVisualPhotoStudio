@@ -114,8 +114,8 @@ export function StudioPhotoManager({ studioId, studioName, photos, limit }: { st
                 <form action={removeStudioPhotoAction}>
                   <input type="hidden" name="studioId" value={studioId} />
                   <input type="hidden" name="mediaId" value={photo.id} />
-                  <button type="submit" className="btn btn-outline btn-small" aria-label={`Take off photo ${index + 1} of ${studioName}`}>
-                    Take off
+                  <button type="submit" className="btn btn-outline btn-small" aria-label={`Remove photo ${index + 1} of ${studioName}`}>
+                    Remove
                   </button>
                 </form>
               </span>
@@ -157,7 +157,7 @@ function StudioUploader({ studioId, studioName, room }: { studioId: string; stud
 
   const publish = async () => {
     if (chosen.some((item) => item.alt.trim() === "")) {
-      setProblem("Say what each photo shows: someone who cannot see it, and search engines, read that.");
+      setProblem("Describe what each photo shows, for people who can't see it and for search engines.");
       return;
     }
     setProblem("");
@@ -197,14 +197,14 @@ function StudioUploader({ studioId, studioName, room }: { studioId: string; stud
           const files = Array.from(event.target.files ?? []).slice(0, room);
           event.target.value = "";
           clear();
-          setProblem(files.length < (event.target.files?.length ?? 0) ? `Only ${room} more fit: the first ${room} are shown.` : "");
+          setProblem(files.length < (event.target.files?.length ?? 0) ? `Only ${room} more fit, so only the first ${room} are shown.` : "");
           setChosen(files.map((file) => ({ file, preview: URL.createObjectURL(file), alt: "" })));
         }}
       />
       {chosen.length > 0 && (
         <div className="studio-upload-preview" role="group" aria-label="Photos to publish">
           <p className="editor-hint">
-            A preview: nothing is on the website yet. Say what each photo shows, then publish {chosen.length === 1 ? "it" : "them"}.
+            This is a preview; nothing is on the website yet. Describe each photo, then publish {chosen.length === 1 ? "it" : "them"}.
           </p>
           <ul>
             {chosen.map((item, index) => (

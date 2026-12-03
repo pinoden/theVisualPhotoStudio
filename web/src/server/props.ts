@@ -196,7 +196,7 @@ export async function setPropAway(db: Db, viewer: AuthUser, addonId: string, awa
     .set({ awayFrom: away?.from ?? null, awayTo: away?.to ?? null })
     .where(and(eq(addons.id, addonId), isNotNull(addons.stock)))
     .returning({ id: addons.id, name: addons.name });
-  if (!addon) return { ok: false, message: "That prop was not found: an add-on needs a number (\"How many there are\") to be a prop." };
+  if (!addon) return { ok: false, message: "That prop was not found: an add-on needs a number (\"How many you have\") to be a prop." };
   if (!away) return { ok: true, message: `${addon.name} can be booked again on every day.` };
   const days = awayText(away.from, away.to);
   const holding = ((await upcomingReservations(db, now)).get(addon.id) ?? []).filter((reservation) =>

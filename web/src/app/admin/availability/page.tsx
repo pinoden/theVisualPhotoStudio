@@ -83,10 +83,10 @@ async function Availability({ searchParams }: Pick<PageProps<"/admin/availabilit
     <AdminFrame active="/admin/availability" title="Availability & Blocked Time" query={query} viewer={viewer} settings={catalog.settings}>
       {/* Drawn afresh for each block changed: a form already on screen keeps what its fields held, not their new defaults. */}
       <form action={editing ? updateBlocksAction : createBlocksAction} className="admin-card avail-form" id="block-form" key={`block-${editing?.key ?? "new"}`}>
-        <h3>{editing ? "Change this block" : "Block time"}</h3>
+        <h3>{editing ? "Edit this block" : "Block time"}</h3>
         <p style={{ fontSize: ".875rem" }}>
-          Clients cannot book a blocked time, in any studio it covers, bundles and photography sessions included. A
-          block cannot cover an appointment: move or cancel the appointment first, and the block says which ones.
+          Clients can&apos;t book a blocked time in the studios it covers, including bundles and photography sessions. A
+          block can&apos;t overlap an appointment: move or cancel the appointment first. You&apos;ll see which ones are in the way.
         </p>
         {editing && <input type="hidden" name="key" value={editing.key} />}
         <fieldset className="admin-fieldset">
@@ -133,7 +133,7 @@ async function Availability({ searchParams }: Pick<PageProps<"/admin/availabilit
             <input id="block-end" name="end" type="time" className="form-control" defaultValue={plan && !plan.wholeDay ? minutesToHHMM(plan.endMinute) : "19:00"} />
           </div>
         </div>
-        <p className="avail-hint">The start and end are left out of a day blocked entirely.</p>
+        <p className="avail-hint">With Block Entire Day ticked, Start and End are ignored.</p>
         <fieldset className="admin-fieldset">
           <legend className="form-label">Repeat every week, only on</legend>
           {WEEKDAYS.map(([day, short, long]) => (
@@ -141,7 +141,7 @@ async function Availability({ searchParams }: Pick<PageProps<"/admin/availabilit
               <input type="checkbox" name="weekday" value={day} defaultChecked={plan?.weekdays.includes(day) ?? false} /> <abbr title={long}>{short}</abbr>
             </label>
           ))}
-          <p className="avail-hint">None ticked: every day from the first day to the last.</p>
+          <p className="avail-hint">If no day is ticked, every day from the first day to the last is blocked.</p>
         </fieldset>
         <div className="admin-form-row">
           <div className="form-group">
@@ -230,7 +230,7 @@ async function Availability({ searchParams }: Pick<PageProps<"/admin/availabilit
       </div>
 
       <div className="admin-card" id="blocks">
-        <h3>Blocked from now on</h3>
+        <h3>Upcoming blocks</h3>
         {series.length === 0 ? (
           <p>Nothing is blocked.</p>
         ) : (

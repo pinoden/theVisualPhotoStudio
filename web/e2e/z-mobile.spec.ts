@@ -766,8 +766,8 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
   // A font of the owners' own with a name of one long word, which its page repeats in a label above its file.
   await page.goto("/admin/website/fonts");
   await byLabel(page, "Name of the font").fill(LONG_FONT);
-  await byLabel(page, "The licence you hold for it").fill("Web licence from the maker");
-  await page.getByRole("checkbox", { name: "I hold a licence that allows this font on a website" }).check();
+  await byLabel(page, "The license you hold for it").fill("Web licence from the maker");
+  await page.getByRole("checkbox", { name: "I hold a license that allows this font on a website" }).check();
   await page.getByRole("button", { name: "Add the font" }).click();
   await expect(byText(page, "Font added. Now add its files: one for each weight you use.")).toBeVisible();
   // And a page named so, which the list of pages repeats on its buttons. It is made on a computer: making a page opens

@@ -141,8 +141,8 @@ async function Pages({ searchParams }: Pick<PageProps<"/admin/website/pages">, "
       <section className="admin-card" aria-labelledby="pages-old-addresses">
         <h3 id="pages-old-addresses">Old addresses</h3>
         <p className="editor-hint" style={{ margin: "0 0 1rem" }}>
-          An address that other sites and search engines still have, sent on to where its page is now. One is added by
-          itself when a published page gets a new address.
+          An old address that other sites and search engines still use, sent on to the page&apos;s new address. One is
+          added automatically when a published page&apos;s address changes.
         </p>
         {redirects.length > 0 && (
           <ul className="trash-list">

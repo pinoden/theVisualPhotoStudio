@@ -52,7 +52,7 @@ function AppliesFields({ item, studios, prefix }: { item: Applies | null; studio
             <input type="checkbox" name="studio" value={studio.id} defaultChecked={item?.studioIds.includes(studio.id) ?? false} /> {studio.name}
           </label>
         ))}
-        <p className="avail-hint">None ticked: every studio. A bundle with one of those ticked counts.</p>
+        <p className="avail-hint">If none is ticked, it applies to every studio. Bundles that include a ticked studio count.</p>
       </fieldset>
       <fieldset className="admin-fieldset">
         <legend className="form-label">Bookings</legend>
@@ -155,22 +155,22 @@ async function Forms({ searchParams }: Pick<PageProps<"/admin/forms">, "searchPa
         {policies ? (
           <p style={{ fontSize: ".9rem" }}>
             At checkout every client reads the website&rsquo;s {policies.title} page to its end and agrees to it: version {policies.number}, published{" "}
-            {formatInstant(policies.publishedAt)}. Each booking keeps the version its client accepted. Change it in the page editor, with its preview and
+            {formatInstant(policies.publishedAt)}. Each booking keeps the version its client accepted. To change it, use the page editor, which has a preview and
             history: <Link href={`/admin/website/pages/${policies.documentId}`}>edit the {policies.title} page</Link>.
           </p>
         ) : (
-          <p>No Policies page is published: clients accept only the agreements below.</p>
+          <p>No Policies page is published, so clients accept only the agreements below.</p>
         )}
       </div>
 
       <div className="admin-card" id="questions">
         <h3>Intake questions</h3>
         <p style={{ fontSize: ".875rem" }}>
-          Asked at checkout, on the policies step, of the bookings each applies to. A new question is a draft until you publish it: preview it below first.
+          Asked at checkout, on the policies step, for the bookings each one applies to. A new question stays a draft until you publish it; preview it below first.
         </p>
         <p style={{ fontSize: ".875rem" }}>
-          The kind &ldquo;Initials on a statement&rdquo; is not a question. The client adds their initials to it with one click, below the policies and above the box
-          to tick; the initials are those of the full name they gave. Each booking keeps the statements initialed, in the words read.
+          &ldquo;Initials on a statement&rdquo; is not a question. The client initials it with one click, below the policies and above the
+          checkbox, using the initials of the full name they gave. Each booking keeps the statements it initialed, word for word.
         </p>
         {questions.length === 0 ? (
           <p>No questions yet.</p>
@@ -259,7 +259,7 @@ async function Forms({ searchParams }: Pick<PageProps<"/admin/forms">, "searchPa
             Answers to choose from
           </label>
           <textarea id="question-options" name="options" className="form-control" rows={3} defaultValue={editingQuestion?.options.join("\n") ?? ""} />
-          <p className="avail-hint">For a dropdown or multiple choice: one answer on each line.</p>
+          <p className="avail-hint">For a dropdown or multiple choice: one answer per line.</p>
         </div>
         <label className="avail-check">
           <input type="checkbox" name="required" value="1" defaultChecked={editingQuestion?.required ?? false} /> Required
@@ -283,7 +283,7 @@ async function Forms({ searchParams }: Pick<PageProps<"/admin/forms">, "searchPa
             <input id="question-ends" name="endsOn" type="date" className="form-control" defaultValue={editingQuestion?.endsOn ?? ""} />
           </div>
         </div>
-        <p className="avail-hint">For a seasonal question, such as the Christmas decor acknowledgment: asked of bookings on those days only.</p>
+        <p className="avail-hint">For a seasonal question, such as the Christmas decor acknowledgment: asked only for bookings on those days.</p>
         <div className="avail-actions">
           <button type="submit" className="btn btn-dark btn-small">
             {editingQuestion ? "Save the question" : "Add the question"}
@@ -333,7 +333,7 @@ async function Forms({ searchParams }: Pick<PageProps<"/admin/forms">, "searchPa
         </form>
         <div className="forms-preview" aria-label="The booking form as a client sees it">
           {previewed.length === 0 ? <p>No question is asked of this booking.</p> : previewed.map((question) => <QuestionPreview key={question.id} question={question} />)}
-          {previewed.some((question) => question.kind === "initials") && <p className="avail-hint">The statements to initial come below the policies, whatever their place here.</p>}
+          {previewed.some((question) => question.kind === "initials") && <p className="avail-hint">Statements to initial always appear below the policies, wherever they are in this list.</p>}
           <p className="avail-hint">
             Then the {policies?.title ?? "studio policies"}
             {previewedAgreements.length > 0 && ` and ${previewedAgreements.map((agreement) => agreement.title).join(", ")}`}, read to the end, and the box to tick.
@@ -345,8 +345,8 @@ async function Forms({ searchParams }: Pick<PageProps<"/admin/forms">, "searchPa
       <div className="admin-card" id="agreements">
         <h3>Agreements and waivers</h3>
         <p style={{ fontSize: ".875rem" }}>
-          Beside the studio policies: a waiver, a photography agreement. Clients read the version published last, and each booking keeps the one its client
-          accepted. An agreement is taken off, never deleted, so that what was accepted can always be read again.
+          In addition to the studio policies, such as a waiver or a photography agreement. Clients read the latest published version, and each booking
+          keeps the version its client accepted. Agreements are hidden, never deleted, so what was accepted can always be read again.
         </p>
         {agreementsList.length === 0 ? (
           <p>No agreements yet.</p>
@@ -423,7 +423,7 @@ async function Forms({ searchParams }: Pick<PageProps<"/admin/forms">, "searchPa
             Text
           </label>
           <textarea id="agreement-draft" name="draft" className="form-control" rows={10} maxLength={20000} defaultValue={editingAgreement?.draft ?? ""} />
-          <p className="avail-hint">An empty line between paragraphs. Saved as a draft: clients read it once you publish it.</p>
+          <p className="avail-hint">Leave an empty line between paragraphs. It is saved as a draft; clients see it once you publish it.</p>
         </div>
         <AppliesFields item={editingAgreement} studios={catalog.studios} prefix="agreement" />
         <div className="avail-actions">
