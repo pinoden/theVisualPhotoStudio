@@ -25,7 +25,21 @@ async function openPglite(dataDir?: string, loadDataDir?: Blob): Promise<{ db: D
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const client = new PGlite({ dataDir, loadDataDir, extensions: { btree_gist } });
   const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  try {
+    await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  } catch (error) {
+    // A folder written by an older PGlite does not open in a newer one (0.5 to 0.6, 2026-12-03): say so, and what to do.
+    // Drizzle wraps PGlite's error ("Failed query"): the reason is further down its causes.
+    const reasons: string[] = [];
+    for (let at: unknown = error; at instanceof Error && reasons.length < 5; at = at.cause) reasons.push(at.message);
+    if (dataDir && reasons.some((reason) => /failed to initialize/i.test(reason))) {
+      throw new Error(
+        `The local database in ${dataDir} could not be opened: it was probably made by an older version of PGlite. Move the folder aside and start again for a new, empty database, or convert it as "PGlite's data folders" in ProjectLibrary.md says.`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
   return { db: db as unknown as Db, close: () => client.close() };
 }
 
