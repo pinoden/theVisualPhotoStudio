@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { useStarted } from "./use-started";
 
 /** The pages of this site seen in this tab, as far as going back is concerned: the last address, and how many before it. */
 const KEY = "vs-back";
@@ -33,11 +34,18 @@ const write = (seen: Seen) => {
  *
  * `place` "site": on the website's pages, none on the home page nor in the admin, which has its own (`place` "admin",
  * beside each page's title, none on the Overview).
+ *
+ * The website's arrow is drawn once the page has started in the browser, not in the server's HTML. A link clicked while
+ * the page is still starting is followed at once (React replays the click), so the address can already be the next
+ * page's when the arrow starts: drawn from it, the arrow would not match the server's HTML of the page before (CI, in
+ * WebKit, twice on 2026-12-04: the home page, then /book). It sits above the page, so drawing it late moves nothing, and
+ * it needs the page's code to work anyway. The admin's stays in the HTML: it sits in the title's line.
  */
 export function BackArrow({ place }: { place: "site" | "admin" }) {
   const router = useRouter();
   const pathname = usePathname();
   const query = useSearchParams().toString();
+  const started = useStarted();
   const here = query ? `${pathname}?${query}` : pathname;
 
   // Each new address of this site in this tab adds one page to go back to; one reached by the arrow takes one away.
@@ -49,7 +57,7 @@ export function BackArrow({ place }: { place: "site" | "admin" }) {
   }, [here]);
 
   const inAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  if (place === "site" && (pathname === "/" || inAdmin)) return null;
+  if (place === "site" && (!started || pathname === "/" || inAdmin)) return null;
   if (place === "admin" && pathname === "/admin") return null;
   const home = place === "admin" ? "/admin" : "/";
   return (
