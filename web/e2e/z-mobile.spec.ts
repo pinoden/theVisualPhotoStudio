@@ -261,7 +261,7 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await expect(page.getByRole("button", { name: "Show menu" })).toBeVisible();
   await expect(menu).toBeHidden();
   await page.getByRole("button", { name: "Show menu" }).click();
-  await expect(menu.getByRole("link", { name: "Calendar" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Calendar", exact: true })).toBeVisible();
   await page.reload();
   await expect(menu).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide menu" })).toHaveAttribute("aria-expanded", "true");
@@ -448,6 +448,9 @@ test("the booking summary keeps its words and amounts whole on the smallest phon
   const addons = onScreen(page.locator("label.addon-row input[type=checkbox]"));
   await expect(addons.first()).toBeVisible();
   for (const addon of await addons.all()) await addon.check();
+  // And the equipment, folded away until opened (question 155): its rows have a picture beside the words.
+  await page.locator("details.equipment-reserve > summary").click();
+  await expect(page.locator("details.equipment-reserve")).toHaveAttribute("open", "");
   await expectFits(page, "the details step with every add-on");
   // On wider phones a long name fits its line: it is not broken there either.
   for (const width of [390, 414, 430]) {

@@ -45,6 +45,9 @@ function rulesFor(studioId: string, weekday: Record<number, number>, weekend: Re
   );
 }
 
+/** The equipment fields of an add-on that is not equipment (questions 155 and 156). */
+const NOT_EQUIPMENT = { category: null, brandModel: "", dimensions: "", groupName: "", stock: null };
+
 const catalog: Catalog = {
   holidays: {},
   studios: [
@@ -59,8 +62,8 @@ const catalog: Catalog = {
   ],
   bundlePrices: [],
   addons: [
-    { id: "addon-people", slug: "extra-guest", name: "Extra guest", description: "Beyond those included.", priceCents: 500, studioId: null, maxQuantity: 20, kind: "people", picture: null },
-    { id: "addon-pet", slug: "pet-fee", name: "Pet fee", description: "Dayglow only.", priceCents: 4000, studioId: D, maxQuantity: 1, kind: "pet", picture: null },
+    { id: "addon-people", slug: "extra-guest", name: "Extra guest", description: "Beyond those included.", priceCents: 500, studioId: null, maxQuantity: 20, kind: "people", picture: null, ...NOT_EQUIPMENT },
+    { id: "addon-pet", slug: "pet-fee", name: "Pet fee", description: "Dayglow only.", priceCents: 4000, studioId: D, maxQuantity: 1, kind: "pet", picture: null, ...NOT_EQUIPMENT },
   ],
   settings: { ...DEFAULT_SETTINGS, slotIncrementMinutes: 60, multiStudioPercent: { 2: 20, 3: 22 } },
   specialDates: {},
@@ -620,7 +623,7 @@ describe("studio-first flow", () => {
   });
 
   it("offers a prop only while one is free at the chosen time (the owner's admin brief of 2026-11-22, item 10)", async () => {
-    const wings = { id: "addon-wings", slug: "angel-wings", name: "Angel wings", description: "One pair.", priceCents: 4000, studioId: null, maxQuantity: 1, kind: "other" as const, picture: null };
+    const wings = { id: "addon-wings", slug: "angel-wings", name: "Angel wings", description: "One pair.", priceCents: 4000, studioId: null, maxQuantity: 1, kind: "other" as const, picture: null, ...NOT_EQUIPMENT };
     propsFree = { "addon-wings": 0 };
     render(<BookingFlow catalog={{ ...catalog, addons: [...catalog.addons, wings] }} navigate={nav.push} />);
     await user.click(studioBox("Studio Paris"));
@@ -647,7 +650,7 @@ describe("studio-first flow", () => {
 
   it("shows a prop's picture beside its name, and says when it is away that day", async () => {
     const picture = { id: "media-wings", url: "/media/media-wings/1/wings.jpg", width: 800, height: 600, alt: "A pair of white feathered angel wings", caption: "" };
-    const wings = { id: "addon-wings", slug: "angel-wings", name: "Angel wings", description: "One pair.", priceCents: 4000, studioId: null, maxQuantity: 1, kind: "other" as const, picture };
+    const wings = { id: "addon-wings", slug: "angel-wings", name: "Angel wings", description: "One pair.", priceCents: 4000, studioId: null, maxQuantity: 1, kind: "other" as const, picture, ...NOT_EQUIPMENT };
     propsFree = { "addon-wings": 0 };
     propsAway = ["addon-wings"];
     render(<BookingFlow catalog={{ ...catalog, addons: [...catalog.addons, wings] }} navigate={nav.push} />);

@@ -123,6 +123,13 @@ export interface Settings {
   reminderHours: number;
 
   /**
+   * Minutes kept free before and after each reservation of a piece of equipment or a prop, to carry it between studios
+   * and get it ready (the owners, 2026-12-03, question 155: "preparation and turnaround time between appointments (5
+   * min)"). src/server/props.ts.
+   */
+  equipmentTurnaroundMinutes: number;
+
+  /**
    * How many hours before its start a booking paid with membership minutes can be cancelled with its minutes given
    * back (the owner's answer of 2026-11-18: 48). Later, they are used.
    */
@@ -252,6 +259,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekdayCodeOnWeekdays: true,
 
   reminderHours: 24,
+  equipmentTurnaroundMinutes: 5, // the owners, 2026-12-03
   memberReturnHours: 48,
   memberWeekendDifference: false, // question 41, answered 2026-11-18: the hours cover weekend time in full
   twoStudioGuestLimit: 10,
@@ -324,6 +332,7 @@ export const NUMBER_SETTING_RANGES = {
   maxReschedules: [0, 20],
   creditValidDays: [1, 730],
   reminderHours: [0, 24 * 7],
+  equipmentTurnaroundMinutes: [0, 120],
   memberReturnHours: [0, 24 * 30],
   twoStudioGuestLimit: [1, 200],
   threeStudioGuestLimit: [1, 200],
@@ -411,6 +420,7 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   rescheduleFeeCents: int(MONEY_SETTING_RANGES.rescheduleFeeCents),
   creditValidDays: int(NUMBER_SETTING_RANGES.creditValidDays),
   reminderHours: int(NUMBER_SETTING_RANGES.reminderHours),
+  equipmentTurnaroundMinutes: int(NUMBER_SETTING_RANGES.equipmentTurnaroundMinutes),
   memberReturnHours: int(NUMBER_SETTING_RANGES.memberReturnHours),
   memberWeekendDifference: bool,
   lateCancelKeepsCode: bool,

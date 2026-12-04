@@ -36,7 +36,9 @@ async function Addons({ searchParams }: Pick<PageProps<"/admin/addons">, "search
   await connection();
   await requireOwner("/admin/addons");
   const db = await getDb();
-  const [catalog, addons] = await Promise.all([loadCatalog(db), listAddons(db)]);
+  const [catalog, everything] = await Promise.all([loadCatalog(db), listAddons(db)]);
+  // Equipment has its own page (Admin → Equipment, questions 155 and 156).
+  const addons = everything.filter((addon) => addon.category === null);
   const pictures = await loadPictures(
     db,
     addons.flatMap((addon) => (addon.mediaId ? [addon.mediaId] : [])),

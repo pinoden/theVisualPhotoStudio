@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EquipmentDetails } from "../appointments/EquipmentDetails";
 import { SERVICE_WORDS } from "@/lib/domain/services";
 import type { CSSProperties } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -204,6 +205,7 @@ export function AppointmentDialog({
             <dd>{hoursText(appointment.durationMinutes)}</dd>
             <dt>Add-ons and extra guests</dt>
             <dd>{appointment.addons.length === 0 ? "None" : appointment.addons.map((addon) => (addon.quantity > 1 ? `${addon.name} × ${addon.quantity}` : addon.name)).join(", ")}</dd>
+            <EquipmentDetails equipment={appointment.equipment} />
             <dt>Status</dt>
             <dd>
               <StatusBadge label={appointment.label} /> {appointment.label === "cancelled" ? "Cancelled." : LABEL_MEANING[appointment.label]}

@@ -205,6 +205,22 @@ export const ADMIN_PAGES = [
     },
   },
   {
+    href: "/admin/equipment-calendar",
+    label: "Equipment calendar",
+    group: "Schedule",
+    words: "equipment reserved day prepare move studios softbox light",
+    sections: [
+      { label: "Reserved", href: "/admin/equipment-calendar#reserved" },
+      { label: "Free all day", href: "/admin/equipment-calendar#free", words: "available" },
+    ],
+    help: {
+      what: "For a day: which equipment and props are reserved, for which studio, appointment and client, from when to when, and what is still free. To get things ready and move shared equipment between studios.",
+      where: "Only here, in the admin.",
+      when: "As it stands now.",
+      check: "Open a day with a booking that reserved equipment: it is listed under Reserved.",
+    },
+  },
+  {
     href: "/admin/hours",
     label: "Opening hours",
     group: "Schedule",
@@ -232,12 +248,18 @@ export const ADMIN_PAGES = [
     href: "/admin/equipment",
     label: "Equipment",
     group: "What you offer",
-    words: "equipment complimentary included lighting modifiers backdrops",
+    words: "equipment inventory complimentary included premium lighting modifiers softbox light projector repairs maintenance",
+    sections: [
+      { label: "Add equipment", href: "/admin/equipment#new-equipment", words: "new item light" },
+      { label: "Included with every rental", href: "/admin/equipment#category-included" },
+      { label: "Complimentary", href: "/admin/equipment#category-complimentary", words: "free" },
+      { label: "Premium", href: "/admin/equipment#category-premium", words: "paid price" },
+    ],
     help: {
-      what: "What comes with every studio rental at no charge, each with a picture and a description, in your order.",
-      where: "“Complimentary Equipment” on the Equipment & Add-ons page (/equipment, under Info in the menu). The paid add-ons below it come from Add-ons.",
-      when: "Right away.",
-      check: "Open /equipment in a private window.",
+      what: "All your equipment: included with every rental, complimentary (reserved for free) or premium (reserved for a price per appointment), with brand and model, dimensions, picture, how many you have, studio, and days out for repairs.",
+      where: "The booking page (/book): “Included with Your Rental”, and “Reserve Additional Equipment”. The Equipment & Add-ons page (/equipment). Each appointment lists what it reserved.",
+      when: "Right away. Bookings already made keep the price they were made with.",
+      check: "Start a booking on /book: the equipment is listed after the time. Open /equipment in a private window.",
     },
   },
   {
@@ -285,7 +307,7 @@ export const ADMIN_PAGES = [
       { label: "Add a prop", href: "/admin/props#new-prop", words: "new item" },
     ],
     help: {
-      what: "The props and equipment clients can reserve with a booking: how many there are, their price, picture and the days they are away.",
+      what: "The props clients can reserve with a booking: how many there are, their price, picture and the days they are away. Equipment has its own page.",
       where: "The add-ons step of the booking page (/book), with the picture beside the name. A prop all taken at a time is not offered then.",
       when: "Right away.",
       check: "Start a booking on /book for a studio the prop belongs to: it is listed among the add-ons.",

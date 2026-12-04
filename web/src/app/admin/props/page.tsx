@@ -41,7 +41,8 @@ async function Props({ searchParams }: Pick<PageProps<"/admin/props">, "searchPa
   const db = await getDb();
   const now = new Date();
   const [catalog, all, reservations] = await Promise.all([loadCatalog(db), listAddons(db), upcomingReservations(db, now)]);
-  const props = all.filter((addon) => addon.stock !== null && addon.stock !== undefined);
+  // Equipment has its own page (Admin → Equipment).
+  const props = all.filter((addon) => addon.stock !== null && addon.stock !== undefined && addon.category === null);
   const pictures = await loadPictures(db, props.flatMap((prop) => (prop.mediaId ? [prop.mediaId] : [])));
   const today = studioToday(now);
   const studioName = (id: string | null) => (id ? (catalog.studios.find((studio) => studio.id === id)?.name ?? "A studio taken off") : "Any booking");

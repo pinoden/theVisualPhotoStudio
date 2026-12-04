@@ -5,48 +5,52 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { formText } from "@/lib/parse";
 import { CATALOG_TAG } from "@/server/cached";
-import { moveEquipment, removeEquipment, saveEquipment, setEquipmentPicture, type EquipmentResult } from "@/server/equipment";
+import { duplicateEquipment } from "@/server/equipment";
+import { setPropAway, setPropPicture, type PropChangeResult } from "@/server/props";
 import { requireOwner } from "@/server/session";
+
+/**
+ * Admin → Equipment's own buttons (questions 155 and 156). Saving an item, and offering it or not, are the add-ons'
+ * actions (`saveAddonAction`, with `back` this page): equipment is kept with the add-ons.
+ */
 
 const PAGE = "/admin/equipment";
 const text = (formData: FormData, name: string) => formText(formData.get(name));
 
-/** Back to the page with what happened, and to the item it was about. */
-function answer(result: EquipmentResult): never {
-  if (!result.ok) redirect(`${PAGE}?error=${encodeURIComponent(result.message)}`);
-  updateTag(CATALOG_TAG); // the Equipment & Add-ons page reads the list with the catalog
-  redirect(`${PAGE}?notice=${encodeURIComponent(result.message)}#item-${result.id}`);
+/** Back to the item on the page, with the answer as the page's message. */
+function answer(result: PropChangeResult, slug: string): never {
+  if (result.ok) updateTag(CATALOG_TAG); // the booking page and the Equipment & Add-ons page read it with the catalog
+  const anchor = /^[a-z0-9-]{1,80}$/.test(slug) ? `#item-${slug}` : "";
+  redirect(`${PAGE}?${result.ok ? "notice" : "error"}=${encodeURIComponent(result.message)}${anchor}`);
 }
 
-export async function saveEquipmentAction(formData: FormData): Promise<void> {
+export async function duplicateEquipmentAction(formData: FormData): Promise<void> {
   const viewer = await requireOwner(PAGE);
-  answer(await saveEquipment(await getDb(), viewer, text(formData, "id") || null, { name: text(formData, "name"), description: text(formData, "description") }));
+  const result = await duplicateEquipment(await getDb(), viewer, text(formData, "addonId"));
+  if (!result.ok) answer(result, "");
+  answer({ ok: true, message: `Copied as ${result.name}. It is not offered yet: change it, then press "Offer" when it is ready.` }, result.slug);
 }
 
-export async function removeEquipmentAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner(PAGE);
-  const result = await removeEquipment(await getDb(), viewer, text(formData, "id"));
-  if (!result.ok) answer(result);
-  updateTag(CATALOG_TAG);
-  redirect(`${PAGE}?notice=${encodeURIComponent(result.message)}`);
-}
-
-export async function moveEquipmentUpAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner(PAGE);
-  answer(await moveEquipment(await getDb(), viewer, text(formData, "id"), -1));
-}
-
-export async function moveEquipmentDownAction(formData: FormData): Promise<void> {
-  const viewer = await requireOwner(PAGE);
-  answer(await moveEquipment(await getDb(), viewer, text(formData, "id"), 1));
-}
-
+/** Its picture from the media library. `mediaIds` is the chooser's answer: one id. */
 export async function setEquipmentPictureAction(formData: FormData): Promise<void> {
   const viewer = await requireOwner(PAGE);
-  answer(await setEquipmentPicture(await getDb(), viewer, text(formData, "id"), text(formData, "mediaIds").split(",")[0] ?? ""));
+  const result = await setPropPicture(await getDb(), viewer, text(formData, "addonId"), text(formData, "mediaIds").split(",")[0] ?? "");
+  answer(result, text(formData, "slug"));
 }
 
 export async function removeEquipmentPictureAction(formData: FormData): Promise<void> {
   const viewer = await requireOwner(PAGE);
-  answer(await setEquipmentPicture(await getDb(), viewer, text(formData, "id"), ""));
+  answer(await setPropPicture(await getDb(), viewer, text(formData, "addonId"), ""), text(formData, "slug"));
+}
+
+/** Out for maintenance or repairs, from one day to another, both included. */
+export async function setEquipmentAwayAction(formData: FormData): Promise<void> {
+  const viewer = await requireOwner(PAGE);
+  const away = { from: text(formData, "from"), to: text(formData, "to") || text(formData, "from") };
+  answer(await setPropAway(await getDb(), viewer, text(formData, "addonId"), away, new Date()), text(formData, "slug"));
+}
+
+export async function clearEquipmentAwayAction(formData: FormData): Promise<void> {
+  const viewer = await requireOwner(PAGE);
+  answer(await setPropAway(await getDb(), viewer, text(formData, "addonId"), null, new Date()), text(formData, "slug"));
 }

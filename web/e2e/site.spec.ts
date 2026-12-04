@@ -857,7 +857,7 @@ test("a Studio Attendant sees the day sheet of any day, changes a label, and non
   expect(appointment).not.toContain("$");
   expect(appointment).toContain(bob.email);
   // An attendant's menu: the pages they can open, no Photography and no Content Creation (the owners' levels of 2026-12-01).
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff Schedule");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff ScheduleEquipment calendar");
   await shot(page, "16b-staff-appointment");
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await expect(byText(page, "Marked Confirmed.")).toBeVisible();
@@ -2788,7 +2788,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await signIn(page, MANAGER);
   await page.getByRole("link", { name: "Studio calendar" }).click();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff Schedule");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff ScheduleEquipment calendar");
 
   // She sees a day nobody assigned to her, with the client's contact details, and no price.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
@@ -2842,7 +2842,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   const photographerContext = await browser.newContext();
   const pat = await photographerContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/calendar");
-  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff ScheduleWhat you offerPhotography");
+  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff ScheduleEquipment calendarWhat you offerPhotography");
   await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
@@ -3324,27 +3324,52 @@ test("a back arrow at the top left of each subpage goes back to the page before,
   await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === week);
 });
 
-test("the owners list their equipment beside the paid add-ons, staff add an add-on from the calendar, and the client signs in person on the iPad", async ({ page }) => {
+test("the owners list their equipment beside the paid add-ons, a client reserves some, staff add an add-on from the calendar, and the client signs in person on the iPad", async ({ page }) => {
   // Four features in one client's visit: more than the usual two minutes.
   test.setTimeout(240_000);
-  // The owners' Website Fixes of 2026-12-01, items 1, 3 and 5. A client books Studio Paris online.
+  // The owners' Website Fixes of 2026-12-01, items 1, 3 and 5. A client books Studio Paris online, and reserves the
+  // projector (the equipment inventory, questions 155 and 156: premium, $10 per appointment, one of it).
   const pia = { name: "Pia Park", email: "pia.e2e@example.com", phone: "407-555-0177" };
   const date = dateAhead(152);
-  await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date, duration: "1 hr", time: "2:00 PM", customer: pia });
+  await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date, duration: "1 hr", time: "2:00 PM", customer: pia, addons: ["Projector"] });
+  await expect(page.locator(".price-summary", { hasText: "Projector" }).last()).toContainText("Projector$10");
   const ref = await confirmAndGetRef(page, /^Confirm & pay/);
 
-  // Item 1: an item of equipment, shown under Info with the paid add-ons.
+  // The inventory: an owner adds a piece of premium equipment, which comes under its category with its details.
   await signIn(page, IPAD_OWNER, "/admin/equipment");
-  await byLabel(page.locator("#new-item"), "Name").fill("Softbox");
-  await byLabel(page.locator("#new-item"), "Description").fill("Two large softboxes with stands.");
-  await page.getByRole("button", { name: "Add the item" }).click();
-  await expect(byText(page, "Softbox added. Choose its picture below.")).toBeVisible();
+  const added = page.locator("#new-equipment");
+  await byLabel(added, "Category").selectOption("premium");
+  await byLabel(added, "Brand and model").fill("Godox BD-II");
+  await byLabel(added, "Dimensions").fill("21″");
+  await byLabel(added, "Heading on the website").fill("Lighting Modifiers");
+  await byLabel(added, "Name").fill("Beauty dish");
+  await byLabel(added, "Price per appointment ($)").fill("12");
+  await byLabel(added, "Description").fill("A white beauty dish for soft, even portrait light.");
+  await added.getByRole("button", { name: "Add equipment", exact: true }).click();
+  await expect(byText(page, "Added. Choose its picture below.")).toBeVisible();
+  const dish = page.locator("#category-premium .prop-card", { hasText: "Beauty dish" });
+  await expect(dish).toContainText("$12 per appointment");
+  await expect(dish).toContainText("Godox BD-II");
+  // Pia's projector is among its upcoming reservations.
+  await expect(page.locator("#category-premium .prop-card", { hasText: "Projector" })).toContainText("Pia Park");
+
+  // The equipment calendar of her day: the projector, in Studio Paris, for her appointment.
+  await page.goto(`/admin/equipment-calendar?date=${date}`);
+  const projector = page.locator("#reserved .equipment-day-item", { hasText: "Projector" });
+  await expect(projector).toContainText("Studio Paris");
+  await expect(projector).toContainText(`Pia Park (${ref})`);
+  await expect(page.locator("#free")).toContainText("Beauty dish");
+
+  // The public page lists it, under Info, by category and heading, with the props and extras after.
   await page.goto("/");
   await page.locator(".site-nav").getByRole("button", { name: "Info" }).click();
   await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Equipment & Add-ons" }));
-  await expect(page.getByRole("heading", { name: "Complimentary Equipment" })).toBeVisible();
-  await expect(page.locator(".equipment-card", { hasText: "Softbox" })).toContainText("Two large softboxes with stands.");
-  await expect(page.getByRole("heading", { name: "Paid Add-ons" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lighting & Equipment" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Included with Your Rental" })).toBeVisible();
+  await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("$12 per appointment");
+  await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("Godox BD-II");
+  await expect(page.locator(".equipment-card", { hasText: "Octagonal" })).toContainText("Complimentary");
+  await expect(page.getByRole("heading", { name: "Additional Props & Accessories" })).toBeVisible();
   await expect(page.locator(".addon-cards .equipment-card", { hasText: "Extra guest" })).toContainText("$");
 
   // Item 3: an extra guest added to her appointment from the calendar's pop-up, on an iPad held upright.

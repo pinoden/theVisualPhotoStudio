@@ -420,19 +420,6 @@ export const seasonalSetups = pgTable(
   (t) => [check("seasonal_setups_days", sql`${t.endsOn} >= ${t.startsOn}`)],
 );
 
-/**
- * The equipment that comes with every rental, listed on the Equipment & Add-ons page (the owners' Website Fixes of
- * 2026-12-01, item 1), each with a picture of the media library, in the owners' order (Admin → Equipment).
- */
-export const equipmentItems = pgTable("equipment_items", {
-  id: id(),
-  name: text("name").notNull(),
-  description: text("description").notNull().default(""),
-  mediaId: uuid("media_id").references(() => media.id, { onDelete: "restrict" }),
-  sortOrder: integer("sort_order").notNull().default(0),
-  createdAt: createdAt(),
-});
-
 /** A setup's pictures, from the media library, in the owners' order. A picture shown here cannot be deleted. */
 export const seasonalSetupPhotos = pgTable(
   "seasonal_setup_photos",
@@ -486,7 +473,24 @@ export const addons = pgTable("addons", {
    */
   awayFrom: date("away_from", { mode: "string" }),
   awayTo: date("away_to", { mode: "string" }),
-}, (t) => [check("addons_away", sql`(${t.awayFrom} is null) = (${t.awayTo} is null) and (${t.awayFrom} is null or ${t.awayFrom} <= ${t.awayTo})`)]);
+  /**
+   * The equipment inventory (questions 155 and 156, the owners' request of 2026-12-03): null for an add-on as before
+   * (extra guests, a pet, a prop); otherwise a piece of equipment. "included" comes with every rental of its studio (or
+   * of every studio, with no studio) and is never chosen or counted; "complimentary" is reserved for free and
+   * "premium" for its price, both shared between overlapping bookings of every studio up to `stock`, with the
+   * turnaround between them (`equipmentTurnaroundMinutes`). See src/server/equipment.ts.
+   */
+  category: text("category", { enum: ["included", "complimentary", "premium"] }),
+  /** "Amaran 150c", "Godox or Neewer 60W series": shown beside the name. */
+  brandModel: text("brand_model").notNull().default(""),
+  /** "35 in", "22 in softbox": shown with the details. */
+  dimensions: text("dimensions").notNull().default(""),
+  /** The heading it is shown under on the Equipment & Add-ons page ("Premium Lighting", "Lighting Modifiers"); "" for the category's own. */
+  groupName: text("group_name").notNull().default(""),
+}, (t) => [
+  check("addons_away", sql`(${t.awayFrom} is null) = (${t.awayTo} is null) and (${t.awayFrom} is null or ${t.awayFrom} <= ${t.awayTo})`),
+  check("addons_category", sql`${t.category} is null or ${t.category} in ('included', 'complimentary', 'premium')`),
+]);
 
 /** Business rules the owner can change. Defaults live in src/server/settings.ts. */
 export const settings = pgTable("settings", {

@@ -4,6 +4,7 @@ import { PictureRow } from "@/components/site/PictureRow";
 import { SalePrice } from "@/components/SalePrice";
 import { bundleName, bundleTables, catalogOnSale, hasWeekendPricing, hourlyFromCents, hoursLines, openingHours, priceTable } from "@/lib/catalog-view";
 import { formatCents } from "@/lib/domain/pricing";
+import { byGroup, CATEGORY_HEADINGS, specsOf } from "@/lib/equipment";
 import { saleCodesWords, saleWords, type Sale } from "@/lib/domain/sale";
 import { sessionsOf } from "@/lib/domain/services";
 import { setupDaysText, setupsByState, type Setup } from "@/lib/domain/setups";
@@ -445,11 +446,12 @@ export const AddonPrices = defineBlock({
   render: ({ site, editing }) => {
     const catalog = site.catalog;
     if (!catalog) return <EditorNote editing={editing}>{MISSING}</EditorNote>;
-    if (catalog.addons.length === 0) return <EditorNote editing={editing}>No add-on is offered at the moment, so visitors see nothing here.</EditorNote>;
+    const extras = catalog.addons.filter((addon) => addon.category === null);
+    if (extras.length === 0) return <EditorNote editing={editing}>No add-on is offered at the moment, so visitors see nothing here.</EditorNote>;
     return (
       <table className="blk price-table blk-addons">
         <tbody>
-          {catalog.addons.map((addon) => (
+          {extras.map((addon) => (
             <tr key={addon.id}>
               <td>
                 <strong style={{ color: "var(--color-dark)" }}>{addon.name}</strong>
@@ -466,34 +468,64 @@ export const AddonPrices = defineBlock({
 });
 
 /**
- * What comes with every rental (the owners' Website Fixes of 2026-12-01, item 1: "Complimentary Equipment"), from
- * Admin → Equipment, each item with its picture and description, in the owners' order.
+ * The equipment inventory (Admin → Equipment; the owners' request of 2026-12-03, questions 155 and 156): what comes with
+ * every rental, then what can be reserved for free and for a price, each under its heading, with its picture (or a
+ * placeholder), its brand and model and dimensions, and its price.
  */
 export const EquipmentList = defineBlock({
-  label: "Complimentary equipment",
+  label: "Equipment",
   group: "site",
   fields: {
     noneText: { kind: "text", label: "Words while the list is empty", max: 200, start: "Ask us what comes with your rental: we are happy to help." },
+    note: {
+      kind: "text",
+      label: "Words under the equipment",
+      max: 600,
+      lines: true,
+      start:
+        "All our continuous lights and lighting modifiers feature a standard Bowens mount, making it easy to mix and match equipment based on your creative needs. Additional equipment must be reserved when you book and is subject to availability. All equipment prices are per appointment, not per hour.",
+    },
   },
-  render: ({ noneText, site, editing }) => {
+  render: ({ noneText, note, site, editing }) => {
     const catalog = site.catalog;
     if (!catalog) return <EditorNote editing={editing}>{MISSING}</EditorNote>;
     const items = catalog.equipment ?? [];
     if (items.length === 0) return <p className="blk equipment-none">{noneText}</p>;
+    const studioName = (id: string) => catalog.studios.find((studio) => studio.id === id)?.name;
     return (
-      <ul className="blk equipment-grid">
-        {items.map((item) => (
-          <li key={item.id} className="equipment-card">
-            {item.picture ? (
-              <Image src={item.picture.url} width={item.picture.width} height={item.picture.height} alt={item.picture.alt} sizes="(max-width: 640px) 45vw, 260px" />
-            ) : (
-              <div className="equipment-card-blank" aria-hidden="true" />
-            )}
-            <h3>{item.name}</h3>
-            {item.description && <p>{item.description}</p>}
-          </li>
-        ))}
-      </ul>
+      <div className="blk equipment-inventory">
+        {(["included", "complimentary", "premium"] as const).map((category) => {
+          const mine = items.filter((item) => item.category === category);
+          if (mine.length === 0) return null;
+          return byGroup(mine).map((group) => (
+            <section key={`${category}-${group.name}`} className="equipment-section">
+              <h3 className="equipment-section-title">{group.name || CATEGORY_HEADINGS[category]}</h3>
+              <ul className="equipment-grid">
+                {group.items.map((item) => {
+                  const only = item.studioId ? studioName(item.studioId) : undefined;
+                  return (
+                    <li key={item.id} className="equipment-card">
+                      {item.picture ? (
+                        <Image src={item.picture.url} width={item.picture.width} height={item.picture.height} alt={item.picture.alt} sizes="(max-width: 640px) 45vw, 260px" />
+                      ) : (
+                        <div className="equipment-card-blank" aria-hidden="true" />
+                      )}
+                      <h4>{item.name}</h4>
+                      <p className="equipment-price">
+                        {category === "premium" ? `${formatCents(item.priceCents)} per appointment` : category === "complimentary" ? "Complimentary" : "Included"}
+                      </p>
+                      {specsOf(item) && <p className="equipment-limits">{specsOf(item)}</p>}
+                      {item.description && <p>{item.description}</p>}
+                      {only && <p className="equipment-limits">{only} only</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ));
+        })}
+        {note && <p className="equipment-note">{note}</p>}
+      </div>
     );
   },
 });
@@ -512,12 +544,14 @@ export const AddonCards = defineBlock({
   render: ({ bookLabel, site, editing }) => {
     const catalog = site.catalog;
     if (!catalog) return <EditorNote editing={editing}>{MISSING}</EditorNote>;
-    if (catalog.addons.length === 0) return <EditorNote editing={editing}>No add-on is offered at the moment, so visitors see nothing here.</EditorNote>;
+    // Equipment has its own block (EquipmentList).
+    const extras = catalog.addons.filter((addon) => addon.category === null);
+    if (extras.length === 0) return <EditorNote editing={editing}>No add-on is offered at the moment, so visitors see nothing here.</EditorNote>;
     const studioName = (id: string) => catalog.studios.find((studio) => studio.id === id)?.name;
     return (
       <div className="blk">
         <ul className="equipment-grid addon-cards">
-          {catalog.addons.map((addon) => {
+          {extras.map((addon) => {
             const only = addon.studioId ? studioName(addon.studioId) : undefined;
             const limits = [only && `${only} only`, addon.maxQuantity > 1 ? `Up to ${addon.maxQuantity} a booking` : null].filter(Boolean);
             return (

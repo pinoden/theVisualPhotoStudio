@@ -1,8 +1,9 @@
-import { and, asc, eq, gt, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db, DbLike } from "@/db/client";
 import { addons, bookingAddons, bookings, media } from "@/db/schema";
 import { isIsoDate, longDateLabel, type IsoDate } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
+import { loadSettings } from "./settings";
 import { localDateOf } from "./tz";
 
 /**
@@ -16,21 +17,31 @@ import { localDateOf } from "./tz";
 /** The bookings that hold their add-ons: those confirmed, and those being paid for. */
 const HOLDING = ["confirmed", "pending_payment"] as const;
 
-/** How many of each prop overlapping bookings hold during [startAt, endAt), leaving out one booking (a booking being moved). */
+/**
+ * How many of each prop overlapping bookings hold during [startAt, endAt), leaving out one booking (a booking being
+ * moved). For equipment (an add-on with a category), a booking that ends less than the turnaround before the start, or
+ * starts less than it after the end, overlaps too: it has to be carried between studios and made ready
+ * (`equipmentTurnaroundMinutes`, the owners' 5 minutes of 2026-12-03, question 155). Props keep no turnaround: the
+ * owners asked it for equipment only.
+ */
 async function propsReserved(db: DbLike, addonIds: string[], startAt: Date, endAt: Date, exceptBookingId: string | null = null): Promise<Map<string, number>> {
   const ids = [...new Set(addonIds)];
   const held = new Map<string, number>();
   if (ids.length === 0) return held;
+  const turnaround = (await loadSettings(db)).equipmentTurnaroundMinutes * 60_000;
   const rows = await db
     .select({ addonId: bookingAddons.addonId, quantity: sql<number>`sum(${bookingAddons.quantity})::int` })
     .from(bookingAddons)
     .innerJoin(bookings, eq(bookings.id, bookingAddons.bookingId))
+    .innerJoin(addons, eq(addons.id, bookingAddons.addonId))
     .where(
       and(
         inArray(bookingAddons.addonId, ids),
         inArray(bookings.status, [...HOLDING]),
-        lt(bookings.startAt, endAt),
-        gt(bookings.endAt, startAt),
+        or(
+          and(isNull(addons.category), lt(bookings.startAt, endAt), gt(bookings.endAt, startAt)),
+          and(isNotNull(addons.category), lt(bookings.startAt, new Date(endAt.getTime() + turnaround)), gt(bookings.endAt, new Date(startAt.getTime() - turnaround))),
+        ),
         exceptBookingId ? ne(bookings.id, exceptBookingId) : undefined,
       ),
     )

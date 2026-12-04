@@ -2,8 +2,8 @@ import { formsOfBooking, type BookingForms } from "./booking-forms";
 import { inPersonSummaries } from "./in-person";
 import { SERVICE_WORDS, type Service } from "@/lib/domain/services";
 import { propsProblem } from "./props";
-import { and, eq, sql } from "drizzle-orm";
-import { bookingAddons, bookings, payments, photographerHolds, studioHolds } from "@/db/schema";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { addons, bookingAddons, bookings, payments, photographerHolds, studioHolds } from "@/db/schema";
 import { PG_EXCLUSION_VIOLATION, pgErrorCode, type Db, type DbLike } from "@/db/client";
 import { combinedStarts, isStartFree } from "@/lib/domain/availability";
 import {
@@ -78,7 +78,18 @@ export interface Appointment {
   notes: string;
   /** The team's internal notes (item 8 of the Website Fixes of 2026-11-30), oldest first: never shown to the client. */
   internalNotes: BookingNote[];
+  /** Its add-ons that are not equipment (extra guests, a pet, props). */
   addons: { name: string; quantity: number }[];
+  /**
+   * Its equipment (the owners' request of 2026-12-03, question 155, item 6): what comes with its studios, and what it
+   * reserved, complimentary or premium, with how many and, for a viewer who may see prices, what it cost. `paid` says
+   * whether the booking owes nothing (premium equipment is paid with it), or null for a viewer who may not know.
+   */
+  equipment: {
+    included: string[];
+    reserved: { name: string; quantity: number; category: "complimentary" | "premium"; totalCents: number | null }[];
+    paid: boolean | null;
+  };
   /** The booking with its amounts. Null unless the viewer may see prices. */
   money: BookingView | null;
   /**
@@ -178,6 +189,50 @@ async function addonChangeOf(db: DbLike, booking: typeof bookings.$inferSelect, 
   };
 }
 
+/** A booking's add-ons, apart from its equipment, and its equipment: included with its studios, and reserved. */
+async function equipmentOf(
+  db: DbLike,
+  booking: typeof bookings.$inferSelect,
+  seesPrices: boolean,
+  paid: boolean | null,
+): Promise<Pick<Appointment, "addons" | "equipment">> {
+  const [rows, held] = await Promise.all([
+    db
+      .select({ name: bookingAddons.name, quantity: bookingAddons.quantity, unitCents: bookingAddons.unitCents, category: addons.category })
+      .from(bookingAddons)
+      .leftJoin(addons, eq(addons.id, bookingAddons.addonId))
+      .where(eq(bookingAddons.bookingId, booking.id))
+      .orderBy(asc(bookingAddons.name)),
+    db.select({ studioId: studioHolds.studioId }).from(studioHolds).where(eq(studioHolds.bookingId, booking.id)),
+  ]);
+  const studioIds = held.map((hold) => hold.studioId);
+  const included = await db
+    .select({ name: addons.name })
+    .from(addons)
+    .where(
+      and(
+        eq(addons.category, "included"),
+        eq(addons.active, true),
+        studioIds.length > 0 ? or(isNull(addons.studioId), inArray(addons.studioId, studioIds)) : isNull(addons.studioId),
+      ),
+    )
+    .orderBy(asc(addons.sortOrder), asc(addons.name));
+  const reserved = rows.filter((row) => row.category === "complimentary" || row.category === "premium");
+  return {
+    addons: rows.filter((row) => row.category === null || row.category === "included").map((row) => ({ name: row.name, quantity: row.quantity })),
+    equipment: {
+      included: included.map((row) => row.name),
+      reserved: reserved.map((row) => ({
+        name: row.name,
+        quantity: row.quantity,
+        category: row.category as "complimentary" | "premium",
+        totalCents: seesPrices ? row.unitCents * row.quantity : null,
+      })),
+      paid: reserved.some((row) => row.unitCents > 0) ? paid : null,
+    },
+  };
+}
+
 export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, now: Date): Promise<Appointment | null> {
   if (!isBookingRef(ref)) return null;
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
@@ -212,7 +267,7 @@ export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, 
     customerEmail: may("seeContact") ? booking.customerEmail : null,
     notes: booking.notes,
     internalNotes: await notesOf(db, booking.id),
-    addons: view.addons.map((addon) => ({ name: addon.name, quantity: addon.quantity })),
+    ...(await equipmentOf(db, booking, may("seePrices"), seesPayments ? money.dueCents === 0 : null)),
     addonChange: await addonChangeOf(db, booking, now),
     inPerson: await inPersonSummaries(db, booking.id),
     money: may("seePrices") ? view : null,

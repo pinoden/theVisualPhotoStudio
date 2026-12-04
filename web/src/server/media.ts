@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { hasVisibleText } from "@/lib/visible-text";
-import { addons, equipmentItems, media, mediaCollectionItems, mediaCollections, photographyPhotos, seasonalSetupPhotos, seasonalSetups, siteDocuments, studioPhotos, studios } from "@/db/schema";
+import { addons, media, mediaCollectionItems, mediaCollections, photographyPhotos, seasonalSetupPhotos, seasonalSetups, siteDocuments, studioPhotos, studios } from "@/db/schema";
 import { together, type Db, type DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
 import type { AuthUser } from "./auth";
@@ -266,12 +266,9 @@ export async function mediaUses(db: DbLike, ids: string[]): Promise<Map<string, 
     .where(inArray(sql`${studios.facts}->>'floorPlan'`, ids));
   for (const row of plans) uses.get(row.plan)?.push({ where: "studio", name: row.name });
   for (const row of ofCollections) uses.get(row.mediaId)?.push({ where: "collection", name: row.name });
-  // A prop's picture (Props & Resources).
-  const ofAddons = await db.select({ mediaId: addons.mediaId, name: addons.name }).from(addons).where(inArray(addons.mediaId, ids));
-  for (const row of ofAddons) if (row.mediaId) uses.get(row.mediaId)?.push({ where: "add-on", name: row.name });
-  // An item of the equipment that comes with every rental (Admin → Equipment).
-  const ofEquipment = await db.select({ mediaId: equipmentItems.mediaId, name: equipmentItems.name }).from(equipmentItems).where(inArray(equipmentItems.mediaId, ids));
-  for (const row of ofEquipment) if (row.mediaId) uses.get(row.mediaId)?.push({ where: "equipment", name: row.name });
+  // An add-on's picture, or a piece of equipment's (Admin → Equipment: equipment is kept with the add-ons since 2026-12-03).
+  const ofAddons = await db.select({ mediaId: addons.mediaId, name: addons.name, category: addons.category }).from(addons).where(inArray(addons.mediaId, ids));
+  for (const row of ofAddons) if (row.mediaId) uses.get(row.mediaId)?.push({ where: row.category ? "equipment" : "add-on", name: row.name });
   // Photography's photos (Admin → Photography).
   const ofPhotography = await db.select({ mediaId: photographyPhotos.mediaId }).from(photographyPhotos).where(inArray(photographyPhotos.mediaId, ids));
   for (const row of ofPhotography) uses.get(row.mediaId)?.push({ where: "photography", name: "photos" });

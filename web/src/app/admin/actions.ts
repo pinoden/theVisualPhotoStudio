@@ -4,6 +4,7 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { isAddonKind } from "@/lib/addon-kinds";
+import { isEquipmentCategory } from "@/lib/equipment";
 import { count } from "@/lib/words";
 import { createBlocks, removeBlocks, updateBlocks, type BlockPlan } from "@/server/blocked-time";
 import { studioCombinationError } from "@/lib/catalog-view";
@@ -803,14 +804,19 @@ export async function moveStudioPhotoLaterAction(formData: FormData): Promise<vo
 export async function saveAddonAction(formData: FormData): Promise<void> {
   // Under Add-ons, or a prop under Props & Resources (the owner, 2026-11-28: "admin should be able to add
   // items with description and images there"), which comes back to its own page and always has a number.
-  const back = text(formData, "back") === "/admin/props" ? "/admin/props" : "/admin/addons";
+  const asked = text(formData, "back");
+  const back = asked === "/admin/props" || asked === "/admin/equipment" ? asked : "/admin/addons";
+  // A piece of equipment (Admin → Equipment, questions 155 and 156) has a category and no "What it is for".
+  const equipment = back === "/admin/equipment";
   await requireOwner(back);
-  const priceCents = dollarsToCents(text(formData, "price"));
-  const kind = text(formData, "kind");
+  const priceCents = dollarsToCents(text(formData, "price") || (equipment ? "0" : ""));
+  const kind = equipment ? "other" : text(formData, "kind");
   if (priceCents === null) failed(back, "Enter the price as an amount, for example 40 or 40.50.");
   if (priceCents > PRICE_MAX_CENTS) failed(back, `A price can be at most ${formatCents(PRICE_MAX_CENTS)}.`);
   if (!isAddonKind(kind)) failed(back, "Choose what the add-on is for.");
   if (back === "/admin/props" && text(formData, "stock") === "") failed(back, "Give how many there are: a prop is a thing in a limited number.");
+  const category = text(formData, "category");
+  if (equipment && !isEquipmentCategory(category)) failed(back, "Choose the equipment's category.");
   const addonId = text(formData, "addonId") || null;
   const result = await saveAddon(await getDb(), addonId, {
     name: text(formData, "name"),
@@ -820,9 +826,17 @@ export async function saveAddonAction(formData: FormData): Promise<void> {
     studioId: text(formData, "studioId") || null,
     // A prop (the owner's admin brief of 2026-11-22, item 10): how many there are. Empty is no limit.
     stock: text(formData, "stock") === "" ? null : Number(text(formData, "stock")),
+    equipment:
+      equipment && isEquipmentCategory(category)
+        ? { category, brandModel: text(formData, "brandModel"), dimensions: text(formData, "dimensions"), groupName: text(formData, "groupName") }
+        : undefined,
   });
   if (!result.ok) failed(back, result.message);
   updateTag(CATALOG_TAG);
+  if (equipment) {
+    const notice = addonId ? "Saved." : "Added. Choose its picture below.";
+    redirect(`/admin/equipment?notice=${encodeURIComponent(notice)}#item-${result.slug}`);
+  }
   if (back === "/admin/props") {
     const notice = addonId ? "Prop saved." : "Prop added. Choose its picture below.";
     redirect(`/admin/props?notice=${encodeURIComponent(notice)}#prop-${result.slug}`);
@@ -831,15 +845,14 @@ export async function saveAddonAction(formData: FormData): Promise<void> {
 }
 
 async function offerAddon(formData: FormData, active: boolean): Promise<void> {
-  await requireOwner("/admin/addons");
+  const back = text(formData, "back") === "/admin/equipment" ? "/admin/equipment" : "/admin/addons";
+  await requireOwner(back);
   if (!(await setAddonActive(await getDb(), text(formData, "addonId"), active))) {
-    failed("/admin/addons", "Unknown add-on.");
+    failed(back, "Unknown add-on.");
   }
   updateTag(CATALOG_TAG);
-  done(
-    "/admin/addons",
-    active ? "The add-on is offered again." : "The add-on is no longer offered. Bookings that already have it keep it.",
-  );
+  const what = back === "/admin/equipment" ? "It" : "The add-on";
+  done(back, active ? `${what} is offered again.` : `${what} is no longer offered. Bookings that already have it keep it.`);
 }
 
 // Two actions rather than one with a named button: a button whose formAction is a function cannot carry a name.

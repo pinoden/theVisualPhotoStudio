@@ -290,6 +290,8 @@ export function brokenWords(doc: Document = document): string[] {
     const text = node as Text;
     const holder = text.parentElement;
     if (!holder || holder.closest("script, style, nextjs-portal")) continue;
+    // Not drawn: inside a closed <details> (the booking page's "Reserve Additional Equipment") or hidden otherwise.
+    if (!holder.checkVisibility({ contentVisibilityAuto: false })) continue;
     if (view.getComputedStyle(holder).hyphens === "auto") continue; // broken with a hyphen on purpose
     const words = wordPattern();
     for (let match = words.exec(text.data); match; match = words.exec(text.data)) {
