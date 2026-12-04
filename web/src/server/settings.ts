@@ -190,6 +190,8 @@ export interface Settings {
   managerCorrectsLoyalty: boolean;
   /** Whether managers can block time in a studio. */
   managerBlocksTime: boolean;
+  /** Whether managers can see everyone on the Staff Schedule and assign, change and remove shifts. */
+  managerSchedulesStaff: boolean;
   /** Whether managers can change the website's design and its header, menu and footer, as a draft. */
   managerEditsDesign: boolean;
   /** Whether managers can add and edit the website's pages, as a draft. */
@@ -204,6 +206,7 @@ export interface Settings {
   photographerSeesCustomers: boolean;
   photographerCorrectsLoyalty: boolean;
   photographerBlocksTime: boolean;
+  photographerSchedulesStaff: boolean;
   photographerEditsDesign: boolean;
   photographerEditsPages: boolean;
   photographerPublishesWebsite: boolean;
@@ -277,6 +280,8 @@ export const DEFAULT_SETTINGS: Settings = {
   managerSeesCustomers: true,
   managerCorrectsLoyalty: false,
   managerBlocksTime: true,
+  // The Staff Schedule (question 163) is the owners' until they give it: the owners name "the studio manager".
+  managerSchedulesStaff: false,
   // The website is the owners' until they give a manager part of it.
   managerEditsDesign: false,
   managerEditsPages: false,
@@ -288,6 +293,7 @@ export const DEFAULT_SETTINGS: Settings = {
   photographerSeesCustomers: true,
   photographerCorrectsLoyalty: false,
   photographerBlocksTime: true,
+  photographerSchedulesStaff: false,
   photographerEditsDesign: false,
   photographerEditsPages: false,
   photographerPublishesWebsite: false,
@@ -430,6 +436,7 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   managerSeesCustomers: bool,
   managerCorrectsLoyalty: bool,
   managerBlocksTime: bool,
+  managerSchedulesStaff: bool,
   managerEditsDesign: bool,
   managerEditsPages: bool,
   managerPublishesWebsite: bool,
@@ -439,6 +446,7 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   photographerSeesCustomers: bool,
   photographerCorrectsLoyalty: bool,
   photographerBlocksTime: bool,
+  photographerSchedulesStaff: bool,
   photographerEditsDesign: bool,
   photographerEditsPages: bool,
   photographerPublishesWebsite: bool,

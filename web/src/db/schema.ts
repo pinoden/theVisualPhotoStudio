@@ -173,6 +173,53 @@ export const staffShifts = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
+/**
+ * The Staff Schedule (question 163, the owners' request of 2026-12-03): kept apart from what clients can book, so
+ * nothing here blocks an appointment. A time a staff member can't work, marked by them or for them: a whole day when
+ * the minutes are empty, otherwise from `startMinute` to `endMinute` of the studio's day.
+ */
+export const staffUnavailable = pgTable(
+  "staff_unavailable",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    startMinute: integer("start_minute"),
+    endMinute: integer("end_minute"),
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("staff_unavailable_day_idx").on(t.day),
+    check("staff_unavailable_minutes_ck", sql`(${t.startMinute} is null and ${t.endMinute} is null) or (${t.startMinute} >= 0 and ${t.endMinute} <= 1440 and ${t.startMinute} < ${t.endMinute})`),
+  ],
+);
+
+/** A shift on the Staff Schedule: who works which day, from when to when. Assigned by the owners or whom they allow. */
+export const staffScheduleShifts = pgTable(
+  "staff_schedule_shifts",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    startMinute: integer("start_minute").notNull(),
+    endMinute: integer("end_minute").notNull(),
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("staff_schedule_shifts_day_idx").on(t.day),
+    check("staff_schedule_shifts_minutes_ck", sql`${t.startMinute} >= 0 and ${t.endMinute} <= 1440 and ${t.startMinute} < ${t.endMinute}`),
+  ],
+);
+
 // ── Catalog ──────────────────────────────────────────────────────────────────
 
 export const studios = pgTable("studios", {

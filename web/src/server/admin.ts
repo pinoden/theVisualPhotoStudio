@@ -9,7 +9,9 @@ import {
   promoCodes,
   refunds,
   specialDates,
+  staffScheduleShifts,
   staffShifts,
+  staffUnavailable,
   studioHolds,
   studioHours,
   studios,
@@ -88,7 +90,7 @@ export async function setStaffLevel(db: DbLike, userId: string, level: unknown):
   return changed.length === 1;
 }
 
-/** Take admin access away at once, from an attendant or a photographer: role, shifts and open sessions. */
+/** Take admin access away at once, from an attendant or a photographer: role, shifts, the Staff Schedule and open sessions. */
 export async function removeStaff(db: Db, userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const changed = await tx
@@ -98,6 +100,9 @@ export async function removeStaff(db: Db, userId: string): Promise<void> {
       .returning({ id: users.id });
     if (changed.length === 0) return;
     await tx.delete(staffShifts).where(eq(staffShifts.userId, userId));
+    // Off the Staff Schedule too: their shifts and the times they marked.
+    await tx.delete(staffScheduleShifts).where(eq(staffScheduleShifts.userId, userId));
+    await tx.delete(staffUnavailable).where(eq(staffUnavailable.userId, userId));
     await deleteAllSessions(tx, userId);
   });
 }

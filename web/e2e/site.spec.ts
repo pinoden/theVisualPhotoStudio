@@ -80,6 +80,8 @@ const HOLIDAY_OWNER = "owner23@studio.test";
 const BACK_OWNER = "owner24@studio.test";
 /** The equipment, an add-on added from the calendar and signing in person (the owners' Website Fixes of 2026-12-01). */
 const IPAD_OWNER = "owner25@studio.test";
+/** The owner of the Staff Schedule's test. */
+const SCHEDULE_OWNER = "owner26@studio.test";
 /** The owner who adds a seasonal decor setup (question 101). */
 const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
@@ -855,7 +857,7 @@ test("a Studio Attendant sees the day sheet of any day, changes a label, and non
   expect(appointment).not.toContain("$");
   expect(appointment).toContain(bob.email);
   // An attendant's menu: the pages they can open, no Photography and no Content Creation (the owners' levels of 2026-12-01).
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked Time");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff Schedule");
   await shot(page, "16b-staff-appointment");
   await page.getByRole("button", { name: "Confirmed", exact: true }).click();
   await expect(byText(page, "Marked Confirmed.")).toBeVisible();
@@ -2786,7 +2788,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await signIn(page, MANAGER);
   await page.getByRole("link", { name: "Studio calendar" }).click();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked Time");
+  await expect(onScreen(page.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff Schedule");
 
   // She sees a day nobody assigned to her, with the client's contact details, and no price.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
@@ -2840,13 +2842,75 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   const photographerContext = await browser.newContext();
   const pat = await photographerContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/calendar");
-  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeWhat you offerPhotography");
+  await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff ScheduleWhat you offerPhotography");
   await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Sessions offered" })).toHaveCount(0);
   await openNotFound(pat, "/admin/content");
   await photographerContext.close();
+});
+
+test("staff mark the times they can't work, and the owners assign, change and remove shifts (the Staff Schedule)", async ({ page, browser }) => {
+  // After the attendant's test: Mia is an attendant, Pat a photographer.
+  const day = dateAhead(12);
+  const month = day.slice(0, 7);
+  const cell = (on: typeof page) => on.locator(`.sched-month td:has(input[value="${day}"])`);
+
+  // Mia marks two hours of a day as unavailable, with a note. She has no shifts to assign.
+  await signIn(page, MANAGER, `/admin/schedule?month=${month}`);
+  await expect(page.getByRole("heading", { name: "Staff Schedule", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Assign shift" })).toHaveCount(0);
+  await page.locator(`input[type="checkbox"][name="day"][value="${day}"]`).check();
+  await page.getByLabel("All day").uncheck();
+  await page.locator("#off-start").fill("10:00");
+  await page.locator("#off-end").fill("12:00");
+  await page.locator("#off-note").fill("Dentist");
+  await page.getByRole("button", { name: "Mark unavailable" }).click();
+  await expect(byText(page, "Marked unavailable: 1 day.")).toBeVisible();
+  await expect(onScreen(page.locator("#unavailable"))).toContainText(`${longDateLabel(day)}, 10:00 am - 12:00 pm · Dentist`);
+  await expect(cell(page)).toContainText("off 10:00 am");
+  expect(await accessibilityProblems(page), "the Staff Schedule of an attendant").toEqual([]);
+
+  // The owner sees her there, and assigns shifts to Pat and to Mia; Mia's clashes with the time she marked.
+  const ownerContext = await browser.newContext();
+  const owner = await ownerContext.newPage();
+  await signIn(owner, SCHEDULE_OWNER, `/admin/schedule?month=${month}`);
+  await expect(cell(owner)).toContainText("Mia: unavailable 10:00 am - 12:00 pm. Dentist");
+  await owner.locator(`input[type="checkbox"][name="day"][value="${day}"]`).check();
+  await owner.locator("#shift-for").selectOption({ label: "Pat" });
+  await owner.locator("#shift-start").fill("09:00");
+  await owner.locator("#shift-end").fill("17:00");
+  await owner.getByRole("button", { name: "Assign shift" }).click();
+  await expect(byText(owner, "Shifts assigned: 1.")).toBeVisible();
+  await owner.locator(`input[type="checkbox"][name="day"][value="${day}"]`).check();
+  await owner.locator("#shift-for").selectOption({ label: "Mia" });
+  await owner.getByRole("button", { name: "Assign shift" }).click();
+  await expect(byText(owner, /Shifts assigned: 1\. Mia marked this time as unavailable/)).toBeVisible();
+  await expect(cell(owner)).toContainText("Pat: shift 9:00 am - 5:00 pm");
+  expect(await accessibilityProblems(owner), "the Staff Schedule of an owner").toEqual([]);
+
+  // Only Pat's, then Pat's shift ends earlier, and Mia's is removed.
+  await owner.getByRole("navigation", { name: "Show one person" }).getByRole("link", { name: "Pat", exact: true }).click();
+  await expect(cell(owner)).not.toContainText("Mia");
+  const shifts = onScreen(owner.locator("#shifts"));
+  await shifts.getByText("Edit", { exact: true }).click();
+  await shifts.locator('input[name="shiftEnd"]').fill("15:00");
+  await shifts.getByRole("button", { name: "Save" }).click();
+  await expect(byText(owner, "Shift changed.")).toBeVisible();
+  await expect(cell(owner)).toContainText("Pat: shift 9:00 am - 3:00 pm");
+  await owner.getByRole("navigation", { name: "Show one person" }).getByRole("link", { name: "Everyone" }).click();
+  await owner.getByRole("button", { name: `Remove the shift of Mia on ${longDateLabel(day)}` }).click();
+  await expect(byText(owner, "Shift removed.")).toBeVisible();
+  await expect(cell(owner)).not.toContainText("Mia: shift");
+  await ownerContext.close();
+
+  // Pat sees the shift.
+  const patContext = await browser.newContext();
+  const pat = await patContext.newPage();
+  await signIn(pat, PHOTOGRAPHER, "/admin/schedule");
+  await expect(onScreen(pat.locator("#shifts"))).toContainText(`${longDateLabel(day)}, 9:00 am - 3:00 pm`);
+  await patContext.close();
 });
 
 test("a client without a photographer books a session, and the photographer cannot be booked twice", async ({ page }) => {

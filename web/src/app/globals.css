@@ -2091,6 +2091,78 @@ button { font-family: inherit; }
 }
 .avail-row-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 
+/* Staff Schedule (question 163): a month of shifts and times off, each person in a color of their own. */
+.sched-intro { max-width: 48rem; font-size: .9rem; }
+.sched-people { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
+.sched-person {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-dark);
+  font-size: .8rem;
+  text-decoration: none;
+}
+.sched-person[aria-current] { border-color: var(--color-dark); background: var(--color-dark); color: #fff; }
+.sched-swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: var(--person, #8a7f72); }
+.sched-legend { margin: 0 0 .5rem; font-size: .8rem; }
+.sched-legend .sched-chip { display: inline-block; }
+.sched-month { width: 100%; table-layout: fixed; border-collapse: collapse; background: #fff; }
+.sched-month th {
+  padding: .5rem .25rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: .7rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--color-dark);
+}
+.sched-month td { height: 6.5rem; padding: .25rem; border: 1px solid var(--color-border); vertical-align: top; overflow: hidden; }
+.sched-month td.outside { background: #faf7f3; }
+.sched-month td.past { background: #faf8f5; }
+.sched-day { display: flex; align-items: center; gap: .3rem; margin-bottom: .15rem; cursor: pointer; }
+.sched-day input { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--color-dark); }
+.sched-daynum { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; border-radius: 50%; color: var(--color-dark); font-size: .8rem; }
+.sched-month td.past .sched-daynum { color: var(--color-muted); }
+.sched-month td.today .sched-daynum { background: var(--color-dark); color: #fff; }
+.sched-month td:has(input:checked) { background: #f3ede4; box-shadow: inset 0 0 0 2px var(--color-dark); }
+.sched-chip {
+  display: block;
+  margin-bottom: 2px;
+  padding: 1px .35rem;
+  border-left: 4px solid var(--person, #8a7f72);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--person, #8a7f72) 16%, #fff);
+  color: var(--color-dark);
+  font-size: .72rem;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sched-off { border-left-style: dashed; background: repeating-linear-gradient(135deg, #eee9e2 0 5px, #fbf9f6 5px 10px); }
+.sched-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.sched-fieldset { margin: 0; }
+.sched-list { margin: 0; padding: 0; list-style: none; }
+.sched-list > li { padding: .5rem .6rem; border-left: 4px solid var(--person, #8a7f72); border-bottom: 1px solid var(--color-border); }
+.sched-list > li.sched-list-off { border-left-style: dashed; }
+.sched-list-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.sched-note { color: var(--color-muted); }
+.sched-edit summary { margin-top: .25rem; color: var(--color-dark); font-size: .8rem; cursor: pointer; text-decoration: underline; }
+.sched-edit form { margin-top: .5rem; align-items: flex-end; }
+@media (max-width: 760px) {
+  /* A phone: each day keeps its tick box; a shift or a time off is a colored bar, and the lists below say it in full. */
+  .sched-month td { height: 4.25rem; padding: 2px; }
+  .sched-day { flex-direction: column; gap: 0; }
+  .sched-daynum { min-width: 1.4rem; height: 1.4rem; font-size: .75rem; }
+  .sched-chip { height: .4rem; padding: 0; border-left-width: 0; background: var(--person, #8a7f72); }
+  .sched-off { background: repeating-linear-gradient(135deg, var(--person, #8a7f72) 0 3px, #fff 3px 6px); }
+  .sched-chip > span[aria-hidden] { display: none; }
+  .sched-legend .sched-chip { height: auto; padding: 1px .35rem; border-left-width: 4px; background: color-mix(in srgb, var(--person, #8a7f72) 16%, #fff); }
+  .sched-legend .sched-off { background: repeating-linear-gradient(135deg, #eee9e2 0 5px, #fbf9f6 5px 10px); }
+}
+
 /* Booking Forms & Agreements */
 .forms-row-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
 .forms-preview { margin-top: 1rem; padding: 1rem 1.25rem; border: 1px dashed var(--color-border); background: var(--color-ivory); }
