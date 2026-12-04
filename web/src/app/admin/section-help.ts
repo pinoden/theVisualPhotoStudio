@@ -290,6 +290,36 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
   ],
+  "/admin/schedule": [
+    {
+      match: /^[A-Z][a-z]+ \d{4}$/,
+      title: "The month",
+      help: {
+        what: "Shifts and the times people can’t work, day by day, each person in their own color. Tick days to mark them unavailable or, if you manage the schedule, to assign a shift.",
+        where: "Only here. Bookings are not affected.",
+        when: "As it stands now.",
+        check: "The arrows show the months before and after; the names above the calendar show one person at a time.",
+      },
+    },
+    {
+      match: /upcoming shifts$/i,
+      help: {
+        what: "Shifts from today on. Whoever manages the schedule can change or remove each one.",
+        where: "Only here.",
+        when: "At once.",
+        check: "A shift changed here moves on the calendar above.",
+      },
+    },
+    {
+      match: /^(Unavailable|When you can't work)$/,
+      help: {
+        what: "The days and hours marked as unavailable, from today on. Remove one when the person can work after all.",
+        where: "Only here. Client bookings are not affected.",
+        when: "At once.",
+        check: "A removed day disappears from the calendar above.",
+      },
+    },
+  ],
   "/admin/availability": [
     {
       match: "Block time",

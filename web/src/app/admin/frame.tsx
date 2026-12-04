@@ -30,6 +30,8 @@ function linksFor(viewer: { role: string }, settings: AbilitySettings): (typeof 
     "/admin/waitlist": can(viewer, "seeCustomers", settings),
     // Blocking time can be a manager's; the opening hours are the owners'.
     "/admin/availability": can(viewer, "blockTime", settings),
+    // Everyone who works in the admin has the Staff Schedule: their own availability and shifts at least.
+    "/admin/schedule": true,
     "/admin/photography": can(viewer, "setPhotographerTimes", settings),
     "/admin/content": can(viewer, "setCreatorTimes", settings),
     "/admin/website": can(viewer, "editDesign", settings) || can(viewer, "editPages", settings),

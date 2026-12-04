@@ -189,6 +189,22 @@ export const ADMIN_PAGES = [
     },
   },
   {
+    href: "/admin/schedule",
+    label: "Staff Schedule",
+    group: "Schedule",
+    words: "staff shifts work schedule availability unavailable day off time off employees rota",
+    sections: [
+      { label: "Upcoming shifts", href: "/admin/schedule#shifts", words: "my shifts work" },
+      { label: "Unavailable", href: "/admin/schedule#unavailable", words: "day off time off can't work" },
+    ],
+    help: {
+      what: "Who works when. Each staff member marks the days or hours they can’t work. Owners, and attendants or photographers you allow under Staff, see everyone and assign shifts.",
+      where: "Only here, in the admin. It is separate from bookings: it never blocks a client’s appointment.",
+      when: "At once.",
+      check: "Tick a day on the calendar and mark it unavailable: it shows on that day, and in the list below.",
+    },
+  },
+  {
     href: "/admin/hours",
     label: "Opening hours",
     group: "Schedule",
