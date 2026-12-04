@@ -181,6 +181,25 @@ export async function sendPayLink(db: Db, viewer: AuthUser, ref: string, deps: P
   }
 
   if (!deps.payments) return refuse("no_processor", "Card payments are not set up, so no payment link can be made.");
+  const made = await makeLink(db, booking, dueCents, viewer.email, "Payment link for {amount} emailed to the client", deps);
+  if (!made.ok) return refuse("processor_refused", made.message);
+  await email(made.id);
+  return { ok: true, amountCents: dueCents, again: !made.fresh };
+}
+
+/**
+ * A new link at the processor for `dueCents`, written on the booking with `note` in its history ("{amount}" becomes the
+ * amount). One made for the booking by someone else in the same moment stands, and is answered instead (`fresh` false).
+ */
+async function makeLink(
+  db: Db,
+  booking: BookingRow,
+  dueCents: number,
+  createdBy: string,
+  note: string,
+  deps: PayLinkDeps,
+): Promise<{ ok: true; id: string; fresh: boolean } | { ok: false; message: string }> {
+  if (!deps.payments) return { ok: false, message: "Card payments are not set up, so no payment link can be made." };
   const id = randomUUID();
   const made = await deps.payments.createPayLink({
     amountCents: dueCents,
@@ -189,7 +208,7 @@ export async function sendPayLink(db: Db, viewer: AuthUser, ref: string, deps: P
     note: `${booking.ref} ${booking.customerName}`,
     returnUrl: payPageUrl(deps.baseUrl, id),
   });
-  if (!made.ok) return refuse("processor_refused", `The payment link could not be made: ${made.message}`);
+  if (!made.ok) return { ok: false, message: `The payment link could not be made: ${made.message}` };
 
   try {
     await db.transaction(async (tx) => {
@@ -201,29 +220,49 @@ export async function sendPayLink(db: Db, viewer: AuthUser, ref: string, deps: P
         providerOrderId: made.orderId,
         url: made.url,
         amountCents: dueCents,
-        createdBy: viewer.email,
+        createdBy,
         createdAt: deps.now,
       });
       const label = labelOf(booking);
-      await recordEvent(tx, {
-        bookingId: booking.id,
-        from: label,
-        to: label,
-        actor: viewer.email,
-        at: deps.now,
-        note: `Payment link for ${formatCents(dueCents)} emailed to the client`,
-      });
+      await recordEvent(tx, { bookingId: booking.id, from: label, to: label, actor: createdBy, at: deps.now, note: note.replace("{amount}", formatCents(dueCents)) });
     });
   } catch (error) {
-    // Someone else sent a link for this booking in the same moment: theirs stands, and this one is withdrawn.
+    // Someone else made a link for this booking in the same moment: theirs stands, and this one is withdrawn.
     if (pgErrorCode(error) !== PG_UNIQUE_VIOLATION) throw error;
     await deps.payments.cancelPayLink(made.linkId).catch(() => undefined);
     const theirs = await openPayLinkOf(db, booking.id);
-    if (theirs) await email(theirs.id);
-    return { ok: true, amountCents: dueCents, again: true };
+    if (!theirs) return { ok: false, message: "The payment link could not be made. Please try again." };
+    return { ok: true, id: theirs.id, fresh: false };
   }
-  await email(id);
-  return { ok: true, amountCents: dueCents, again: false };
+  return { ok: true, id, fresh: true };
+}
+
+export type ClientPayLinkResult = { ok: true; linkId: string } | { ok: false; message: string };
+
+/**
+ * The client pays what their booking owes, by card, from its page (question 155: premium equipment reserved after
+ * booking "paid separately"): a payment link of their own, opened at once rather than emailed. An open link for
+ * another amount (made before the booking changed) is withdrawn first, once the processor says it was not paid.
+ */
+export async function clientPayLink(db: Db, ref: string, actor: { kind: "token"; token: string } | { kind: "customer"; email: string }, deps: PayLinkDeps): Promise<ClientPayLinkResult> {
+  if (!isBookingRef(ref)) return { ok: false, message: "Booking not found." };
+  const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
+  const { mayAct } = await import("./manage");
+  if (!booking || !mayAct(booking, actor)) return { ok: false, message: "Booking not found." };
+  if (booking.status !== "confirmed") return { ok: false, message: "Only a confirmed booking can be paid here." };
+  if (deps.payments && !payLinkPossible(deps.payments.name, booking.moneyKind)) return { ok: false, message: "This booking cannot be paid online: please pay at the studio." };
+  const dueCents = await dueCentsOf(db, booking, deps.now);
+  if (dueCents <= 0) return { ok: false, message: "Nothing is owed for this booking." };
+  const open = await openPayLinkOf(db, booking.id);
+  if (open && (deps.payments?.name ?? null) === open.provider && open.amountCents === dueCents) return { ok: true, linkId: open.id };
+  if (open) {
+    const [row] = await db.select().from(paymentLinks).where(eq(paymentLinks.id, open.id)).limit(1);
+    const gone = row ? await withdraw(db, row, deps, BY_CUSTOMER) : { ok: true as const, outcome: "cancelled" as const };
+    if (!gone.ok) return { ok: false, message: "Your booking's earlier payment link could not be checked just now. Please try again later, or pay at the studio." };
+    if (gone.outcome === "was_paid") return { ok: false, message: "Your earlier payment link was just paid: please look at your booking again." };
+  }
+  const made = await makeLink(db, booking, dueCents, BY_CUSTOMER, "Payment link for {amount} opened by the client", deps);
+  return made.ok ? { ok: true, linkId: made.id } : { ok: false, message: "Card payment is not available just now: please pay at the studio." };
 }
 
 /**

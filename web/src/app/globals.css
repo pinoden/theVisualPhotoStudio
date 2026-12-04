@@ -1619,6 +1619,10 @@ button { font-family: inherit; }
 .equipment-reserve-note { display: block; margin: .35rem 0 .5rem; }
 .equipment-reserve-group { margin-top: .75rem; }
 .equipment-reserve-heading { display: block; margin-bottom: .25rem; color: var(--color-dark); font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+/* Equipment reserved after booking, on the client's booking page (question 155, part 2), and paying what it owes. */
+.client-equipment { margin: 1.25rem 0; }
+.client-equipment > h3 { margin: 0; }
+.client-pay-now { margin: 1rem 0; }
 /* Admin → Equipment and the equipment calendar. */
 .equipment-admin-heading { margin: 1.5rem 0 .75rem; font-size: 1.1rem; }
 .equipment-admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }

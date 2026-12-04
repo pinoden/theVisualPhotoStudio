@@ -1,0 +1,205 @@
+import { eq } from "drizzle-orm";
+import { addons, bookingAddons, bookings, studioHolds } from "@/db/schema";
+import type { Db, DbLike } from "@/db/client";
+import { formatCents } from "@/lib/domain/pricing";
+import { specsOf, type EquipmentCategory } from "@/lib/equipment";
+import { loadCatalog } from "./catalog";
+import { isBookingRef } from "./bookings";
+import { changeAddonsAs, type EditResult } from "./edit-booking";
+import { ownerEquipmentChangedNotice, queueEmail } from "./email";
+import { BY_CUSTOMER } from "./history";
+import { mayAct, type Actor } from "./manage";
+import type { Picture } from "./media";
+import { owedCents } from "./money";
+import { propsFree } from "./props";
+import type { OwnerNotice } from "./refund-owed";
+import { formatInstant } from "./tz";
+
+/**
+ * Equipment reserved by the client after booking, from their booking's page (the owners' request of 2026-12-03,
+ * question 155, part 2: "Clients should be able to reserve additional equipment after completing their studio booking
+ * through their appointment management page"). How, the builder's reading (ProjectLibrary.md, question 155's entry):
+ *
+ * - Until the appointment starts; after that the studio's team changes it (`changeAddons`). Not for a booking that
+ *   cannot have its add-ons changed at all (a photography session, one paid with membership hours, one with extra
+ *   charges, one whose cancellation waits for the card processor: `whyNotEditable` in edit-booking.ts).
+ * - Only complimentary and premium equipment the booking's studios can have; its other add-ons stay as they are.
+ * - Complimentary equipment is reserved at once. Premium equipment is reserved at once too, and its price added to the
+ *   booking, which then owes it: the page offers to pay it at once by card (a payment link of the client's own), and
+ *   what is not paid is taken at the studio, as any amount a booking owes.
+ * - Equipment that was paid for is not taken off online: that would be a refund, which the studio gives. Equipment
+ *   still to be paid for, and complimentary equipment, can be.
+ * - Each change is checked against what is free at the booking's time (with the turnaround, `props.ts`), written in
+ *   the booking's history, emailed to the client as any change is, and told to the studio's team.
+ */
+
+export interface ClientEquipmentItem {
+  id: string;
+  name: string;
+  category: Exclude<EquipmentCategory, "included">;
+  priceCents: number;
+  specs: string;
+  description: string;
+  picture: Picture | null;
+  /** How many this booking holds now. */
+  reserved: number;
+  /** The most this booking can hold: what is free at its time, its own included, and what one booking may take. */
+  most: number;
+  /** Whether it holds some that were paid for, which only the studio takes off. */
+  paidFor: boolean;
+}
+
+export interface ClientEquipment {
+  items: ClientEquipmentItem[];
+  /** Null when the client can change it now; otherwise why not, in a sentence. */
+  blocked: string | null;
+}
+
+type BookingRow = typeof bookings.$inferSelect;
+
+const RESERVABLE: ReadonlySet<string> = new Set(["complimentary", "premium"]);
+
+/** Why the client cannot change this booking's equipment now, or null when they can. The edit checks again, in full. */
+function blockedText(booking: BookingRow, now: Date): string | null {
+  if (booking.status !== "confirmed") return "Only a confirmed booking's equipment can be changed.";
+  if (now.getTime() >= booking.startAt.getTime()) return "Your appointment has started: the studio's team can change its equipment for you.";
+  if (booking.endRequest) return "Your cancellation is being finished, so the equipment cannot be changed.";
+  if (booking.membershipMinutes > 0) return "This booking was paid with membership hours: please contact the studio to change its equipment.";
+  return null;
+}
+
+async function bookingFor(db: DbLike, ref: string, actor: Actor): Promise<BookingRow | null> {
+  if (!isBookingRef(ref)) return null;
+  const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
+  return booking && mayAct(booking, actor) ? booking : null;
+}
+
+/** The equipment a booking can reserve, with what it holds and how many more are free: for the client's booking page. */
+export async function getClientEquipment(db: DbLike, ref: string, actor: Actor, now: Date): Promise<ClientEquipment | null> {
+  const booking = await bookingFor(db, ref, actor);
+  if (!booking || booking.status !== "confirmed" || booking.photographerId !== null) return null;
+  const [catalog, held, kept, free] = await Promise.all([
+    loadCatalog(db),
+    db.select({ studioId: studioHolds.studioId }).from(studioHolds).where(eq(studioHolds.bookingId, booking.id)),
+    db.select().from(bookingAddons).where(eq(bookingAddons.bookingId, booking.id)),
+    propsFree(db, booking.startAt, booking.endAt),
+  ]);
+  const studioIds = held.map((hold) => hold.studioId);
+  const owed = await owedCents(db, booking, now);
+  const offered = catalog.addons.filter((addon) => addon.category && RESERVABLE.has(addon.category) && (addon.studioId === null || studioIds.includes(addon.studioId)));
+  if (offered.length === 0) return null;
+  const items = offered.map((addon): ClientEquipmentItem => {
+    const own = kept.find((row) => row.addonId === addon.id);
+    const reserved = own?.quantity ?? 0;
+    const freeNow = (free.free[addon.id] ?? addon.maxQuantity) + reserved;
+    return {
+      id: addon.id,
+      name: addon.name,
+      category: addon.category as ClientEquipmentItem["category"],
+      // What it holds costs what it was reserved at; more of it, today's price (as `changeAddons` prices it).
+      priceCents: own ? own.unitCents : addon.priceCents,
+      specs: specsOf(addon),
+      description: addon.description,
+      picture: addon.picture,
+      reserved,
+      most: Math.max(reserved, Math.min(addon.maxQuantity, freeNow)),
+      paidFor: own !== undefined && own.unitCents > 0 && owed < own.unitCents,
+    };
+  });
+  return { items, blocked: blockedText(booking, now) };
+}
+
+export type ClientEquipmentResult =
+  | { ok: true; message: string; owedCents: number }
+  | { ok: false; message: string };
+
+/** "Projector × 2 ($20)"; "none". */
+function equipmentText(rows: { name: string; quantity: number; unitCents: number }[]): string {
+  if (rows.length === 0) return "none";
+  return rows.map((row) => `${row.name}${row.quantity > 1 ? ` × ${row.quantity}` : ""}${row.unitCents > 0 ? ` (${formatCents(row.unitCents * row.quantity)})` : ""}`).join(", ");
+}
+
+/**
+ * Reserve what the client chose, in place of the equipment the booking holds (`wanted`: each item and how many, 0 to
+ * take it off). The booking's other add-ons stay as they are. The studio's team is told.
+ */
+export async function reserveClientEquipment(
+  db: Db,
+  ref: string,
+  actor: Actor,
+  wanted: { addonId: string; quantity: number }[],
+  now: Date,
+  notice: OwnerNotice,
+): Promise<ClientEquipmentResult> {
+  const booking = await bookingFor(db, ref, actor);
+  if (!booking) return { ok: false, message: "Booking not found." };
+  const blocked = blockedText(booking, now);
+  if (blocked) return { ok: false, message: blocked };
+  const choices = await getClientEquipment(db, ref, actor, now);
+  if (!choices) return { ok: false, message: "This booking has no equipment to reserve." };
+
+  const chosen = new Map<string, number>();
+  for (const entry of wanted) {
+    if (!Number.isInteger(entry.quantity) || entry.quantity < 0) return { ok: false, message: "Choose how many of each." };
+    if (!choices.items.some((item) => item.id === entry.addonId)) return { ok: false, message: "That equipment is not offered with this booking." };
+    chosen.set(entry.addonId, entry.quantity);
+  }
+  const after = choices.items.map((item) => ({ ...item, quantity: chosen.get(item.id) ?? item.reserved }));
+  if (after.every((item) => item.quantity === item.reserved)) return { ok: false, message: "Nothing was changed." };
+  const tooMany = after.find((item) => item.quantity > item.most);
+  if (tooMany) {
+    return {
+      ok: false,
+      message: tooMany.most === 0 ? `${tooMany.name} is already reserved at your time.` : `Only ${tooMany.most} ${tooMany.name} can be reserved at your time.`,
+    };
+  }
+  // What was paid for stays: taking it off would be a refund, which the studio gives.
+  const owed = await owedCents(db, booking, now);
+  const lessCents = after.reduce((sum, item) => sum + Math.max(0, item.reserved - item.quantity) * item.priceCents, 0);
+  const moreCents = after.reduce((sum, item) => sum + Math.max(0, item.quantity - item.reserved) * item.priceCents, 0);
+  if (lessCents > owed + moreCents) {
+    return { ok: false, message: "Equipment you have paid for cannot be taken off here: please contact the studio, and we will see to it." };
+  }
+
+  // Its add-ons as they are, but the equipment as chosen.
+  const kept = await db
+    .select({ addonId: bookingAddons.addonId, quantity: bookingAddons.quantity, category: addons.category })
+    .from(bookingAddons)
+    .leftJoin(addons, eq(addons.id, bookingAddons.addonId))
+    .where(eq(bookingAddons.bookingId, booking.id));
+  const others = kept.filter((row) => !(row.category && RESERVABLE.has(row.category) && choices.items.some((item) => item.id === row.addonId)));
+  const addonsNow = [
+    ...others.map((row) => ({ addonId: row.addonId, quantity: row.quantity })),
+    ...after.filter((item) => item.quantity > 0).map((item) => ({ addonId: item.id, quantity: item.quantity })),
+  ];
+  const result: EditResult = await changeAddonsAs(db, { email: BY_CUSTOMER, mode: "client" }, ref, addonsNow, now, notice);
+  if (!result.ok) return result;
+
+  const priceWords =
+    result.nowCents === result.wasCents
+      ? "The price is the same."
+      : result.nowCents > result.wasCents
+        ? `The price is ${formatCents(result.nowCents - result.wasCents)} more.`
+        : `The price is ${formatCents(result.wasCents - result.nowCents)} less.`;
+  const owedWords = result.owedCents > 0 ? ` The booking owes ${formatCents(result.owedCents)}.` : "";
+  if (notice.ownerEmail) {
+    await queueEmail(
+      db,
+      ownerEquipmentChangedNotice({
+        to: notice.ownerEmail,
+        ref: booking.ref,
+        customer: booking.customerName,
+        when: formatInstant(booking.startAt),
+        before: equipmentText(choices.items.filter((item) => item.reserved > 0).map((item) => ({ name: item.name, quantity: item.reserved, unitCents: item.priceCents }))),
+        after: equipmentText(after.filter((item) => item.quantity > 0).map((item) => ({ name: item.name, quantity: item.quantity, unitCents: item.priceCents }))),
+        money: `${priceWords}${owedWords}`,
+        appointmentUrl: `${notice.baseUrl.replace(/\/$/, "")}/admin/appointments/${booking.ref}`,
+      }),
+    );
+  }
+  return {
+    ok: true,
+    owedCents: result.owedCents,
+    message: `Your equipment is saved. ${priceWords}${result.owedCents > 0 ? ` Your booking owes ${formatCents(result.owedCents)}: pay it now below, or at the studio.` : ""}`,
+  };
+}

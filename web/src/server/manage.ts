@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
 import { SERVICE_WORDS, type BookPath } from "@/lib/domain/services";
-import { bookingEvents, bookings, membershipMinutes, payments, promoCodes, refunds } from "@/db/schema";
+import { addons, bookingAddons, bookingEvents, bookings, membershipMinutes, payments, promoCodes, refunds } from "@/db/schema";
 import type { Db, DbLike } from "@/db/client";
 import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
@@ -80,7 +80,8 @@ export interface ManageDeps {
   baseUrl: string;
 }
 
-function mayAct(booking: BookingRow, actor: Actor): boolean {
+/** Whether `actor` may act on `booking`: its client, by its link or signed in, or an owner. */
+export function mayAct(booking: BookingRow, actor: Actor): boolean {
   switch (actor.kind) {
     case "owner":
       return true;
@@ -323,10 +324,29 @@ export async function getManageChoices(db: DbLike, ref: string, actor: Actor, no
   const more = choices.cancel.allowed
     ? [minutesOnCancelText(context.booking, context.terms, now, byStudio), codeOnCancelText(context.booking, context.facts, context.terms, now, byStudio, context.options.cancel.allowed && context.options.cancel.why === "code")].filter(Boolean)
     : [];
+  // Equipment it reserved is released with it (question 155): the client is told before they confirm, and reserves it
+  // again with the new booking, where what is free at the new time is shown.
+  const equipment = choices.reschedule.allowed && (await holdsEquipment(db, context.booking.id));
   return {
     ...choices,
     cancel: more.length > 0 ? { ...choices.cancel, text: [choices.cancel.text, ...more].filter(Boolean).join(" ") } : choices.cancel,
+    reschedule: equipment ? { ...choices.reschedule, text: `${choices.reschedule.text} ${EQUIPMENT_RELEASED_TEXT}` } : choices.reschedule,
   };
+}
+
+/** Said before a client releases a booking with reserved equipment for a code. */
+export const EQUIPMENT_RELEASED_TEXT =
+  "The equipment you reserved is released with it: reserve it again when you book your new time, as it may not be free then.";
+
+/** Whether a booking holds complimentary or premium equipment, which a release lets go (`EQUIPMENT_RELEASED_TEXT`). */
+async function holdsEquipment(db: DbLike, bookingId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: bookingAddons.addonId })
+    .from(bookingAddons)
+    .innerJoin(addons, eq(addons.id, bookingAddons.addonId))
+    .where(and(eq(bookingAddons.bookingId, bookingId), inArray(addons.category, ["complimentary", "premium"])))
+    .limit(1);
+  return rows.length > 0;
 }
 
 const NOT_CHANGEABLE = "This booking can no longer be changed.";
@@ -1345,7 +1365,9 @@ export async function requestRescheduleCode(db: Db, ref: string, actor: Actor, d
         terms,
       };
     }
-    if (!askedAt && seen !== undefined && seen !== rescheduleOfferText(decision, terms)) return { kind: "changed" as const };
+    // What the client was told, the equipment it lets go included (`getManageChoices`).
+    const offered = `${rescheduleOfferText(decision, terms)}${(await holdsEquipment(tx, booking.id)) ? ` ${EQUIPMENT_RELEASED_TEXT}` : ""}`;
+    if (!askedAt && seen !== undefined && seen !== offered) return { kind: "changed" as const };
     // The processor could not say whether the open link was paid: nothing is released until the site knows, since the
     // code is worth what was paid.
     const unseenLink = unseen ? await openPayLinkOf(tx, booking.id) : null;

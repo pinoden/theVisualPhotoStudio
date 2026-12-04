@@ -704,6 +704,24 @@ export function ownerRefundOwedNotice(input: { to: string; ref: string; customer
   );
 }
 
+/** A client reserved equipment, or took it off, from their booking's page (question 155): the studio's team is told. */
+export function ownerEquipmentChangedNotice(input: {
+  to: string;
+  ref: string;
+  customer: string;
+  when: string;
+  before: string;
+  after: string;
+  money: string;
+  appointmentUrl: string;
+}): QueuedEmail {
+  return written(
+    "owner_equipment_changed",
+    { to: input.to, kind: "owner_equipment_changed" },
+    { reference: input.ref, customer: input.customer, when: input.when, before: input.before, after: input.after, money: input.money, appointment_link: input.appointmentUrl },
+  );
+}
+
 /**
  * A booking paid at the studio, or through Acuity before this website (`place`, `handPaidPlaceOf`), was cancelled
  * early enough to be refunded. The site cannot send that money back, so the owner is asked to.
