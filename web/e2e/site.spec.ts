@@ -3467,6 +3467,8 @@ test("a client reserves equipment from their booking's page after booking, pays 
   await page.getByRole("button", { name: /^Pay \$[\d.,]+ now by card$/ }).click();
   await page.waitForURL(/\/pay\//);
   await page.getByRole("button", { name: /\(test mode\)$/ }).click();
+  // Recorded before the booking's page is opened again.
+  await expect(page.getByRole("heading", { name: "Payment Received" })).toBeVisible();
   await page.goto(booking);
   await expect(page.getByRole("button", { name: /now by card$/ })).toHaveCount(0);
   await expect(section).toContainText("What you paid for is taken off by the studio.");
