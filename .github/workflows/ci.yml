@@ -106,6 +106,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit
       - name: Install WebKit
+        # Usually under a minute; on 2026-12-04 the system packages took 18 minutes and the tests ran out of the job's time.
+        # Stopped here instead, the failure names its cause: run the job again.
+        timeout-minutes: 8
         run: npx playwright install --with-deps webkit
       - name: Browser tests in WebKit
         run: npx playwright test --browser=webkit
@@ -145,6 +148,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit
       - name: Install WebKit
+        # Usually under a minute; on 2026-12-04 the system packages took 18 minutes and the tests ran out of the job's time.
+        # Stopped here instead, the failure names its cause: run the job again.
+        timeout-minutes: 8
         run: npx playwright install --with-deps webkit
       - name: Browser tests in WebKit, against a production build
         run: npx playwright test --browser=webkit
