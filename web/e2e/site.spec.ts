@@ -3443,3 +3443,37 @@ test("the owners list their equipment beside the paid add-ons, a client reserves
   await expect(byText(page, /^Booked\. The client has been emailed their confirmation\./)).toBeVisible();
   await expect(onScreen(page.locator(".admin-main"))).toContainText("11:00 AM");
 });
+
+test("a client reserves equipment from their booking's page after booking, pays the premium one there, and is told a release lets it go", async ({ page }) => {
+  // Question 155, part 2: complimentary equipment at once, premium for its price, paid by card from the page; the
+  // studio's team is told; and the reschedule says the equipment goes with the booking released.
+  const quinn = { name: "Quinn Reed", email: "quinn.e2e@example.com", phone: "407-555-0178" };
+  await bookStudioFirstToPayment(page, { studios: ["Studio Blanche"], date: dateAhead(156), duration: "1 hr", time: "11:00 AM", customer: quinn });
+  const ref = await confirmAndGetRef(page, /^Confirm & pay/);
+  const booking = page.url();
+
+  const section = page.getByRole("region", { name: "Reserve Additional Equipment" });
+  await expect(section).toContainText("Nothing is reserved for this appointment yet.");
+  await byLabel(section, "35″ Octagonal Softbox").selectOption("1");
+  await byLabel(section, "Amaran 150c").selectOption("1");
+  await section.getByRole("button", { name: "Save equipment" }).click();
+  await expect(byText(section, /^Your equipment is saved\. The price is \$15 more\./)).toBeVisible();
+  await expect(section).toContainText("Reserved for this appointment: 35″ Octagonal Softbox, Amaran 150c.");
+  const told = await latestEmail(page, "owner_equipment_changed", OWNER);
+  expect(told.subject).toBe(`Equipment changed: ${ref}`);
+  expect(told.body).toContain("Now: 35″ Octagonal Softbox, Amaran 150c ($15)");
+
+  // Paid on the card processor's page (the pretend one here), and the page then owes nothing.
+  await page.getByRole("button", { name: /^Pay \$[\d.,]+ now by card$/ }).click();
+  await page.waitForURL(/\/pay\//);
+  await page.getByRole("button", { name: /\(test mode\)$/ }).click();
+  // Recorded before the booking's page is opened again.
+  await expect(page.getByRole("heading", { name: "Payment Received" })).toBeVisible();
+  await page.goto(booking);
+  await expect(page.getByRole("button", { name: /now by card$/ })).toHaveCount(0);
+  await expect(section).toContainText("What you paid for is taken off by the studio.");
+
+  // Releasing it for a code says, before it is confirmed, that the equipment goes with it.
+  await page.getByRole("button", { name: "Reschedule" }).click();
+  await expect(byText(page, /The equipment you reserved is released with it/)).toBeVisible();
+});

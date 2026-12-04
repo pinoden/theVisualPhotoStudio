@@ -5,9 +5,11 @@ import { Suspense } from "react";
 import { AcceptedList, InitialedList } from "@/components/AcceptedTerms";
 import { BookingSummary } from "@/components/BookingSummary";
 import { ManageBooking } from "@/components/ManageBooking";
+import { ReserveEquipment } from "@/components/ReserveEquipment";
 import { getDb } from "@/db/client";
 import { telHref } from "@/lib/site/frame";
 import { getBookingByToken, isUpcomingVisit } from "@/server/bookings";
+import { getClientEquipment } from "@/server/client-equipment";
 import { endRequestText, getManageChoices, noticeBookingPayments } from "@/server/manage";
 import { finishAfterResponse, payLinkDeps } from "@/server/runtime";
 import { loadAccessInstructions } from "@/server/settings";
@@ -87,6 +89,9 @@ async function BookingDetails({ params, searchParams }: Pick<PageProps<"/booking
       : null;
   const choices =
     booking.status === "confirmed" && !waiting ? await getManageChoices(db, booking.ref, { kind: "token", token }, now) : null;
+  // Equipment reserved after booking (question 155, part 2), and what the booking owes paid by card, until its visit.
+  const upcoming = booking.status === "confirmed" && !waiting && isUpcomingVisit(booking, now);
+  const equipment = upcoming ? await getClientEquipment(db, booking.ref, { kind: "token", token }, now) : null;
   // Only someone holding the private link of a confirmed booking that has not ended is told how to get in.
   const access = isUpcomingVisit(booking, now) ? await loadAccessInstructions(db) : "";
 
@@ -153,6 +158,8 @@ async function BookingDetails({ params, searchParams }: Pick<PageProps<"/booking
             : "We could not check just now whether the payment link for this booking was paid, so what this page says does not count a payment made through it yet. If you paid it, please look again later."}
         </div>
       )}
+
+      {upcoming && <ReserveEquipment bookingRef={booking.ref} token={token} equipment={equipment} dueCents={booking.dueCents} />}
 
       <ManageBooking bookingRef={booking.ref} token={token} choices={choices} waiting={waiting} contact={studioContact(frame)} />
 

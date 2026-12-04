@@ -1,12 +1,15 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import type { BookPath } from "@/lib/domain/services";
 import { getDb } from "@/db/client";
 import { WEEKDAYS_ONLY_TEXT } from "@/lib/domain/policy";
 import { formatCents } from "@/lib/domain/pricing";
+import { reserveClientEquipment } from "@/server/client-equipment";
 import { cancelBooking, requestRescheduleCode, type Actor } from "@/server/manage";
-import { flushEmailsSoon, manageDeps } from "@/server/runtime";
+import { clientPayLink } from "@/server/pay-links";
+import { flushEmailsSoon, manageDeps, payLinkDeps } from "@/server/runtime";
 import { getCurrentUser } from "@/server/session";
 import { formatInstant } from "@/server/tz";
 
@@ -82,4 +85,41 @@ export async function rescheduleBookingAction(_previous: ManageState, formData: 
     bookPath: result.bookPath,
     message: `Your booking was released. Your code is worth ${formatCents(result.valueCents)} and is valid until ${formatInstant(result.expiresAt)}.${result.weekdaysOnly ? ` ${WEEKDAYS_ONLY_TEXT}` : ""} We also emailed it to you.`,
   };
+}
+
+export interface EquipmentState {
+  status: "idle" | "saved" | "error";
+  message: string;
+}
+
+/**
+ * The client's equipment, as chosen on their booking's page (question 155, part 2): each item's count in `qty-<id>`.
+ * The studio's team is told.
+ */
+export async function reserveEquipmentAction(_previous: EquipmentState, formData: FormData): Promise<EquipmentState> {
+  const actor = await actorFrom(formData);
+  if (!actor || actor.kind === "owner") return { status: "error", message: SIGNED_OUT.message };
+  const wanted: { addonId: string; quantity: number }[] = [];
+  for (const [name, value] of formData.entries()) {
+    if (!name.startsWith("qty-") || typeof value !== "string") continue;
+    wanted.push({ addonId: name.slice(4), quantity: Number(value) });
+  }
+  const deps = await manageDeps();
+  const result = await reserveClientEquipment(await getDb(), String(formData.get("ref") ?? ""), actor, wanted, deps.now, {
+    ownerEmail: deps.ownerEmail,
+    baseUrl: deps.baseUrl,
+  });
+  if (!result.ok) return { status: "error", message: result.message };
+  flushEmailsSoon();
+  refresh();
+  return { status: "saved", message: result.message };
+}
+
+/** "Pay now": the client pays what their booking owes by card, on the processor's page, through a link of their own. */
+export async function payNowAction(_previous: EquipmentState, formData: FormData): Promise<EquipmentState> {
+  const actor = await actorFrom(formData);
+  if (!actor || actor.kind === "owner") return { status: "error", message: SIGNED_OUT.message };
+  const result = await clientPayLink(await getDb(), String(formData.get("ref") ?? ""), actor, await payLinkDeps());
+  if (!result.ok) return { status: "error", message: result.message };
+  redirect(`/pay/${result.linkId}`);
 }

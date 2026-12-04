@@ -75,19 +75,40 @@ function whatText(catalog: Catalog, studioIds: string[], minutes: number, addons
  */
 export async function changeAddons(db: Db, viewer: AuthUser, ref: string, addons: EditInput["addons"], now: Date, notice?: OwnerNotice): Promise<EditResult> {
   if (!worksInAdmin(viewer.role)) return refuse("Booking not found.");
+  return changeAddonsAs(db, { email: viewer.email, mode: "addons" }, ref, addons, now, notice);
+}
+
+/**
+ * Who changes a booking, and so what may be changed: an owner anything (`owner`), the owners and staff its add-ons until
+ * it ends (`addons`), its client its add-ons until it starts (`client`; question 155, src/server/client-equipment.ts,
+ * which checks the client and what they may change first).
+ */
+export interface Editor {
+  /** Who it was, in the history: an address, or `customer` for the client. */
+  email: string;
+  mode: "owner" | "addons" | "client";
+}
+
+/** Only a booking's add-ons, by `editor`: its studios and length as they are. */
+export async function changeAddonsAs(db: Db, editor: Editor, ref: string, addons: EditInput["addons"], now: Date, notice?: OwnerNotice): Promise<EditResult> {
   if (!isBookingRef(ref)) return refuse("Booking not found.");
   const [found] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!found) return refuse("Booking not found.");
   const held = await db.select({ studioId: studioHolds.studioId }).from(studioHolds).where(eq(studioHolds.bookingId, found.id));
-  return editBooking(db, viewer, ref, { studioIds: [...new Set(held.map((hold) => hold.studioId))], durationMinutes: found.durationMinutes, addons }, now, notice, true);
+  return applyEdit(db, editor, ref, { studioIds: [...new Set(held.map((hold) => hold.studioId))], durationMinutes: found.durationMinutes, addons }, now, notice);
 }
 
-export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: EditInput, now: Date, notice?: OwnerNotice, addonsOnly = false): Promise<EditResult> {
-  if (!addonsOnly && viewer.role !== "owner") return refuse("Only an owner can change a booking's studios, length, guests or add-ons: it changes its price.");
+export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: EditInput, now: Date, notice?: OwnerNotice): Promise<EditResult> {
+  if (viewer.role !== "owner") return refuse("Only an owner can change a booking's studios, length, guests or add-ons: it changes its price.");
+  return applyEdit(db, { email: viewer.email, mode: "owner" }, ref, input, now, notice);
+}
+
+async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, now: Date, notice?: OwnerNotice): Promise<EditResult> {
+  const addonsOnly = editor.mode !== "owner";
   if (!isBookingRef(ref)) return refuse("Booking not found.");
   const [found] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!found) return refuse("Booking not found.");
-  const problem = await whyNotEditable(db, found, now, addonsOnly);
+  const problem = await whyNotEditable(db, found, now, editor.mode);
   if (problem) return refuse(problem);
 
   const catalog = await loadCatalog(db);
@@ -220,7 +241,7 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
   try {
     await db.transaction(async (tx) => {
       const [booking] = await tx.select().from(bookings).where(eq(bookings.id, found.id)).for("update").limit(1);
-      const again = booking ? await whyNotEditable(tx, booking, now, addonsOnly) : "Booking not found.";
+      const again = booking ? await whyNotEditable(tx, booking, now, editor.mode) : "Booking not found.";
       if (again) throw new EditRefused(again);
       const propProblem = await propsProblem(tx, wanted, booking.startAt, endAt, booking.id);
       if (propProblem) throw new EditRefused(propProblem);
@@ -276,7 +297,7 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
         bookingId: booking.id,
         from: label,
         to: label,
-        actor: viewer.email,
+        actor: editor.email,
         at: now,
         note: `Changed from ${before} to ${after}${nowCents === wasCents ? "; the price is the same" : `: ${formatCents(nowCents)} instead of ${formatCents(wasCents)}`}${
           codeBack ? `; ${formatCents(codeBack.cents)} went back on the code ${codeBack.code}` : ""
@@ -297,7 +318,7 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
           priceNote: changePriceText({ wasCents, nowCents, ...money, codeBack }),
         }),
       );
-      await noticeRefundOwed(tx, booking, { beforeCents: creditBeforeCents, afterCents: money.creditLeftCents }, `${viewer.email} changed booking ${booking.ref} from ${before} to ${after}.`, notice);
+      await noticeRefundOwed(tx, booking, { beforeCents: creditBeforeCents, afterCents: money.creditLeftCents }, `${editor.mode === "client" ? "The client" : editor.email} changed booking ${booking.ref} from ${before} to ${after}.`, notice);
     });
   } catch (error) {
     if (error instanceof EditRefused) return refuse(error.message);
@@ -311,9 +332,11 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
 class EditRefused extends Error {}
 
 /** Why this booking cannot be changed here, or null when it can. Its add-ons alone can be changed until it ends. */
-async function whyNotEditable(db: DbLike, booking: BookingRow, now: Date, addonsOnly = false): Promise<string | null> {
+async function whyNotEditable(db: DbLike, booking: BookingRow, now: Date, mode: Editor["mode"]): Promise<string | null> {
   if (booking.status !== "confirmed") return "Only a confirmed booking can be changed.";
-  if (addonsOnly) {
+  if (mode === "client") {
+    if (now.getTime() >= booking.startAt.getTime()) return "Your appointment has started: the studio's team can change its equipment for you.";
+  } else if (mode === "addons") {
     if (now.getTime() >= booking.endAt.getTime()) return "This appointment has ended: its add-ons can no longer be changed. Something used after it is an extra charge.";
   } else if (now.getTime() >= booking.startAt.getTime()) return "Only a booking that has not started can be changed. Time added during a visit is an extra charge.";
   if (booking.endRequest) return "The client has asked to cancel or release this booking, and that waits for the card processor: it cannot be changed meanwhile.";
@@ -356,7 +379,7 @@ export async function editOptions(db: DbLike, viewer: AuthUser, ref: string, now
   if (viewer.role !== "owner" || !isBookingRef(ref)) return null;
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!booking) return null;
-  const why = await whyNotEditable(db, booking, now);
+  const why = await whyNotEditable(db, booking, now, "owner");
   if (why) return { editable: false, why };
   const catalog = await loadCatalog(db);
   const [held, kept] = await together(db, [

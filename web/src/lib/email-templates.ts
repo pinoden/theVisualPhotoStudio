@@ -62,6 +62,7 @@ export const TEMPLATE_KEYS = [
   "owner_membership_refund",
   "owner_membership_problem",
   "owner_membership_unfinished",
+  "owner_equipment_changed",
 ] as const;
 
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
@@ -87,6 +88,7 @@ export const SWITCHABLE_EMAILS: ReadonlySet<TemplateKey> = new Set<TemplateKey>(
   "owner_membership_refund",
   "owner_membership_problem",
   "owner_membership_unfinished",
+  "owner_equipment_changed",
 ]);
 
 /**
@@ -962,6 +964,32 @@ const NOTICES: readonly EmailTemplateSpec[] = [
       NOTICE_REFERENCE,
       CUSTOMER,
       { key: "due", label: "What the booking still has to pay", required: true, sample: "$176" },
+    ],
+  },
+  {
+    key: "owner_equipment_changed",
+    title: "Equipment reserved by a client (studio)",
+    group: "Studio notifications",
+    when: "When a client reserves equipment, or takes it off, from their booking's page after booking.",
+    subject: "Equipment changed: {{reference}}",
+    body: lines(
+      "{{customer}} changed the equipment of booking {{reference}} ({{when}}).",
+      "",
+      "Before: {{before}}",
+      "Now: {{after}}",
+      "",
+      "{{money}}",
+      "",
+      "The appointment: {{appointment_link}}",
+    ),
+    parts: [
+      NOTICE_REFERENCE,
+      CUSTOMER,
+      { key: "when", label: "The appointment's day and time", required: true, sample: "Sat, Dec 19, 2026, 2:00 PM" },
+      { key: "before", label: "The equipment reserved before", required: true, sample: "Complimentary Equipment: none" },
+      { key: "after", label: "The equipment reserved now", required: true, sample: "Projector × 1 ($10)" },
+      { key: "money", label: "What the change did to the price, and what the booking owes", sample: "The price is $10 more: the booking owes $10." },
+      { key: "appointment_link", label: "The link to the appointment in the admin", link: true, required: true, sample: "/admin/appointments/VS-7K2M9Q" },
     ],
   },
   {
