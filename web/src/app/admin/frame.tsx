@@ -32,6 +32,8 @@ function linksFor(viewer: { role: string }, settings: AbilitySettings): (typeof 
     "/admin/availability": can(viewer, "blockTime", settings),
     // Everyone who works in the admin has the Staff Schedule: their own availability and shifts at least.
     "/admin/schedule": true,
+    // The equipment calendar, to get things ready for the day (question 155).
+    "/admin/equipment-calendar": true,
     "/admin/photography": can(viewer, "setPhotographerTimes", settings),
     "/admin/content": can(viewer, "setCreatorTimes", settings),
     "/admin/website": can(viewer, "editDesign", settings) || can(viewer, "editPages", settings),

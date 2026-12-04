@@ -33,6 +33,11 @@ export const SETTING_GROUPS: { title: string; fields: SettingField[] }[] = [
         help: "Counts all guests, including extra guests. Each studio's own guest limits are under Studios.",
       },
       { key: "threeStudioGuestLimit", label: "Max guests, all three studios", help: "Counts all guests, including extra guests." },
+      {
+        key: "equipmentTurnaroundMinutes",
+        label: "Equipment turnaround (minutes)",
+        help: "Kept free before and after each reservation of complimentary or premium equipment (not props), to move it between studios and get it ready.",
+      },
     ],
   },
   // Cancellations first, then rescheduling, each part's switches right under its numbers (the owners' Website Fixes of

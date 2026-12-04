@@ -230,6 +230,56 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
   ],
+  "/admin/equipment": [
+    {
+      match: "Add equipment",
+      help: {
+        what: "A new piece of equipment: its category, brand and model, dimensions, price per appointment, how many you have and its studio. Its picture is added after.",
+        where: "The booking page (/book) and the Equipment & Add-ons page (/equipment).",
+        when: AT_ONCE,
+        check: "Start a booking on /book: it is listed with the equipment after the time.",
+      },
+    },
+    {
+      match: "*",
+      help: {
+        what: "This item: its details, its picture, the days it is out for repairs, and its reservations from now on.",
+        where: "The booking page (/book) and the Equipment & Add-ons page (/equipment). It can't be reserved when all are taken at that time (with the turnaround) or while it is out.",
+        when: AT_ONCE,
+        check: "Start a booking on /book on a day it is free: it can be chosen.",
+      },
+    },
+  ],
+  "/admin/equipment-calendar": [
+    {
+      match: /^[A-Z][a-z]+day, /,
+      title: "The day",
+      help: {
+        what: "The day shown. The arrows go a day back or forward; or choose a day.",
+        where: "Only here.",
+        when: "As it stands now.",
+        check: "Choose a day with bookings.",
+      },
+    },
+    {
+      match: "Reserved",
+      help: {
+        what: "Each piece of equipment or prop reserved this day, with the studio, the appointment and client, the time and how many.",
+        where: "Only here. Each appointment also lists what it reserved.",
+        when: "As it stands now: a booking moved or canceled frees what it held at once.",
+        check: "Open an appointment from the list: its equipment is listed there.",
+      },
+    },
+    {
+      match: "Free all day",
+      help: {
+        what: "What nobody has reserved this day.",
+        where: "Only here.",
+        when: "As it stands now.",
+        check: "Reserve one on /book for this day: it moves to Reserved.",
+      },
+    },
+  ],
   "/admin/props": [
     {
       match: "Add a prop",

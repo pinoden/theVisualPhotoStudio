@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EquipmentDetails } from "../EquipmentDetails";
 import { SERVICE_WORDS } from "@/lib/domain/services";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -197,6 +198,7 @@ async function AppointmentDetails({
               </dd>
             </>
           )}
+          <EquipmentDetails equipment={appointment.equipment} />
           {appointment.notes && (
             <>
               {/* What the client typed at checkout: theirs, apart from the team's internal notes below (item 8). */}

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { SERVICE_WORDS, sessionsOf, type Service } from "@/lib/domain/services";
+import { CATEGORY_HEADINGS, includedFor, specsOf } from "@/lib/equipment";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, type KeyboardEvent, type UIEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -552,6 +553,76 @@ function BookingWizard({
   const takenText = (addonId: string) => (awayOf(addonId) ? "Not available on this day." : "Already reserved at this time.");
   const mostOf = (addon: (typeof catalog.addons)[number]) =>
     Math.min(addon.kind === "people" ? Math.min(addon.maxQuantity, guestsAllowed) : addon.maxQuantity, freeOf(addon.id) ?? Number.POSITIVE_INFINITY);
+  // Equipment (questions 155 and 156): what comes with these studios, what can be reserved, and the add-ons as before.
+  const includedHere = includedFor(catalog.equipment ?? [], studioIds);
+  const equipmentHere = availableAddons.filter((addon) => addon.category !== null);
+  const plainAddons = availableAddons.filter((addon) => addon.category === null);
+  const priceText = (addon: (typeof catalog.addons)[number], each: boolean) =>
+    addon.category === "complimentary" ? "Complimentary" : `${formatCents(addon.priceCents)}${each ? " each" : ""}`;
+  const addonRow = (addon: (typeof catalog.addons)[number]) =>
+addon.maxQuantity > 1 ? (
+                  // Taken in a quantity: how many, from none to what this booking can take.
+                  <div className="addon-row addon-quantity" key={addon.id}>
+                    <select
+                      id={`addon-${addon.id}`}
+                      className="form-control addon-count"
+                      value={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon))}
+                      disabled={mostOf(addon) === 0}
+                      aria-describedby={`addon-${addon.id}-limit`}
+                      onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: Number(event.target.value) }))}
+                    >
+                      {Array.from({ length: mostOf(addon) + 1 }, (_, n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                    {addon.picture ? <AddonPicture picture={addon.picture} /> : addon.category && <span className="addon-picture addon-picture-blank" aria-hidden="true" />}
+                    <span className="addon-text">
+                      <span className="addon-head">
+                        <label htmlFor={`addon-${addon.id}`}>
+                          <strong>{addon.name}</strong>
+                        </label>
+                        <span className="addon-price">{priceText(addon, true)}</span>
+                      </span>
+                      {specsOf(addon) && <span className="addon-description addon-specs">{specsOf(addon)}</span>}
+                    {addon.description && <span className="addon-description">{addon.description}</span>}
+                      <span className="addon-description" id={`addon-${addon.id}-limit`}>
+                        {freeOf(addon.id) !== undefined && freeOf(addon.id)! < addon.maxQuantity
+                          ? freeOf(addon.id) === 0
+                            ? takenText(addon.id)
+                            : `Up to ${freeOf(addon.id)}: the others are reserved at this time.`
+                          : addon.kind !== "people"
+                          ? `Up to ${addon.maxQuantity}.`
+                          : guestsAllowed > 0
+                            ? `Up to ${count(guestsAllowed, "extra guest")} with ${studioIds.length > 1 ? "these studios" : "this studio"}.`
+                            : studioIds.length > 1
+                              ? `No extra guests with these studios together: ${count(studioIds.length === 2 ? settings.twoStudioGuestLimit : settings.threeStudioGuestLimit, "guest")} at most in all, and their prices include that many.`
+                              : "No extra guests with this studio."}
+                      </span>
+                    </span>
+                  </div>
+                ) : (
+                <label className="addon-row" key={addon.id}>
+                  <input
+                    type="checkbox"
+                    checked={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon)) > 0}
+                    disabled={mostOf(addon) === 0}
+                    onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: event.target.checked ? 1 : 0 }))}
+                  />
+                  {addon.picture ? <AddonPicture picture={addon.picture} /> : addon.category && <span className="addon-picture addon-picture-blank" aria-hidden="true" />}
+                  {/* The name and its price on one line, which puts the price under the name when both do not fit; the description below. */}
+                  <span className="addon-text">
+                    <span className="addon-head">
+                      <strong>{addon.name}</strong>
+                      <span className="addon-price">{priceText(addon, false)}</span>
+                    </span>
+                    {specsOf(addon) && <span className="addon-description addon-specs">{specsOf(addon)}</span>}
+                    {addon.description && <span className="addon-description">{addon.description}</span>}
+                    {freeOf(addon.id) === 0 && <span className="addon-description addon-taken">{takenText(addon.id)}</span>}
+                  </span>
+                </label>
+                );
   const studioOffer = multiStudioSaving(catalog) || bundleOffer(catalog);
   const combinationError = studioCombinationError(catalog.studios, studioIds);
 
@@ -1188,7 +1259,7 @@ function BookingWizard({
             {line.name}
             {line.quantity > 1 ? ` × ${line.quantity}` : ""}
           </span>
-          <span>{formatCents(line.totalCents)}</span>
+          <span>{line.totalCents === 0 ? "Complimentary" : formatCents(line.totalCents)}</span>
         </div>
       ))}
       {/* A discount comes off before the tax. Credit is money paid before: it pays the total, tax included. */}
@@ -1693,72 +1764,42 @@ function BookingWizard({
             />
           </div>
 
-          {availableAddons.length > 0 && (
+          {includedHere.length > 0 && (
+            <div className="price-summary equipment-included">
+              <span className="form-label">{CATEGORY_HEADINGS.included}</span>
+              <ul className="equipment-included-list">
+                {includedHere.map((item) => (
+                  <li key={item.id}>
+                    <strong>{item.name}</strong>
+                    {specsOf(item) && <span className="addon-description"> · {specsOf(item)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {equipmentHere.length > 0 && (
+            // Optional, and folded away until opened (the owners' request of 2026-12-03, question 155: "an expandable
+            // section"); open when something in it is chosen.
+            <details className="price-summary equipment-reserve" open={equipmentHere.some((addon) => (addonCounts[addon.id] ?? 0) > 0) || undefined}>
+              <summary className="form-label">Reserve Additional Equipment</summary>
+              <p className="addon-description equipment-reserve-note">Optional. Equipment is reserved for your appointment and subject to availability; prices are per appointment.</p>
+              {(["complimentary", "premium"] as const).map((category) => {
+                const items = equipmentHere.filter((addon) => addon.category === category);
+                return items.length === 0 ? null : (
+                  <div key={category} className="equipment-reserve-group">
+                    <span className="equipment-reserve-heading">{CATEGORY_HEADINGS[category]}</span>
+                    {items.map(addonRow)}
+                  </div>
+                );
+              })}
+            </details>
+          )}
+
+          {plainAddons.length > 0 && (
             <div className="price-summary">
               <span className="form-label">Add-ons</span>
-              {availableAddons.map((addon) =>
-                addon.maxQuantity > 1 ? (
-                  // Taken in a quantity: how many, from none to what this booking can take.
-                  <div className="addon-row addon-quantity" key={addon.id}>
-                    <select
-                      id={`addon-${addon.id}`}
-                      className="form-control addon-count"
-                      value={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon))}
-                      disabled={mostOf(addon) === 0}
-                      aria-describedby={`addon-${addon.id}-limit`}
-                      onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: Number(event.target.value) }))}
-                    >
-                      {Array.from({ length: mostOf(addon) + 1 }, (_, n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                    {addon.picture && <AddonPicture picture={addon.picture} />}
-                    <span className="addon-text">
-                      <span className="addon-head">
-                        <label htmlFor={`addon-${addon.id}`}>
-                          <strong>{addon.name}</strong>
-                        </label>
-                        <span className="addon-price">{formatCents(addon.priceCents)} each</span>
-                      </span>
-                      {addon.description && <span className="addon-description">{addon.description}</span>}
-                      <span className="addon-description" id={`addon-${addon.id}-limit`}>
-                        {freeOf(addon.id) !== undefined && freeOf(addon.id)! < addon.maxQuantity
-                          ? freeOf(addon.id) === 0
-                            ? takenText(addon.id)
-                            : `Up to ${freeOf(addon.id)}: the others are reserved at this time.`
-                          : addon.kind !== "people"
-                          ? `Up to ${addon.maxQuantity}.`
-                          : guestsAllowed > 0
-                            ? `Up to ${count(guestsAllowed, "extra guest")} with ${studioIds.length > 1 ? "these studios" : "this studio"}.`
-                            : studioIds.length > 1
-                              ? `No extra guests with these studios together: ${count(studioIds.length === 2 ? settings.twoStudioGuestLimit : settings.threeStudioGuestLimit, "guest")} at most in all, and their prices include that many.`
-                              : "No extra guests with this studio."}
-                      </span>
-                    </span>
-                  </div>
-                ) : (
-                <label className="addon-row" key={addon.id}>
-                  <input
-                    type="checkbox"
-                    checked={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon)) > 0}
-                    disabled={mostOf(addon) === 0}
-                    onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: event.target.checked ? 1 : 0 }))}
-                  />
-                  {addon.picture && <AddonPicture picture={addon.picture} />}
-                  {/* The name and its price on one line, which puts the price under the name when both do not fit; the description below. */}
-                  <span className="addon-text">
-                    <span className="addon-head">
-                      <strong>{addon.name}</strong>
-                      <span className="addon-price">{formatCents(addon.priceCents)}</span>
-                    </span>
-                    {addon.description && <span className="addon-description">{addon.description}</span>}
-                    {freeOf(addon.id) === 0 && <span className="addon-description addon-taken">{takenText(addon.id)}</span>}
-                  </span>
-                </label>
-                ),
-              )}
+              {plainAddons.map(addonRow)}
             </div>
           )}
 

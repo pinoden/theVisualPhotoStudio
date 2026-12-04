@@ -673,8 +673,8 @@ function styledSetups(): BuiltInPage {
 }
 
 /**
- * The equipment that comes with every rental and the paid add-ons (the owners' Website Fixes of 2026-12-01, item 1),
- * from Admin → Equipment and Admin → Add-ons.
+ * The equipment inventory and the paid add-ons (the owners' Website Fixes of 2026-12-01, item 1, and their equipment of
+ * 2026-12-03, questions 155 and 156), from Admin → Equipment and Admin → Add-ons.
  */
 function equipment(): BuiltInPage {
   const b = maker("equipment");
@@ -688,16 +688,16 @@ function equipment(): BuiltInPage {
         b("Banner", {
           eyebrow: "Included and Extra",
           title: "Equipment & Add-ons",
-          text: "What comes with every studio rental, and the props and extras you can add when you book.",
+          text: "What comes with every studio rental, the equipment you can reserve, and the props and extras you can add when you book.",
         }),
         b("Section", {
           background: "page",
-          content: [b("Heading", { eyebrow: "Included", text: "Complimentary Equipment", line: true }), b("EquipmentList")],
+          content: [b("Heading", { eyebrow: "Included and Reserved", text: "Lighting & Equipment", line: true }), b("EquipmentList")],
         }),
         b("Section", {
           background: "card",
           when: "add-ons",
-          content: [b("Heading", { eyebrow: "Extras", text: "Paid Add-ons", line: true }), b("AddonCards", { bookLabel: "Book Now" })],
+          content: [b("Heading", { eyebrow: "Extras", text: "Additional Props & Accessories", line: true }), b("AddonCards", { bookLabel: "Book Now" })],
         }),
       ],
     },

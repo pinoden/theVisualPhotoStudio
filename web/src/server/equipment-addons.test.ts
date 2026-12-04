@@ -1,13 +1,14 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { bookings, media } from "@/db/schema";
-import { saveAddon } from "./admin";
+import { bookings, media, settings } from "@/db/schema";
+import { listAddons, saveAddon } from "./admin";
 import { addonHistory } from "./addon-history";
 import { getAppointment } from "./appointments";
 import type { AuthUser } from "./auth";
 import { loadCatalog } from "./catalog";
 import { changeAddons } from "./edit-booking";
-import { listEquipment, moveEquipment, removeEquipment, saveEquipment, setEquipmentPicture } from "./equipment";
+import { duplicateEquipment, equipmentDay } from "./equipment";
+import { setPropPicture } from "./props";
 import { deleteMedia, listMedia } from "./media";
 import { createTestWorld, expectOk, hoursAfter, NEAR, NOW, type TestWorld } from "./testing";
 import { localToUtc } from "./tz";
@@ -37,41 +38,83 @@ const addPicture = async (alt: string) =>
       .returning({ id: media.id })
   )[0].id;
 
-/** The owners' Website Fixes of 2026-12-01, item 1. */
-describe("the equipment that comes with every rental", () => {
-  it("is the owners' to add, change, order and remove, and the catalog lists it in their order with its picture", async () => {
-    const light = expectOk(await saveEquipment(world.db, owner, null, { name: "  Softbox  ", description: "Two 90 cm softboxes.\r\nWith stands." }));
-    const stand = expectOk(await saveEquipment(world.db, owner, null, { name: "C-stand", description: "" }));
-    expect(await saveEquipment(world.db, ann, null, { name: "Fan", description: "" })).toEqual({ ok: false, message: "Only an owner can change the equipment." });
-    expect(await saveEquipment(world.db, owner, null, { name: " ", description: "" })).toEqual({ ok: false, message: "Give the item a name." });
-    expect(await saveEquipment(world.db, owner, null, { name: "x".repeat(81), description: "" })).toMatchObject({ ok: false });
-    expect((await listEquipment(world.db)).map((item) => [item.name, item.description])).toEqual([
-      ["Softbox", "Two 90 cm softboxes.\nWith stands."],
-      ["C-stand", ""],
-    ]);
+/** The equipment inventory: the owners' request of 2026-12-03, questions 155 and 156. */
+describe("the equipment inventory", () => {
+  const gear = (category: "included" | "complimentary" | "premium", details: Partial<{ brandModel: string; dimensions: string; groupName: string }> = {}) => ({
+    category,
+    brandModel: "",
+    dimensions: "",
+    groupName: "",
+    ...details,
+  });
+  const item = (name: string, category: "included" | "complimentary" | "premium", priceCents: number, stock: number | null, studioId: string | null = null) =>
+    saveAddon(world.db, null, { name, description: "", priceCents, kind: "pet", studioId, stock, equipment: gear(category, { brandModel: "Brand X", dimensions: "35″" }) });
 
-    expectOk(await moveEquipment(world.db, owner, stand.id, -1));
-    expect((await listEquipment(world.db)).map((item) => item.name)).toEqual(["C-stand", "Softbox"]);
-    expectOk(await saveEquipment(world.db, owner, light.id, { name: "Softboxes", description: "Two." }));
+  it("keeps included, complimentary and premium equipment with their details; included is never priced, counted or chosen", async () => {
+    const light = expectOk(await item("Studio light", "included", 999, 4));
+    const softbox = expectOk(await item("Octa softbox", "complimentary", 1500, 2));
+    const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
+    expect(await item("Projector", "premium", 0, 1)).toEqual({ ok: false, message: "Give premium equipment its price per appointment, or choose Complimentary." });
+    expect(await item("Reflector", "complimentary", 0, null)).toEqual({ ok: false, message: "Give how many you have: clients reserve from that number." });
 
-    expect(await setEquipmentPicture(world.db, owner, light.id, await addPicture(""))).toEqual({
-      ok: false,
-      message: "Say what the picture light.jpg shows first, in the media library. Then choose it here.",
-    });
-    const picture = await addPicture("Two softboxes on stands");
-    expectOk(await setEquipmentPicture(world.db, owner, light.id, picture));
-    const listed = (await loadCatalog(world.db)).equipment!;
-    expect(listed.map((item) => [item.name, item.picture?.alt ?? null])).toEqual([
-      ["C-stand", null],
-      ["Softboxes", "Two softboxes on stands"],
+    const rows = await listAddons(world.db);
+    const of = (id: string) => rows.find((row) => row.id === id)!;
+    // Included: free and not counted. Complimentary: free whatever was typed. Equipment is never "for" a pet or people.
+    expect([of(light.id).priceCents, of(light.id).stock, of(light.id).kind, of(light.id).category]).toEqual([0, null, "other", "included"]);
+    expect([of(softbox.id).priceCents, of(softbox.id).stock, of(softbox.id).brandModel, of(softbox.id).dimensions]).toEqual([0, 2, "Brand X", "35″"]);
+    expect(of(amaran.id).priceCents).toBe(1500);
+
+    const catalog = await loadCatalog(world.db);
+    // Chosen from: the reserved ones, a booking may take all there are. Shown: all three.
+    expect(catalog.addons.filter((addon) => addon.category !== null).map((addon) => [addon.name, addon.maxQuantity])).toEqual([
+      ["Octa softbox", 2],
+      ["Amaran 150c", 1],
     ]);
-    // The library keeps a picture the list shows.
-    expect((await listMedia(world.db, owner))!.find((item) => item.id === picture)!.uses).toEqual([{ where: "equipment", name: "Softboxes" }]);
+    expect(catalog.equipment!.map((addon) => addon.name)).toEqual(["Studio light", "Octa softbox", "Amaran 150c"]);
+    expect(await world.book({ studioIds: [world.ids.blanche], startMinute: h(10), durationMinutes: 60, addons: [{ addonId: light.id, quantity: 1 }] })).toMatchObject({ ok: false });
+  });
+
+  it("is copied as a hidden item, with a picture the media library keeps, by an owner", async () => {
+    const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
+    const picture = await addPicture("An Amaran 150c light");
+    expectOk(await setPropPicture(world.db, owner, amaran.id, picture));
+    expect((await listMedia(world.db, owner))!.find((entry) => entry.id === picture)!.uses).toEqual([{ where: "equipment", name: "Amaran 150c" }]);
     expect(await deleteMedia(world.db, owner, picture)).toMatchObject({ ok: false });
 
-    expectOk(await removeEquipment(world.db, owner, light.id));
-    expect((await listEquipment(world.db)).map((item) => item.name)).toEqual(["C-stand"]);
-    expect(await removeEquipment(world.db, owner, light.id)).toEqual({ ok: false, message: "That item was not found." });
+    expect(await duplicateEquipment(world.db, ann, amaran.id)).toEqual({ ok: false, message: "Only an owner can change the equipment." });
+    const copy = await duplicateEquipment(world.db, owner, amaran.id);
+    expect(copy).toMatchObject({ ok: true, name: "Amaran 150c (copy)", slug: "amaran-150c-copy" });
+    const copied = (await listAddons(world.db)).find((row) => row.name === "Amaran 150c (copy)")!;
+    expect([copied.active, copied.category, copied.priceCents, copied.stock, copied.brandModel, copied.mediaId]).toEqual([false, "premium", 1500, 1, "Brand X", null]);
+  });
+
+  it("is shared by every studio's bookings at the same time, with the turnaround between them, and shows in the appointment", async () => {
+    const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
+    const light = expectOk(await item("Studio light", "included", 0, null, world.ids.dayglow));
+    const bob = { name: "Bob Brown", email: "bob@example.com", phone: "407-555-0101" };
+    const first = expectOk(await world.book({ studioIds: [world.ids.dayglow], startMinute: h(10), durationMinutes: 120, addons: [{ addonId: amaran.id, quantity: 1 }] }));
+    // Blanche at noon: the 5 minutes to carry it over are not there.
+    expect(await world.book({ studioIds: [world.ids.blanche], startMinute: h(12), durationMinutes: 60, addons: [{ addonId: amaran.id, quantity: 1 }], customer: bob })).toMatchObject({
+      ok: false,
+    });
+    await world.db.insert(settings).values({ key: "equipmentTurnaroundMinutes", value: 0 });
+    expectOk(await world.book({ studioIds: [world.ids.blanche], startMinute: h(12), durationMinutes: 60, addons: [{ addonId: amaran.id, quantity: 1 }], customer: bob }));
+
+    const appointment = (await getAppointment(world.db, owner, first.ref, NOW))!;
+    expect(appointment.equipment.included).toEqual(["Studio light"]);
+    expect(appointment.equipment.reserved).toEqual([{ name: "Amaran 150c", quantity: 1, category: "premium", totalCents: 1500 }]);
+    expect(appointment.addons).toEqual([]);
+    void light;
+
+    // The equipment calendar's day: both bookings, their studios, and none left at the busiest time.
+    const day = await equipmentDay(world.db, NEAR);
+    const row = day.find((entry) => entry.name === "Amaran 150c")!;
+    expect(row.reservations.map((reservation) => [reservation.customerName, reservation.studios])).toEqual([
+      ["Jane Smith", ["Studio Dayglow"]],
+      ["Bob Brown", ["Studio Blanche"]],
+    ]);
+    expect([row.stock, row.busiest]).toEqual([1, 1]);
+    expect(day.some((entry) => entry.name === "Studio light")).toBe(false);
   });
 });
 

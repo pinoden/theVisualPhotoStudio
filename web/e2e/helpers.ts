@@ -476,6 +476,9 @@ export async function bookStudioFirstToPayment(
   await page.getByRole("button", { name: options.time, exact: true }).click();
   await next(page);
   await fillDetails(page, options.customer);
+  // Equipment is folded away under "Reserve Additional Equipment" until opened (question 155).
+  const folded = page.locator("details.equipment-reserve:not([open]) > summary");
+  if ((options.addons ?? []).length > 0 && (await folded.count()) > 0) await folded.click();
   for (const addon of options.addons ?? []) await page.getByRole("checkbox", { name: new RegExp(addon) }).check();
   if (options.code) {
     await byLabel(page, "Have a code?").fill(options.code);

@@ -19,6 +19,7 @@ import {
 } from "@/db/schema";
 import { together, type Db, type DbLike } from "@/db/client";
 import { isAdminLevel, type AdminLevel } from "@/lib/abilities";
+import { isEquipmentCategory, type EquipmentCategory } from "@/lib/equipment";
 import { isAddonKind, type AddonKind } from "@/lib/addon-kinds";
 import { bundleKey, type PromoKind } from "@/lib/domain/pricing";
 import { promoDaysInWords, promoDaysProblem, readPromoDays, type PromoDays } from "@/lib/domain/promo-days";
@@ -660,6 +661,8 @@ export interface AddonInput {
   studioId: string | null;
   /** How many of a prop there are, which overlapping bookings share (src/server/props.ts); null for no such limit. */
   stock?: number | null;
+  /** For a piece of equipment (Admin → Equipment): its category, and the details the owners list. Left out: an add-on. */
+  equipment?: { category: EquipmentCategory; brandModel: string; dimensions: string; groupName: string };
 }
 
 export interface AdminAddon extends AddonInput {
@@ -672,6 +675,11 @@ export interface AdminAddon extends AddonInput {
   /** The days a prop is away, both included, or null (Props & Resources). */
   awayFrom: string | null;
   awayTo: string | null;
+  /** Equipment's category, or null for an add-on. */
+  category: EquipmentCategory | null;
+  brandModel: string;
+  dimensions: string;
+  groupName: string;
 }
 
 /** Every add-on, including the ones no longer offered. */
@@ -690,6 +698,11 @@ export async function listAddons(db: DbLike): Promise<AdminAddon[]> {
     mediaId: row.mediaId,
     awayFrom: row.awayFrom,
     awayTo: row.awayTo,
+    category: row.category,
+    brandModel: row.brandModel,
+    dimensions: row.dimensions,
+    groupName: row.groupName,
+    equipment: row.category ? { category: row.category, brandModel: row.brandModel, dimensions: row.dimensions, groupName: row.groupName } : undefined,
   }));
 }
 
@@ -718,11 +731,48 @@ export async function saveAddon(db: DbLike, addonId: string | null, input: Addon
       : [];
     if (!studio) return { ok: false, message: "Unknown studio." };
   }
-  const stock = input.stock ?? null;
+  let stock = input.stock ?? null;
   if (stock !== null && (!Number.isInteger(stock) || stock < 1 || stock > 100)) {
     return { ok: false, message: "Give how many there are as a whole number from 1 to 100, or leave it empty for no limit." };
   }
-  const values = { name, description, priceCents: input.priceCents, kind: input.kind, studioId: input.studioId, stock };
+  // Equipment (Admin → Equipment, questions 155 and 156): what comes with a rental is never counted or priced; what is
+  // reserved is shared between bookings, so it has a number, and a booking may reserve them all.
+  const gear = input.equipment;
+  let priceCents = input.priceCents;
+  let maxQuantity: number | undefined;
+  if (gear) {
+    if (!isEquipmentCategory(gear.category)) return { ok: false, message: "Choose the equipment's category." };
+    for (const [label, value] of [["brand and model", gear.brandModel], ["dimensions", gear.dimensions], ["heading on the website", gear.groupName]] as const) {
+      if (value.trim().length > 80) return { ok: false, message: `Keep the ${label} under 80 characters.` };
+    }
+    if (gear.category === "included") {
+      stock = null;
+      priceCents = 0;
+    } else {
+      if (stock === null) return { ok: false, message: "Give how many you have: clients reserve from that number." };
+      if (gear.category === "complimentary") priceCents = 0;
+      else if (priceCents <= 0) return { ok: false, message: "Give premium equipment its price per appointment, or choose Complimentary." };
+      maxQuantity = stock;
+    }
+  }
+  const values = {
+    name,
+    description,
+    priceCents,
+    kind: input.kind,
+    studioId: input.studioId,
+    stock,
+    ...(gear
+      ? {
+          kind: "other" as const,
+          category: gear.category,
+          brandModel: gear.brandModel.replace(/\s+/g, " ").trim(),
+          dimensions: gear.dimensions.replace(/\s+/g, " ").trim(),
+          groupName: gear.groupName.replace(/\s+/g, " ").trim(),
+          ...(maxQuantity !== undefined ? { maxQuantity } : {}),
+        }
+      : {}),
+  };
 
   if (addonId !== null) {
     const updated = UUID.test(addonId)

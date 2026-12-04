@@ -1602,6 +1602,29 @@ button { font-family: inherit; }
 .addon-price { margin-left: auto; white-space: nowrap; color: var(--color-dark); }
 /* A prop's picture (Props & Resources): a small square beside its name, the picture cropped to fit. */
 .addon-picture { flex: 0 0 auto; width: 56px; height: 56px; object-fit: cover; border-radius: 3px; background: var(--color-ivory); }
+/* Equipment on the booking page (questions 155 and 156): what comes with the rental, and what can be reserved, folded. */
+.addon-picture-blank { display: inline-block; border: 1px dashed var(--color-border); }
+.addon-specs { color: var(--color-dark); }
+/* On a phone a picture beside the words leaves them too little room ("temperature" broke in two at 320px): the picture
+   goes under the words, which take the row's width after the tick box or the number. */
+@media (max-width: 480px) {
+  .addon-row:has(> .addon-picture) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .75rem; row-gap: .4rem; }
+  .addon-row:has(> .addon-picture) > :first-child { grid-column: 1; grid-row: 1; }
+  .addon-row:has(> .addon-picture) > .addon-text { grid-column: 2; grid-row: 1; }
+  .addon-row:has(> .addon-picture) > .addon-picture { grid-column: 2; grid-row: 2; }
+}
+.equipment-included-list { margin: .25rem 0 0; padding-left: 1.1rem; font-size: .9rem; }
+.equipment-included-list li { margin-bottom: .2rem; }
+.equipment-reserve > summary { cursor: pointer; }
+.equipment-reserve-note { display: block; margin: .35rem 0 .5rem; }
+.equipment-reserve-group { margin-top: .75rem; }
+.equipment-reserve-heading { display: block; margin-bottom: .25rem; color: var(--color-dark); font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+/* Admin → Equipment and the equipment calendar. */
+.equipment-admin-heading { margin: 1.5rem 0 .75rem; font-size: 1.1rem; }
+.equipment-admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.equipment-day-item + .equipment-day-item { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.equipment-day-item h4 { margin-bottom: .25rem; }
+.equipment-day-kind { margin-left: .35rem; color: var(--color-muted); font-size: .75rem; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; }
 /* Props & Resources: a prop's picture with its button, and the days it is away. */
 /* A prop's card (the owners' Website Fixes of 2026-11-30, item 14: "Keep all images the same size and aspect ratio";
    "Ensure the layout remains uniform regardless of the description length"): the picture in a 4:3 box of one width,
@@ -3521,9 +3544,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
 .equipment-card .equipment-price { color: var(--color-accent-text); font-weight: 700; }
 .equipment-card .equipment-limits { font-size: .82rem; color: var(--color-muted); }
 .equipment-none { text-align: center; }
+/* The inventory (questions 155 and 156): a heading for each category or group, product pictures whole on white. */
+.equipment-card h4 { margin: .6rem 1rem 0; font-size: 1.2rem; }
+.equipment-section + .equipment-section { margin-top: 2.25rem; }
+.equipment-section-title { max-width: 1100px; margin: 0 auto 1rem; font-size: 1.35rem; text-align: center; }
+.equipment-inventory .equipment-card > img { object-fit: contain; background: #fff; }
+.equipment-note { max-width: 46rem; margin: 2rem auto 0; font-size: .92rem; line-height: 1.6; text-align: center; white-space: pre-line; }
 @media (max-width: 600px) {
   .equipment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  .equipment-card h3 { margin: .45rem .65rem 0; font-size: 1rem; }
+  .equipment-card h3, .equipment-card h4 { margin: .45rem .65rem 0; font-size: 1rem; }
   .equipment-card p { margin: 0 .65rem; font-size: .85rem; }
 }
 
