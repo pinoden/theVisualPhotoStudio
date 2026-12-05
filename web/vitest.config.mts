@@ -10,7 +10,8 @@ export default defineConfig({
     // simulated browser with a `// @vitest-environment jsdom` comment.
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
-    // Each integration test file starts its own in-memory Postgres.
+    // Each integration test file starts its own in-memory Postgres, from one migrated copy made once for the run.
+    globalSetup: ["./vitest.global-setup.ts"],
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },
