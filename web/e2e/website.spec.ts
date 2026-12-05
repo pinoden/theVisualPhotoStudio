@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { accessibilityProblems, attendants, byLabel, byText, isNotFoundPage, isPermanentRedirect, onScreen, openNotFound, requestsSettled, shot, signIn, watchBrowser } from "./helpers";
+import { accessibilityProblems, attendants, byLabel, byText, isNotFoundPage, isPermanentRedirect, onScreen, openMenuDropdown, openNotFound, requestsSettled, shot, signIn, watchBrowser } from "./helpers";
 
 /**
  * The website's editor (the owner's requirements 21, 25, 26 and 27, and the
@@ -194,7 +194,7 @@ test("the owner changes the menu, the phone number and the announcement, and bri
   await expect(guest.getByRole("heading", { name: "Studio Rates" })).toBeVisible();
   await expect(guest.getByText("Holiday sets are up until January 5.")).toHaveCount(0);
   // The dropdown of the designer's menu still opens, now as part of the menu.
-  await guest.locator(".site-nav").getByRole("button", { name: "Info" }).click();
+  await openMenuDropdown(guest, "Info");
   await guest.locator(".site-nav").getByRole("link", { name: "Policies" }).click();
   await expect(guest.getByRole("heading", { name: "Studio Policies" })).toBeVisible();
 

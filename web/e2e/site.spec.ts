@@ -15,6 +15,7 @@ import {
   latestEmail,
   next,
   onScreen,
+  openMenuDropdown,
   pickLength,
   pickStudio,
   requestsSettled,
@@ -211,7 +212,7 @@ test("guest information answers with the current rules and prices", async ({ pag
 
   // The menu leads here.
   await page.goto("/");
-  await page.getByRole("button", { name: "Info" }).click();
+  await openMenuDropdown(page, "Info");
   await page.getByRole("link", { name: "Guest Information" }).first().click();
   await expect(page).toHaveURL(/\/faq$/);
 });
@@ -3362,7 +3363,7 @@ test("the owners list their equipment beside the paid add-ons, a client reserves
 
   // The public page lists it, under Info, by category and heading, with the props and extras after.
   await page.goto("/");
-  await page.locator(".site-nav").getByRole("button", { name: "Info" }).click();
+  await openMenuDropdown(page, "Info");
   await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Equipment & Add-ons" }));
   await expect(page.getByRole("heading", { name: "Lighting & Equipment" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Included with Your Rental" })).toBeVisible();
