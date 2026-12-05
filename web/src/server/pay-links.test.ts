@@ -944,6 +944,7 @@ describe("the page a client's link leads to", () => {
       closed: null,
       foreign: false,
       outdated: false,
+      fromBookingPage: false,
     });
     // The client pays at the processor and is sent back: opening the page finds the payment.
     clientPays();

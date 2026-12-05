@@ -39,6 +39,7 @@ import { resolvePayments } from "@/server/payments";
 import { flushEmailsSoon, manageDeps } from "@/server/runtime";
 import { notFound } from "next/navigation";
 import { can, type Ability } from "@/lib/abilities";
+import type { AuthUser } from "@/server/auth";
 import { requireStaff, requireOwner } from "@/server/session";
 import {
   ACCESS_INSTRUCTIONS_MAX,
@@ -88,9 +89,10 @@ const studiosBack = (formData: FormData) => {
  * For the few things here that a manager can be given: an owner, or a manager
  * for whom the owners have switched `ability` on. Anyone else gets "not found".
  */
-async function requireAbility(ability: Ability, next: string): Promise<void> {
+async function requireAbility(ability: Ability, next: string): Promise<AuthUser> {
   const viewer = await requireStaff(next);
   if (!can(viewer, ability, await loadSettings(await getDb()))) notFound();
+  return viewer;
 }
 
 /**
@@ -469,14 +471,14 @@ const refundNote = (refund: RefundsState, cents: number) =>
 
 export async function ownerCancelAction(formData: FormData): Promise<void> {
   const back = bookingsBack(formData);
-  await requireAbility("refund", "/admin/bookings");
+  const viewer = await requireAbility("refund", "/admin/bookings");
   const refundCents = dollarsToCents(text(formData, "refund") || "0");
   if (refundCents === null) failed(back, "Enter the refund as an amount, for example 88 or 88.50.");
   const seen = Number(text(formData, "seenCard"));
   const result = await ownerCancelBooking(
     await getDb(),
     text(formData, "ref"),
-    { refundCents, ...(Number.isInteger(seen) && text(formData, "seenCard") !== "" ? { seenCardCents: seen } : {}) },
+    { refundCents, actor: viewer.email, ...(Number.isInteger(seen) && text(formData, "seenCard") !== "" ? { seenCardCents: seen } : {}) },
     await manageDeps(),
   );
   flushEmailsSoon();
@@ -497,13 +499,13 @@ export async function recordRefundMadeInSquareAction(formData: FormData): Promis
 
 export async function ownerRefundAction(formData: FormData): Promise<void> {
   const back = bookingsBack(formData);
-  await requireAbility("refund", "/admin/bookings");
+  const viewer = await requireAbility("refund", "/admin/bookings");
   const amountCents = dollarsToCents(text(formData, "amount"));
   if (amountCents === null) failed(back, "Enter the refund as an amount, for example 25 or 25.50.");
   const result = await ownerRefund(
     await getDb(),
     text(formData, "ref"),
-    { amountCents, reason: text(formData, "reason") },
+    { amountCents, reason: text(formData, "reason"), actor: viewer.email },
     await manageDeps(),
   );
   flushEmailsSoon();

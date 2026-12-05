@@ -164,7 +164,7 @@ describe("a payment link and a price that goes down", () => {
     expect(taken.owedCents).toBe(0);
     // Withdrawn at the processor too, where its page would otherwise still take the money.
     expect(world.links[0].state).toEqual({ state: "cancelled" });
-    expect(await getPayPage(world.db, link.linkId, payDeps())).toMatchObject({ status: "cancelled", fakePayment: false, processorUrl: null });
+    expect(await getPayPage(world.db, link.linkId, payDeps())).toMatchObject({ status: "cancelled", fakePayment: false, processorUrl: null, fromBookingPage: true, outdated: false });
     expect(await pretendToPay(world.db, link.linkId, NOW, world.provider)).toBe(false);
     expect(await notesOf(row.id)).toContain("Payment link for $15 cancelled");
     expect(await world.db.select().from(payments).where(eq(payments.bookingId, row.id))).toHaveLength(1);

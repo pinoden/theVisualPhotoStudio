@@ -466,7 +466,10 @@ export function cancelOutcomeText(
           : `That is for the booking's own price: the ${formatCents(onCard)} you paid beyond it is refunded to your card in full.`;
   const hand = byHand > 0 ? `The ${formatCents(byHand)} you paid ${place} beyond the booking's price is yours in full: that cannot be sent back online, so please contact the studio about it.` : "";
   // The terms' sentence says the whole refund to the card where they give one, and nothing about a card they give nothing to.
-  const terms = outcome.why === "nothing_paid" ? "" : termsText(givesToCard ? outcome : forPrice, settings, without, heldCents, place);
+  const said = outcome.why === "nothing_paid" ? "" : termsText(givesToCard ? outcome : forPrice, settings, without, heldCents, place);
+  // Where the terms give the card nothing, they say so of the price only: the card does get the part beyond it (the test
+  // session of 2026-12-05 read "A refund of $10.65 is on its way to your card." and then "Nothing is refunded to your card").
+  const terms = onCard > 0 && !givesToCard ? said.replace(/^Nothing is refunded to your card/, "Nothing of the booking's price is refunded to your card") : said;
   return [terms, card, hand].filter(Boolean).join(" ");
 }
 
@@ -1567,8 +1570,12 @@ function tooMuchText(outcome: { available: number; returned: number; petFee: num
 export async function ownerCancelBooking(
   db: Db,
   ref: string,
-  /** `seenCardCents`: what the card held as the owner's page showed it; money received since refuses the cancel. */
-  input: { refundCents: number; seenCardCents?: number },
+  /**
+   * `seenCardCents`: what the card held as the owner's page showed it; money received since refuses the cancel.
+   * `actor`: the address of who cancelled it, for the history (the test session of 2026-12-05: it said "the studio" for
+   * anyone); "the studio" when none is given.
+   */
+  input: { refundCents: number; seenCardCents?: number; actor?: string },
   deps: ManageDeps,
 ): Promise<OwnerRefundResult> {
   if (!isBookingRef(ref)) return { ok: false, status: 404, code: "not_found", message: "Booking not found." };
@@ -1604,7 +1611,7 @@ export async function ownerCancelBooking(
       bookingId: booking.id,
       from: labelOf(booking),
       to: "cancelled",
-      actor: BY_STUDIO,
+      actor: input.actor || BY_STUDIO,
       at: deps.now,
       note: [
         input.refundCents > 0 ? `Refund ${formatCents(input.refundCents)}` : "No refund",
@@ -1680,7 +1687,8 @@ export async function ownerCancelBooking(
 export async function ownerRefund(
   db: Db,
   ref: string,
-  input: { amountCents: number; reason: string },
+  /** `actor`: the address of who sent it, for the history, as for `ownerCancelBooking`. */
+  input: { amountCents: number; reason: string; actor?: string },
   deps: ManageDeps,
 ): Promise<OwnerRefundResult> {
   if (!isBookingRef(ref)) return { ok: false, status: 404, code: "not_found", message: "Booking not found." };
@@ -1719,7 +1727,7 @@ export async function ownerRefund(
       bookingId: booking.id,
       from: label,
       to: label,
-      actor: BY_STUDIO,
+      actor: input.actor || BY_STUDIO,
       at: deps.now,
       note: `Refund ${formatCents(input.amountCents)} to the card${reason ? `: ${reason}` : ""}${
         refundable.code

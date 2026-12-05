@@ -131,7 +131,9 @@ async function Pay({ params }: Pick<PageProps<"/pay/[id]">, "params">) {
             : page.foreign
               ? "This payment link can no longer be used"
               : "This payment link was cancelled"}
-          , so nothing can be paid here. {page.outdated && "Your booking's page shows what it owes now. "}If you still need to pay for booking {page.ref}, please call us at{" "}
+          , so nothing can be paid here. {page.outdated && "Your booking's page shows what it owes now. "}
+          {page.fromBookingPage && "Your booking's page shows what it owes now, and anything still to pay can be paid there by card. "}
+          If you still need to pay for booking {page.ref}, please call us at{" "}
           <a href={telHref(business.phone)}>{business.phone}</a> or pay at the studio.
         </p>
       )}

@@ -780,6 +780,12 @@ export interface PayPage {
   foreign: boolean;
   /** For `cancelled`: the link asked for more than the booking owes now, so it takes nothing. */
   outdated: boolean;
+  /**
+   * A cancelled link the client opened themselves from their booking's page (a change of theirs withdrew it), for a
+   * booking that stands: that page shows what is owed now and pays it, which this page says rather than "call us" alone
+   * (the test session of 2026-12-05).
+   */
+  fromBookingPage: boolean;
   amountCents: number;
   ref: string;
   studios: string;
@@ -848,6 +854,7 @@ export async function getPayPage(db: Db, linkId: string, deps: PayLinkDeps): Pro
     closed: status === "closed" ? { released, waiting: waits } : null,
     foreign: status === "cancelled" && row.link.status === "open" && !ours,
     outdated: status === "cancelled" && outdated,
+    fromBookingPage: status === "cancelled" && !outdated && row.link.createdBy === BY_CUSTOMER && !ended,
     amountCents: row.link.amountCents,
     ref: row.booking.ref,
     studios: await studioNamesOf(db, row.booking.id),
