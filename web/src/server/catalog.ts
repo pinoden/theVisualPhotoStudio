@@ -1,6 +1,6 @@
-import { asc, desc, eq, gte } from "drizzle-orm";
+import { asc, eq, gte } from "drizzle-orm";
 import type { Service } from "@/lib/domain/services";
-import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPackages, photographers, priceRules, sales, seasonalSetups, specialDates, studioHours, studios } from "@/db/schema";
+import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPackages, photographers, priceRules, seasonalSetups, specialDates, studioHours, studios } from "@/db/schema";
 import { together, type DbLike } from "@/db/client";
 import type { AddonKind } from "@/lib/addon-kinds";
 import type { EquipmentCategory } from "@/lib/equipment";
@@ -11,6 +11,7 @@ import type { Setup } from "@/lib/domain/setups";
 import { addDays, defaultDayType, studioToday, type DayType, type IsoDate } from "@/lib/domain/time";
 import { parseStudioFacts, type StudioFacts } from "@/lib/studio-facts";
 import { loadPictures, type Picture } from "./media";
+import { listSales } from "./sales";
 import { loadAccessInstructions, loadSettings, type Settings } from "./settings";
 import { loadStudioPhotos } from "./studio-photos";
 
@@ -134,7 +135,7 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
     () => db.select().from(membershipPlans).where(eq(membershipPlans.active, true)).orderBy(asc(membershipPlans.sortOrder), asc(membershipPlans.createdAt)),
     () => db.select().from(membershipPlanStudios),
     () => db.select().from(bundlePrices),
-    () => db.select().from(sales).orderBy(desc(sales.bookUntil), desc(sales.createdAt)).limit(200),
+    () => listSales(db),
     () =>
       db
         .select({ id: seasonalSetups.id, slug: seasonalSetups.slug, name: seasonalSetups.name, studioId: seasonalSetups.studioId, startsOn: seasonalSetups.startsOn, endsOn: seasonalSetups.endsOn, fixed: seasonalSetups.fixed })
@@ -238,18 +239,7 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
         studioIds: studioRows.filter((studio) => planStudioRows.some((link) => link.planId === plan.id && link.studioId === studio.id)).map((studio) => studio.id),
       }))
       .filter((plan) => plan.studioIds.length > 0 && plan.studioIds.length === planStudioRows.filter((link) => link.planId === plan.id).length),
-    sales: saleRows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      percent: row.percent,
-      studioIds: row.studioIds,
-      bookFrom: row.bookFrom,
-      bookUntil: row.bookUntil,
-      visitFrom: row.visitFrom,
-      visitUntil: row.visitUntil,
-      withCodes: row.withCodes,
-      days: row.days,
-    })),
+    sales: saleRows,
   };
 }
 

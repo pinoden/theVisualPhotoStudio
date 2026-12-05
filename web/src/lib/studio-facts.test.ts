@@ -1,18 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { hasFacts, includedList, NO_FACTS, parseStudioFacts, sectionList, sectionParts, STUDIO_FACT_LIMITS } from "./studio-facts";
+import { includedList, NO_FACTS, parseStudioFacts, sectionList, sectionParts, STUDIO_FACT_LIMITS } from "./studio-facts";
 
 /** A studio's facts as they are stored: what photographers choose a studio by. */
 describe("a studio's facts", () => {
   it("come out complete from whatever was stored", () => {
     for (const nothing of [null, undefined, "x", 7, [], {}]) expect(parseStudioFacts(nothing)).toEqual(NO_FACTS);
-    expect(hasFacts(NO_FACTS)).toBe(false);
   });
 
   it("are lines of text, tidied and cut to their limits", () => {
     const facts = parseStudioFacts({ size: "  850   sq ft ", ceiling: "14 ft\u0000", light: "x".repeat(500), cyclorama: 12 });
     expect(facts).toMatchObject({ size: "850 sq ft", ceiling: "14 ft", cyclorama: "" });
     expect(facts.light).toHaveLength(STUDIO_FACT_LIMITS.line);
-    expect(hasFacts(facts)).toBe(true);
   });
 
   it("list what comes with the studio, one thing a line, without empty lines", () => {
@@ -28,7 +26,6 @@ describe("a studio's facts", () => {
     ]);
     expect(sectionList(Array.from({ length: 20 }, (_, index) => ({ title: `Section ${index}`, text: "" })))).toHaveLength(STUDIO_FACT_LIMITS.sections);
     expect(sectionList([{ title: "x".repeat(100), text: "y".repeat(3000) }])[0]).toMatchObject({ title: "x".repeat(STUDIO_FACT_LIMITS.sectionTitle), text: "y".repeat(STUDIO_FACT_LIMITS.sectionText) });
-    expect(hasFacts({ ...NO_FACTS, sections: [{ title: "Pets", text: "" }] })).toBe(true);
   });
 
   it("show a section's lines starting \"- \" or \"• \" as a list, and the others as paragraphs", () => {

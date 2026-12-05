@@ -39,11 +39,6 @@
 
 /* ── Not part of the design the owners edit ── */
 :root {
-  /* Studio accent colours */
-  --blanche-accent:   #D0C8C0;
-  --paris-accent:     #C8A8A8;
-  --dayglow-accent:   #C4B896;
-
   /* The names the rest of this file uses. Everything set in the serif follows the heading font,
      everything in the sans the body font. */
   --font-serif: var(--font-heading);
@@ -63,7 +58,7 @@
   --admin-ground: #f9f5f0;
 }
 /* The dark parts: a dark section, a band with a picture behind its words, the footer, the admin's sidebar. */
-:is(.section-dark, .blk-bg-dark, .blk-banner.has-picture, .blk-slideshow[data-shade="dark"], .site-footer, .admin-sidebar) {
+:is(.blk-bg-dark, .blk-banner.has-picture, .blk-slideshow[data-shade="dark"], .site-footer, .admin-sidebar) {
   --accent-words: var(--color-rose);
   --accent-words-hover: var(--color-rose-light);
 }
@@ -413,14 +408,9 @@ a:hover { color: var(--accent-words-hover); }
 
 /* ── Section helpers ── */
 .section { padding: 5rem 1.5rem; }
-.section-sm { padding: 3rem 1.5rem; }
-.section-dark { background: var(--color-dark); color: rgba(255,255,255,.8); }
-.section-dark h2, .section-dark h3 { color: #fff; }
 .section-ivory { background: var(--color-ivory); }
 .section-cream { background: var(--color-cream); }
 
-.section-header { text-align: center; max-width: 640px; margin: 0 auto 3.5rem; }
-.section-header h2 { --h2-base: clamp(1.8rem, 4vw, 3rem); }
 .section-eyebrow {
   font-size: .72rem;
   letter-spacing: .2em;
@@ -619,17 +609,6 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 @media (max-width: 640px) {
   .faq-question { padding: 1.15rem 0; font-size: calc(1.2rem * var(--h3-scale)); }
 }
-.faq-section h2 { --h2-base: 2.1rem; margin: 3rem 0 .75rem; }
-.faq-section:first-child h2 { margin-top: 0; }
-.faq-more {
-  text-align: center;
-  margin-top: 3rem;
-  padding: 2rem;
-  background: var(--color-ivory);
-  border: 1px solid var(--color-border);
-}
-.faq-more h3 { margin: 0 0 .5rem; }
-.faq-more p { margin-bottom: 1.5rem; }
 
 /* ── Contact ── */
 .contact-grid {
@@ -724,7 +703,6 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 .form-control::placeholder { color: #bbb; }
 
 /* ── Flash messages ── */
-.flash-messages { padding: .75rem 1.5rem 0; }
 .flash {
   padding: .875rem 1.25rem;
   border-radius: 2px;
@@ -1032,29 +1010,6 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   display: flex;
 }
 
-/* Service type radio */
-.service-options { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
-.service-option {
-  position: relative;
-  flex: 1;
-  min-width: 160px;
-  cursor: pointer;
-}
-.service-option input[type=radio] { position: absolute; opacity: 0; }
-.service-option-label {
-  display: block;
-  border: 2px solid var(--color-border);
-  padding: 1rem 1.25rem;
-  background: var(--color-ivory);
-  transition: all .2s;
-  font-size: .9rem;
-}
-.service-option-label strong { display: block; color: var(--color-dark); margin-bottom: .2rem; }
-.service-option input:checked + .service-option-label {
-  border-color: var(--color-rose);
-  background: color-mix(in srgb, var(--color-rose) 6%, transparent);
-}
-
 /* Duration buttons */
 .duration-grid {
   display: flex;
@@ -1128,25 +1083,6 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 /* What comes off a price, and a refund. A green that reads on the page, on cards and on white: 4.7 to 1 at the least
    (the #4a8a4a it had until 2026-11-28 came to 4.0 on a card, where 4.5 is asked). */
 .price-discount { color: #3e7b3e; }
-
-/* Payment type toggle */
-.payment-toggle { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
-.payment-option { flex: 1; }
-.payment-option input[type=radio] { display: none; }
-.payment-option label {
-  display: block;
-  border: 2px solid var(--color-border);
-  padding: 1rem;
-  cursor: pointer;
-  text-align: center;
-  transition: all .2s;
-  font-size: .85rem;
-}
-.payment-option label strong { display: block; font-size: 1.1rem; color: var(--color-dark); }
-.payment-option input:checked + label {
-  border-color: var(--color-rose);
-  background: color-mix(in srgb, var(--color-rose) 6%, transparent);
-}
 
 /* Square card form */
 #card-container {
@@ -1392,12 +1328,8 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   text-transform: uppercase;
   font-weight: 700;
 }
-.badge-confirmed  { background: #e8f5e8; color: #2d6a2d; }
 .badge-cancelled  { background: #fdf0f0; color: #8b2020; }
-.badge-completed  { background: #e8eef5; color: #1a4a7a; }
 .badge-pending    { background: #fdf6ec; color: #7a5920; }
-.badge-paid       { background: #e8f5e8; color: #2d6a2d; }
-.badge-deposit    { background: #eef0fd; color: #3a3a8b; }
 
 .admin-card {
   background: #fff;
@@ -1461,18 +1393,10 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 }
 
 /* ── Utility ── */
-.text-rose { color: var(--accent-words) !important; }
-.text-dark { color: var(--color-dark) !important; }
 .text-muted { color: var(--color-muted) !important; }
-.text-center { text-align: center; }
-.mt-1 { margin-top: .5rem; }
 .mt-2 { margin-top: 1rem; }
 .mt-3 { margin-top: 1.5rem; }
-.mt-4 { margin-top: 2rem; }
-.mb-1 { margin-bottom: .5rem; }
-.mb-2 { margin-bottom: 1rem; }
 .mb-3 { margin-bottom: 1.5rem; }
-.mb-4 { margin-bottom: 2rem; }
 .hidden { display: none !important; }
 .spinner {
   display: inline-block;
@@ -1542,17 +1466,6 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 }
 .preview-bar a:hover, .preview-bar button:hover { background: rgba(255,255,255,.12); color: #fff; }
 .preview-bar form { margin: 0; }
-
-/* ── Admin quick links ── */
-.admin-quick-link {
-  text-decoration: none;
-  color: inherit;
-  transition: transform .2s;
-}
-.admin-quick-link:hover {
-  transform: translateY(-2px);
-  color: inherit;
-}
 
 /* ── Additions for the rebuilt booking flow ── */
 button { font-family: inherit; }
@@ -1881,12 +1794,6 @@ button { font-family: inherit; }
 .payment-facts small { font-size: .78rem; }
 /* What a move to the chosen day does to the price (follow-up 5). */
 .move-price { font-size: .88rem; margin: .5rem 0; padding: .5rem .75rem; border-left: 3px solid var(--color-rose-dark); background: var(--color-cream); color: var(--color-dark); }
-/* Who asked for a move: the client or the studio, with neither chosen for whoever moves it (the owners' decision of 2026-11-27). */
-.move-asked { min-width: 0; margin: .5rem 0 0; padding: .4rem .85rem .6rem; border: 1px solid var(--color-border); font-size: .85rem; }
-.move-asked legend { padding: 0 .35rem; font-weight: 700; color: var(--color-dark); }
-.move-asked label { display: block; padding: .4rem 0; }
-.move-asked input { margin-right: .3rem; }
-.move-asked .move-waive { margin-top: .25rem; border-top: 1px solid var(--color-border); }
 /* A refund the studio owes after its own move or change, for whoever cannot see the booking's payments. */
 .refund-owed { font-size: .88rem; margin: 0 0 1rem; padding: .5rem .75rem; border-left: 3px solid var(--color-rose-dark); background: var(--color-cream); color: var(--color-dark); }
 
@@ -1983,7 +1890,6 @@ button { font-family: inherit; }
 }
 .cal-tabs a[aria-current], a.cal-studio[aria-current] { background: var(--color-dark); border-color: var(--color-dark); color: #fff; }
 .cal-swatch { flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: var(--studio, #8a7f72); }
-.cal-dot { flex: none; display: inline-block; width: .5rem; height: .5rem; border: 1px solid; border-radius: 50%; }
 
 /* Month */
 .cal-month { width: 100%; table-layout: fixed; border-collapse: collapse; background: #fff; }
