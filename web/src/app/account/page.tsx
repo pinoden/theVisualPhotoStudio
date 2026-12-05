@@ -5,12 +5,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AccountFrame } from "@/components/AccountFrame";
-import { BalanceFacts, LoyaltyFacts } from "@/components/AtAGlance";
+import { BalanceFacts, CreditCodes, LoyaltyFacts } from "@/components/AtAGlance";
 import { ChangeEmailForm } from "@/components/ChangeEmailForm";
 import { CopyCode } from "@/components/CopyCode";
 import { StampCard } from "@/components/StampCard";
 import { getDb } from "@/db/client";
-import { formatCents } from "@/lib/domain/pricing";
 import { durationLabel } from "@/lib/domain/time";
 import { count } from "@/lib/words";
 import { atAGlance, customerStatus, loadAppointments } from "@/server/account";
@@ -23,7 +22,6 @@ import { listRewards } from "@/server/rewards";
 import { requireUser } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { formatDay, formatRange } from "@/server/tz";
-import { promoDaysInWords } from "@/lib/domain/promo-days";
 
 export const metadata: Metadata = { title: "My Account", robots: { index: false } };
 
@@ -134,24 +132,7 @@ async function Overview() {
               <span className="account-small">{reward.expiresAt ? `Valid until ${formatDay(new Date(reward.expiresAt))}` : "Does not expire"}</span>
             </div>
           ))}
-          {credits.map((code) => (
-            <div className="account-code" key={code.code}>
-              <strong>
-                {code.kind === "percent"
-                  ? `${code.value}% off your next ${code.photographyOnly ? "photography session" : "studio rental"}`
-                  : code.source === "reschedule"
-                    ? `${formatCents(code.value)} ${code.photographyOnly ? "photography " : ""}credit from a rescheduled booking`
-                    : code.source === "cancel"
-                      ? `${formatCents(code.value)} ${code.photographyOnly ? "photography " : ""}credit from a cancelled booking`
-                      : code.source === "pet_fee"
-                      ? `${formatCents(code.value)} studio credit, from a pet fee`
-                      : `${formatCents(code.value)} studio credit`}
-              </strong>
-              <CopyCode code={code.code} />
-              <span className="account-small">{code.expiresAt ? `Valid until ${formatDay(new Date(code.expiresAt))}` : "Does not expire"}</span>
-              {promoDaysInWords(code.days) && <span className="account-small">For {promoDaysInWords(code.days)}</span>}
-            </div>
-          ))}
+          <CreditCodes codes={credits} />
           <p className="account-actions">
             <Link href="/account/rewards" className="btn btn-outline btn-small">
               All my rewards
