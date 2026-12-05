@@ -3,7 +3,7 @@
 import { SERVICE_WORDS, sessionsOf, type Service } from "@/lib/domain/services";
 import { CATEGORY_HEADINGS, includedFor, specsOf } from "@/lib/equipment";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type UIEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   availabilityGrid,
   combinedStarts,
@@ -15,7 +15,11 @@ import {
 } from "@/lib/domain/availability";
 import { bundleOffer, extraGuestsFor, multiStudioSaving, studioCombinationError } from "@/lib/catalog-view";
 import { AddonChoice } from "./booking/AddonChoice";
+import { CardPanel } from "./booking/CardPanel";
+import { CodeField } from "./booking/CodeField";
+import { ContactFields } from "./booking/ContactFields";
 import { LengthChoice } from "./booking/LengthChoice";
+import { PoliciesForm, type FormAgreement, type FormQuestion } from "./booking/PoliciesForm";
 import { PriceEstimate, PriceSummary } from "./booking/PriceSummary";
 import { StudioChoice } from "./booking/StudioChoice";
 import { TimesPanel } from "./booking/TimesPanel";
@@ -41,12 +45,12 @@ import {
   studioToday,
   type DayType,
 } from "@/lib/domain/time";
-import { EMAIL_FIELD, EMAIL_RULE, hasPhoneDigits } from "@/lib/parse";
+import { EMAIL_RULE, hasPhoneDigits } from "@/lib/parse";
 import { hintsSignedIn } from "@/lib/signed-in-hint";
 import { keptText, readKept, stepHash, stepOfHash, stepToShowAgain, type AppliedCode, type BookingMode, type BookingStep, type KeptBooking } from "@/lib/booking-progress";
 import { count, hoursInWords } from "@/lib/words";
 import type { DayAvailability } from "@/server/availability";
-import { agreementKey, initialsKey, initialsOf, policiesKey, type QuestionKind } from "@/lib/booking-form-keys";
+import { agreementKey, initialsKey, initialsOf, policiesKey } from "@/lib/booking-form-keys";
 import { bookingSale, listsOnSale, saleCodesWords, salesInForce, saleWords } from "@/lib/domain/sale";
 import { setupNote, setupsOn } from "@/lib/domain/setups";
 import type { Catalog } from "@/server/catalog";
@@ -98,24 +102,6 @@ const serverToday = () => "";
  */
 function loadPage(url: string): void {
   window.location.assign(url);
-}
-
-/** A question of the intake form, as the booking page asks it (`/api/checkout-forms`). */
-interface FormQuestion {
-  id: string;
-  label: string;
-  help: string;
-  kind: QuestionKind;
-  options: string[];
-  required: boolean;
-}
-
-/** An agreement beside the studio policies, as published (`/api/checkout-forms`). */
-interface FormAgreement {
-  versionId: string;
-  number: number;
-  title: string;
-  body: string;
 }
 
 /** The studio policies a client reads and accepts at checkout: the website's Policies page as published, and its version. */
@@ -290,7 +276,6 @@ function BookingWizard({
   const [initialed, setInitialed] = useState<Record<string, { initials: string; words: string }>>({});
   /** Whether the client has scrolled to the end of the policies: the agreement can be ticked only then. */
   const [readToEnd, setReadToEnd] = useState(false);
-  const policiesBox = useRef<HTMLDivElement>(null);
   /** How many of each prop are free at the chosen time (the owner's admin brief of 2026-11-22, item 10), for `key`. */
   const [propsFreeNow, setPropsFreeNow] = useState<{ key: string; free: Record<string, number>; away: string[] } | null>(null);
   const [codeInput, setCodeInput] = useState(kept?.codeInput ?? "");
@@ -719,11 +704,6 @@ function BookingWizard({
     } catch {
       setError("Could not load the studio's booking form. Please try again.");
     }
-  }
-
-  /** Whether the policies box is read to its end, or so short that there is nothing to scroll. */
-  function noticeEnd(box: HTMLDivElement | null) {
-    if (box && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) setReadToEnd(true);
   }
 
   function showMonth(next: string) {
@@ -1330,61 +1310,7 @@ function BookingWizard({
       {step === "details" && (
         <div className="wizard-panel active">
           <h3 tabIndex={-1} style={{ fontSize: "1.6rem", marginBottom: "1rem" }}>Your details</h3>
-          <div className="form-grid">
-            <div className="form-group">
-              <label className="form-label" htmlFor="customer-name">
-                Full name *
-              </label>
-              <input
-                id="customer-name"
-                className="form-control"
-                autoComplete="name"
-                maxLength={120}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="customer-email">
-                Email address *
-              </label>
-              <input
-                id="customer-email"
-                {...EMAIL_FIELD}
-                className="form-control"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="customer-phone">
-                Phone number *
-              </label>
-              <input
-                id="customer-phone"
-                type="tel"
-                className="form-control"
-                autoComplete="tel"
-                maxLength={40}
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-              />
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="customer-notes">
-              Notes / studio items you would like to use
-            </label>
-            <textarea
-              id="customer-notes"
-              className="form-control"
-              rows={3}
-              maxLength={2000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </div>
+          <ContactFields name={name} email={email} phone={phone} notes={notes} onName={setName} onEmail={setEmail} onPhone={setPhone} onNotes={setNotes} />
 
           {includedHere.length > 0 && (
             <div className="price-summary equipment-included">
@@ -1425,61 +1351,21 @@ function BookingWizard({
             </div>
           )}
 
-          <div className="price-summary">
-            <label className="form-label" htmlFor="promo-code">
-              Have a code?
-            </label>
-            {current ? (
-              <div className="price-row">
-                <span>
-                  Code <strong>{current.code}</strong> applied.
-                  {member && price && price.membershipMinutes < duration && (
-                    <>
-                      {" "}
-                      It has {durationLabel(member.membership!.minutesLeft)} left: the rest of the time is paid.
-                    </>
-                  )}
-                </span>
-                <button type="button" className="link-button" onClick={() => setApplied(null)}>
-                  Remove
-                </button>
-              </div>
-            ) : (
-              <div className="code-row">
-                <input
-                  id="promo-code"
-                  className="form-control"
-                  placeholder={photography ? (service === "photography" ? "Photography code" : "Session code") : "Discount, reward, credit or membership code"}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  value={codeInput}
-                  onChange={(event) => setCodeInput(event.target.value)}
-                  // Enter does what "Apply" does: a code typed and entered is not left unchecked.
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter") return;
-                    event.preventDefault();
-                    void applyCode();
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={applyCode}
-                  disabled={checkingCode || codeInput.trim() === ""}
-                >
-                  {checkingCode ? "Checking…" : "Apply"}
-                </button>
-              </div>
-            )}
-            {codeError && (
-              <p className="field-error" role="alert">
-                {codeError}
-              </p>
-            )}
-            {applied && !current && (
-              <p className="field-error">The code was removed because the email address changed. Apply it again.</p>
-            )}
-          </div>
+          <CodeField
+            current={current}
+            applied={applied}
+            member={member}
+            price={price}
+            duration={duration}
+            photography={photography}
+            service={service}
+            input={codeInput}
+            checking={checkingCode}
+            error={codeError}
+            onInput={setCodeInput}
+            onApply={() => void applyCode()}
+            onRemove={() => setApplied(null)}
+          />
 
           {summary}
           {actions(nextLabelFor("details"))}
@@ -1497,92 +1383,29 @@ function BookingWizard({
               <div className="spinner" />
             </div>
           ) : (
-            <>
-              {forms.questions.length > statements.length && (
-                <fieldset className="intake-form">
-                  <legend>A few questions</legend>
-                  {forms.questions.filter((question) => question.kind !== "initials").map((question) => (
-                    <IntakeField
-                      key={question.id}
-                      question={question}
-                      value={answers[question.id]}
-                      onChange={(value) => {
-                        setAnswers((current) => ({ ...current, [question.id]: value }));
-                        setError("");
-                      }}
-                    />
-                  ))}
-                </fieldset>
-              )}
-              <p className="text-muted" style={{ marginBottom: ".5rem" }}>
-                Please read the studio policies and booking terms to the end.
-              </p>
-              <div
-                className="policies-box"
-                ref={(box) => {
-                  policiesBox.current = box;
-                  noticeEnd(box);
-                }}
-                onScroll={(event: UIEvent<HTMLDivElement>) => noticeEnd(event.currentTarget)}
-                tabIndex={0}
-                role="region"
-                aria-label="Studio policies and booking terms"
-              >
-                {policies && <div className="rich-text" dangerouslySetInnerHTML={{ __html: policies.html }} />}
-                {forms.agreements.map((agreement) => (
-                  <section key={agreement.versionId} className="policies-agreement">
-                    <h4>{agreement.title}</h4>
-                    {agreement.body.split(/\n{2,}/).map((paragraph, index) => (
-                      <p key={index}>{paragraph}</p>
-                    ))}
-                  </section>
-                ))}
-              </div>
-              {statements.length > 0 && (
-                <fieldset className="initials-form">
-                  <legend>Please add your initials</legend>
-                  <p className="initials-hint">
-                    One click beside each statement adds your initials{initials && <>, <strong>{initials}</strong></>}, taken from the full name you gave.
-                  </p>
-                  {statements.map((statement) => {
-                    const done = isInitialed(statement);
-                    return (
-                      <label key={statement.id} className={`initials-item${done ? " initialed" : ""}`}>
-                        <input
-                          type="checkbox"
-                          checked={done}
-                          onChange={(event) => {
-                            setInitialed((current) => ({ ...current, [statement.id]: { initials: event.target.checked ? initials : "", words: statement.label } }));
-                            setError("");
-                          }}
-                        />
-                        {/* The box is the tick box as it looks: what it says is the box's own state. */}
-                        <span className="initials-box" aria-hidden="true">
-                          {done ? initials : "Initial"}
-                        </span>
-                        <span>
-                          {statement.label}
-                          {statement.help && <span className="intake-help">{statement.help}</span>}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              )}
-              <label className={`policies-agree${readToEnd ? "" : " policies-agree-locked"}`}>
-                <input
-                  type="checkbox"
-                  checked={terms}
-                  disabled={!readToEnd}
-                  onChange={(event) => {
-                    setTerms(event.target.checked);
-                    setError(""); // the usual reason an error is showing on this step
-                  }}
-                />
-                <span>I have read and agree to The Visuals Photo Studio&rsquo;s policies and booking terms.</span>
-              </label>
-              {!readToEnd && <p className="policies-hint">Scroll to the end of the policies to agree.</p>}
-            </>
+            <PoliciesForm
+              forms={forms}
+              policies={policies}
+              answers={answers}
+              statements={statements}
+              initials={initials}
+              isInitialed={isInitialed}
+              terms={terms}
+              readToEnd={readToEnd}
+              onAnswer={(questionId, value) => {
+                setAnswers((current) => ({ ...current, [questionId]: value }));
+                setError("");
+              }}
+              onInitial={(statement, on) => {
+                setInitialed((current) => ({ ...current, [statement.id]: { initials: on ? initials : "", words: statement.label } }));
+                setError("");
+              }}
+              onTerms={(agreed) => {
+                setTerms(agreed);
+                setError(""); // the usual reason an error is showing on this step
+              }}
+              onReadToEnd={() => setReadToEnd(true)}
+            />
           )}
           {actions(nextLabelFor("policies"))}
         </div>
@@ -1593,37 +1416,7 @@ function BookingWizard({
         <div className="wizard-panel active">
           <h3 tabIndex={-1} style={{ fontSize: "1.6rem", marginBottom: ".5rem" }}>Payment</h3>
           {summary}
-          {!needsCard && price && (
-            <div className="notice">Nothing to pay: your code covers this booking. No card is needed.</div>
-          )}
-          {needsCard && !cardForm.config && !cardForm.problem && <p>Loading payment form…</p>}
-          {needsCard && cardForm.config?.mode === "mock" && (
-            <div className="notice notice-warning">
-              <strong>Test mode.</strong> No card processor is connected, so no card will be charged. The booking
-              will be created as if payment succeeded.
-            </div>
-          )}
-          {needsCard && cardForm.config?.mode === "disabled" && (
-            <div className="notice notice-warning">
-              Online payment is not available right now. Please contact the studio to book.
-            </div>
-          )}
-          {needsCard && cardForm.config?.mode === "square" && (
-            <>
-              <span className="form-label" style={{ marginBottom: ".5rem" }}>
-                Card details
-              </span>
-              <div id="card-container" />
-              <p style={{ fontSize: ".75rem", marginTop: ".5rem" }}>
-                Secured by Square. Card details never reach our servers.
-              </p>
-            </>
-          )}
-          {needsCard && cardForm.problem && (
-            <div className="flash flash-error" role="alert">
-              {cardForm.problem}
-            </div>
-          )}
+          <CardPanel needsCard={needsCard} priced={price !== null} cardForm={cardForm} />
           <div className="wizard-actions">
             <button type="button" className="btn btn-outline" onClick={() => back(stepIndex - 1)} disabled={submitting}>
               ← Back
@@ -1656,62 +1449,6 @@ function BookingWizard({
           </div>
           {needsCard && cardForm.config?.fakePayment && <p className="fake-payment-note">{FAKE_PAYMENT_NOTE}</p>}
         </div>
-      )}
-    </div>
-  );
-}
-
-/** One question of the intake form, as its kind asks it. */
-function IntakeField({ question, value, onChange }: { question: FormQuestion; value: string | boolean | undefined; onChange: (value: string | boolean) => void }) {
-  const id = `intake-${question.id}`;
-  const label = (
-    <>
-      {question.label}
-      {question.required && " *"}
-    </>
-  );
-  const help = question.help ? <span className="intake-help">{question.help}</span> : null;
-  if (question.kind === "checkbox") {
-    return (
-      <label className="intake-check">
-        <input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
-        <span>
-          {label}
-          {help}
-        </span>
-      </label>
-    );
-  }
-  if (question.kind === "choice") {
-    return (
-      <fieldset className="intake-choice">
-        <legend>{label}</legend>
-        {help}
-        {question.options.map((option) => (
-          <label key={option} className="intake-option">
-            <input type="radio" name={id} value={option} checked={value === option} onChange={() => onChange(option)} /> {option}
-          </label>
-        ))}
-      </fieldset>
-    );
-  }
-  return (
-    <div className="form-group">
-      <label className="form-label" htmlFor={id}>
-        {label}
-      </label>
-      {help}
-      {question.kind === "dropdown" ? (
-        <select id={id} className="form-control" value={typeof value === "string" ? value : ""} onChange={(event) => onChange(event.target.value)}>
-          <option value="">Choose…</option>
-          {question.options.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <textarea id={id} className="form-control" rows={2} maxLength={1000} value={typeof value === "string" ? value : ""} onChange={(event) => onChange(event.target.value)} />
       )}
     </div>
   );
