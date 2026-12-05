@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { bookingAddons, bookingEvents, bookings, promoCodes, studioHolds } from "@/db/schema";
+import { bookingAddons, bookingEvents, bookings, payments, promoCodes, refunds, studioHolds } from "@/db/schema";
 import { createManualCode, saveAddon } from "./admin";
 import type { AuthUser } from "./auth";
 import { loadCatalog } from "./catalog";
 import { formatCents } from "@/lib/domain/pricing";
 import { getAppointment, moveBooking } from "./appointments";
 import { editBooking } from "./edit-booking";
-import { BASE_URL, createTestWorld, expectOk, FAR, h, NOW, OWNER_EMAIL, type TestWorld } from "./testing";
+import { cancelBooking } from "./manage";
+import { BASE_URL, createTestWorld, expectOk, FAR, h, NEAR, NOW, OWNER_EMAIL, type TestWorld } from "./testing";
 
 /**
  * A booking's studios, length, guests and add-ons changed by an owner (the owner's admin brief of 2026-11-22, item 5;
@@ -139,5 +140,64 @@ describe("an owner changes a booking", () => {
       ok: false,
       message: expect.stringMatching(/^Angel wings/),
     });
+  });
+});
+
+/**
+ * The tester's pass of 2026-12-05: a booking was paid for more than it costs, its client was told "we will refund it to
+ * you", and a cancellation then kept the fee of that money too, or all of it (question 164).
+ */
+describe("a booking paid for more than it costs is cancelled", () => {
+  /** A booking of two hours that an owner made one: paid for two. */
+  const halved = async (date: string) => {
+    const booked = expectOk(await world.book({ date, studioIds: [world.ids.blanche], startMinute: h(14), durationMinutes: 120, customer: bob }));
+    const changed = await editBooking(world.db, owner, booked.ref, { studioIds: [world.ids.blanche], durationMinutes: 60, addons: [] }, NOW);
+    if (!changed.ok) throw new Error(changed.message);
+    expect(changed.creditLeftCents).toBeGreaterThan(0);
+    return { booked, client: { kind: "token", token: booked.manageToken } as const, priceCents: changed.nowCents, beyondCents: changed.creditLeftCents };
+  };
+  const refundsOf = async (ref: string) =>
+    world.db
+      .select({ amountCents: refunds.amountCents, creditCents: refunds.creditCents })
+      .from(refunds)
+      .innerJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(eq(payments.bookingId, (await rowOf(ref)).id));
+
+  it("in time: what was paid beyond the price comes back whole, and the fee is kept of the price alone", async () => {
+    const { booked, client, priceCents, beyondCents } = await halved(FAR);
+    const result = await cancelBooking(world.db, booked.ref, client, world.manageDeps());
+    if (!result.ok) throw new Error(result.message);
+    const feeCents = Math.round((priceCents * 5) / 100);
+    const refundCents = beyondCents + priceCents - feeCents;
+    expect(result).toMatchObject({ refundCents, feeCents });
+    expect(result.message).toBe(
+      `You will be refunded ${formatCents(refundCents)} to your card. The 5% processing fee (${formatCents(feeCents)}) is not refundable. Of the refund to your card, ${formatCents(beyondCents)} is what you paid beyond the booking's price: that part comes back in full.`,
+    );
+    expect(await refundsOf(booked.ref)).toEqual([{ amountCents: refundCents, creditCents: beyondCents }]);
+    const notes = (await world.db.select({ note: bookingEvents.note }).from(bookingEvents).where(eq(bookingEvents.bookingId, (await rowOf(booked.ref)).id))).map((event) => event.note);
+    expect(notes.at(-1)).toBe(`Refund ${formatCents(refundCents)}; of it ${formatCents(beyondCents)} paid beyond the booking's price, given back in full`);
+  });
+
+  it("too late for a refund: the code is for the price, or the price is kept, and what was paid beyond it still comes back whole", async () => {
+    // Four days ahead: the price as a credit code, and the rest to the card.
+    const coded = await halved(NEAR);
+    const result = await cancelBooking(world.db, coded.booked.ref, coded.client, world.manageDeps());
+    if (!result.ok) throw new Error(result.message);
+    expect(result).toMatchObject({ refundCents: coded.beyondCents, feeCents: 0 });
+    expect(result.message).toContain(`What you paid, ${formatCents(coded.priceCents)}, is given to you as a credit code for a new booking`);
+    expect(result.message).toContain(`That is for the booking's own price: the ${formatCents(coded.beyondCents)} you paid beyond it is refunded to your card in full.`);
+    expect(await refundsOf(coded.booked.ref)).toEqual([{ amountCents: coded.beyondCents, creditCents: coded.beyondCents }]);
+    expect((await world.emails("booking_cancelled")).at(-1)?.body).toContain(`the ${formatCents(coded.beyondCents)} you paid beyond it is refunded to your card in full`);
+
+    // Ten hours ahead: nothing of the price, and the rest to the card all the same.
+    const late = await halved(NEAR);
+    const soon = world.manageDeps({ now: new Date((await rowOf(late.booked.ref)).startAt.getTime() - 10 * 3_600_000) });
+    const kept = await cancelBooking(world.db, late.booked.ref, late.client, soon);
+    if (!kept.ok) throw new Error(kept.message);
+    expect(kept).toMatchObject({ refundCents: late.beyondCents, feeCents: 0 });
+    expect(kept.message).toBe(
+      `No refund or credit is due, because the booking starts in less than 2 days. If you have a real emergency, please contact the studio. That is for the booking's own price: the ${formatCents(late.beyondCents)} you paid beyond it is refunded to your card in full.`,
+    );
+    expect(await refundsOf(late.booked.ref)).toEqual([{ amountCents: late.beyondCents, creditCents: late.beyondCents }]);
   });
 });

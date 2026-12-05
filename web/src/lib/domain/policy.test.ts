@@ -337,3 +337,56 @@ describe("moving a booking", () => {
     });
   });
 });
+
+/**
+ * Money paid beyond the booking's price (after the studio moved it to a cheaper day, or took something off it) is the
+ * client's: a cancellation gives it back whole, and its terms are for the price (question 164; the tester's pass of
+ * 2026-12-05, where it went through the terms with the rest).
+ */
+describe("cancelling a booking paid for more than it costs", () => {
+  // The tester's booking: $104.37 paid, and $93.72 its price once the projector was taken off.
+  const overpaid = (overrides: Partial<BookingFacts> = {}) => booking({ cardPaidCents: 10437, beyondPriceCents: 1065, ...overrides });
+
+  it("in time, keeps the fee of the price alone", () => {
+    expect(cancellationOutcome(overpaid(), hoursBefore(400), settings)).toEqual({
+      allowed: true,
+      refundCents: 9968, // $10.65 whole, and $93.72 less 5%
+      feeCents: 469,
+      creditCents: 0,
+      byHandCents: 0,
+      why: "refund",
+      beyondCents: 1065,
+    });
+  });
+
+  it("too late for a refund, still gives back what was paid beyond the price, and the code is for the price", () => {
+    expect(cancellationOutcome(overpaid(), hoursBefore(100), settings)).toEqual({ allowed: true, refundCents: 1065, feeCents: 0, creditCents: 0, byHandCents: 0, why: "inside_window", beyondCents: 1065 });
+    const withCode = { ...settings, cancelCodeEnabled: true, cancelCodeUntilHours: 48 };
+    expect(cancellationOutcome(overpaid(), hoursBefore(100), withCode)).toMatchObject({ why: "code", codeCents: 9372, refundCents: 1065, beyondCents: 1065 });
+    expect(cancellationOutcome(overpaid(), hoursBefore(10), withCode)).toMatchObject({ why: "inside_window", refundCents: 1065, beyondCents: 1065 });
+  });
+
+  it("gives it back for a moved booking too, which is where it mostly comes from", () => {
+    expect(cancellationOutcome(overpaid({ rescheduledCount: 1, madeWithRescheduleCode: false }), hoursBefore(400), settings)).toMatchObject({ why: "moved", refundCents: 1065, feeCents: 0, beyondCents: 1065 });
+  });
+
+  it("leaves what was paid at the studio to the studio, whole", () => {
+    expect(cancellationOutcome(booking({ cardPaidCents: 0, paidAtStudioCents: 9500, beyondPriceCents: 700 }), hoursBefore(400), settings)).toEqual({
+      allowed: true,
+      refundCents: 0,
+      feeCents: 0,
+      creditCents: 0,
+      byHandCents: 8800, // the price, which the terms refund less the fee
+      why: "paid_at_studio",
+      beyondByHandCents: 700,
+    });
+    // From the card first, as far as the card paid it.
+    expect(cancellationOutcome(booking({ cardPaidCents: 500, paidAtStudioCents: 9000, beyondPriceCents: 700 }), hoursBefore(400), settings)).toMatchObject({
+      why: "paid_at_studio",
+      refundCents: 500,
+      beyondCents: 500,
+      beyondByHandCents: 200,
+      byHandCents: 8800,
+    });
+  });
+});

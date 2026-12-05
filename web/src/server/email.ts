@@ -726,16 +726,27 @@ export function ownerEquipmentChangedNotice(input: {
  * A booking paid at the studio, or through Acuity before this website (`place`, `handPaidPlaceOf`), was cancelled
  * early enough to be refunded. The site cannot send that money back, so the owner is asked to.
  */
-export function ownerHandRefundNotice(input: { to: string; ref: string; customer: string; paidCents: number; feePercent: number; place?: string }): QueuedEmail {
+export function ownerHandRefundNotice(input: {
+  to: string;
+  ref: string;
+  customer: string;
+  paidCents: number;
+  feePercent: number;
+  place?: string;
+  /** The money was paid beyond the booking's price: it is the client's whatever the terms say (question 164). */
+  beyond?: boolean;
+}): QueuedEmail {
   return written(
     "owner_hand_refund",
     { to: input.to, kind: "owner_hand_refund" },
     {
       customer: input.customer,
       reference: input.ref,
-      refund: `Of what was paid ${input.place ?? "at the studio"}, ${money(input.paidCents)} is refunded by the rental terms${
-        input.feePercent > 0 ? `, less the ${input.feePercent}% fee: ${money(afterFee(input.paidCents, input.feePercent))}` : ", in full"
-      }. The site cannot send that back.`,
+      refund: input.beyond
+        ? `Of what was paid ${input.place ?? "at the studio"}, ${money(input.paidCents)} was paid beyond the booking's price, and is the client's in full. The site cannot send that back.`
+        : `Of what was paid ${input.place ?? "at the studio"}, ${money(input.paidCents)} is refunded by the rental terms${
+            input.feePercent > 0 ? `, less the ${input.feePercent}% fee: ${money(afterFee(input.paidCents, input.feePercent))}` : ", in full"
+          }. The site cannot send that back.`,
     },
   );
 }

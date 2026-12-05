@@ -127,6 +127,8 @@ async function factsFor(db: DbLike, booking: BookingRow): Promise<BookingFacts> 
     membershipMinutes: booking.membershipMinutes,
     // A rental booked for a weekday: its code is for weekdays, while the booking's terms say so (`rescheduleOutcome`).
     weekdayRental: booking.photographerId === null && booking.pricedAs === "weekday",
+    // What it was paid beyond its price, which a cancellation gives back whole (question 164).
+    beyondPriceCents: (await creditLeftCentsByBooking(db, [booking])).get(booking.id) ?? 0,
   };
 }
 
@@ -447,6 +449,29 @@ export function cancelOutcomeText(
   /** Where the money recorded by hand was paid (`handPaidPlaceOf`). */
   place = "at the studio",
 ): string {
+  const onCard = outcome.beyondCents ?? 0;
+  const byHand = outcome.beyondByHandCents ?? 0;
+  if (onCard + byHand <= 0) return termsText(outcome, settings, without, heldCents, place);
+  // What was paid beyond the booking's price comes back whole, whatever the terms say of the price (question 164): said
+  // after the terms' own words, which are for what was paid for the booking.
+  const forPrice = { ...outcome, refundCents: outcome.refundCents - onCard };
+  const givesToCard = outcome.why === "refund" && forPrice.refundCents > 0;
+  const card =
+    onCard <= 0
+      ? ""
+      : givesToCard
+        ? `Of the refund to your card, ${formatCents(onCard)} is what you paid beyond the booking's price: that part comes back in full.`
+        : outcome.why === "nothing_paid"
+          ? `The ${formatCents(onCard)} you paid beyond the booking's price is refunded to your card in full.`
+          : `That is for the booking's own price: the ${formatCents(onCard)} you paid beyond it is refunded to your card in full.`;
+  const hand = byHand > 0 ? `The ${formatCents(byHand)} you paid ${place} beyond the booking's price is yours in full: that cannot be sent back online, so please contact the studio about it.` : "";
+  // The terms' sentence says the whole refund to the card where they give one, and nothing about a card they give nothing to.
+  const terms = outcome.why === "nothing_paid" ? "" : termsText(givesToCard ? outcome : forPrice, settings, without, heldCents, place);
+  return [terms, card, hand].filter(Boolean).join(" ");
+}
+
+/** The terms' own words (`cancelOutcomeText`). */
+function termsText(outcome: Extract<CancelOutcome, { allowed: true }>, settings: Settings, without: { card?: boolean; pet?: boolean }, heldCents: number, place: string): string {
   const pet = without.pet || outcome.creditCents <= 0 ? "" : petCreditSentence(outcome);
   const byHand = outcome.byHandCents > 0 ? handRefundSentence(outcome.byHandCents, settings, place) : "";
   switch (outcome.why) {
@@ -1183,7 +1208,7 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
     const heldCents = await heldCentsOf(tx, booking.id, deps.now);
     const byStudio = actor.kind === "owner";
     const minutesText = minutesOnCancelText(booking, terms, asOf, byStudio);
-    const place = decision.byHandCents > 0 ? await handPaidPlaceOf(tx, booking.id) : "at the studio";
+    const place = decision.byHandCents > 0 || decision.beyondByHandCents ? await handPaidPlaceOf(tx, booking.id) : "at the studio";
     // A code or credit the cancellation uses up: said before, with the rest, and in the email.
     const codeText = codeOnCancelText(booking, facts, terms, asOf, byStudio, decision.why === "code");
     const said = [cancelOutcomeText(decision, terms, {}, heldCents, place), minutesText, codeText].filter(Boolean).join(" ");
@@ -1219,6 +1244,8 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
       at: deps.now,
       note: [
         decision.refundCents > 0 ? `Refund ${formatCents(decision.refundCents)}` : "No refund",
+        ...(decision.beyondCents ? [`of it ${formatCents(decision.beyondCents)} paid beyond the booking's price, given back in full`] : []),
+        ...(decision.beyondByHandCents ? [`${formatCents(decision.beyondByHandCents)} paid ${place} beyond the booking's price is to be given back by hand, in full`] : []),
         ...(lateCode ? [`what was paid, ${formatCents(decision.codeCents!)}, given as credit code ${lateCode.code}`] : []),
         ...(petCredit ? [`pet fee of ${formatCents(decision.creditCents)} returned as studio credit`] : []),
         ...(booking.membershipMinutes > 0 ? [`${durationLabel(booking.membershipMinutes)} of membership time ${minutesBack ? "given back" : "used"}`] : []),
@@ -1240,7 +1267,7 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
       ].join("; "),
     });
 
-    const refundIds = await recordRefunds(tx, booking.id, decision.refundCents, `Cancellation of ${booking.ref}`, true);
+    const refundIds = await recordRefunds(tx, booking.id, decision.refundCents, `Cancellation of ${booking.ref}`, true, decision.beyondCents ?? 0);
     const codeLines = lateCode ? lateCodeLines(lateCode) : [];
     const message = [said, ...(codeBack ? [CODE_BACK] : []), ...codeLines].join(" ");
     // The whole outcome. The card refund is said as sent: if it does not go through, the email is put right (`refundNotSent`).
@@ -1285,6 +1312,10 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
           place,
         }),
       );
+    }
+    // And what was paid there beyond the booking's price, which is the client's whole.
+    if (decision.beyondByHandCents && deps.ownerEmail) {
+      await queueEmail(tx, ownerHandRefundNotice({ to: deps.ownerEmail, ref: booking.ref, customer: booking.customerName, paidCents: decision.beyondByHandCents, feePercent: 0, place, beyond: true }));
     }
     return { kind: "done" as const, decision, refundIds, message, creditCents: petCredit ? decision.creditCents : 0, bookingId: booking.id, email, emailId };
   });
