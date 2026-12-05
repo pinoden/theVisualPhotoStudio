@@ -6,7 +6,7 @@ import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
 import { can } from "@/lib/abilities";
 import type { AuthUser } from "./auth";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { latePaymentEmail, payLinkEmail, paymentReceivedEmail, queueEmail, replaceQueuedEmail } from "./email";
 import { BY_CUSTOMER, BY_SYSTEM, recordEvent } from "./history";
 import { chargesPaidOf, owedCents } from "./money";

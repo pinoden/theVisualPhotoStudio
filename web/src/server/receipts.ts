@@ -4,6 +4,7 @@ import { SERVICE_WORDS } from "@/lib/domain/services";
 import { and, asc, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { bookings, paymentLinks, payments, refunds } from "@/db/schema";
 import type { DbLike } from "@/db/client";
+import { isBookingRef } from "@/lib/booking-ref";
 import { handPaymentWords, MANUAL_PROVIDER } from "@/lib/payment-methods";
 import { customerStatus } from "./account";
 import { toBookingViews, type BookingView } from "./bookings";
@@ -251,7 +252,7 @@ export async function loadReceipts(db: DbLike, email: string): Promise<{ receipt
 
 /** One receipt of an email address, by the booking's reference. Null when it is not theirs, or nothing was paid. */
 export async function getReceipt(db: DbLike, email: string, ref: string): Promise<Receipt | null> {
-  if (!/^VS-[0-9A-Z]{6}$/.test(ref)) return null;
+  if (!isBookingRef(ref)) return null;
   return (await loadReceipts(db, email)).receipts.find((receipt) => receipt.ref === ref) ?? null;
 }
 

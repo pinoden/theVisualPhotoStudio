@@ -17,12 +17,12 @@ import {
 } from "@/lib/domain/labels";
 import { durationLabel, isIsoDate, type DayType } from "@/lib/domain/time";
 import { can, type Ability } from "@/lib/abilities";
+import { isBookingRef } from "@/lib/booking-ref";
 import type { AuthUser } from "./auth";
 import { loadDayAvailability, serviceAsked, sessionServiceOf } from "./availability";
 import { conflictsAt, everyStart, loadOverrideDay, overlapping, overrideRefusal, type Conflict } from "./override";
 import {
   createBooking,
-  isBookingRef,
   toBookingViews,
   type BookingDeps,
   type BookingInput,

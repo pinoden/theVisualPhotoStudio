@@ -22,7 +22,8 @@ import {
 } from "@/lib/domain/policy";
 import { WEEKDAYS_ONLY } from "@/lib/domain/promo-days";
 import type { AuthUser } from "./auth";
-import { isBookingRef, tokenMatches } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
+import { tokenMatches } from "./bookings";
 import {
   cancellationEmail,
   codeRefundEmail,

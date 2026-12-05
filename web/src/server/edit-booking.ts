@@ -10,7 +10,7 @@ import { durationLabel } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
 import { loadDayAvailability } from "./availability";
 import { conflictsAt, loadOverrideDay, overlapping, overrideRefusal, type Conflict } from "./override";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { dayTypeFor, loadCatalog, type Catalog } from "./catalog";
 import { bookingChangedEmail, queueEmail } from "./email";
 import { recordEvent } from "./history";

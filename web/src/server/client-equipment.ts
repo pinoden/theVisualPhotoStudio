@@ -4,7 +4,7 @@ import type { Db, DbLike } from "@/db/client";
 import { formatCents } from "@/lib/domain/pricing";
 import { specsOf, type EquipmentCategory } from "@/lib/equipment";
 import { loadCatalog } from "./catalog";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { changeAddonsAs, type EditResult } from "./edit-booking";
 import { ownerEquipmentChangedNotice, queueEmail } from "./email";
 import { BY_CUSTOMER } from "./history";

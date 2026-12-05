@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/domain/pricing";
 import { chargeLabel, type ChargeKind } from "@/lib/charge-label";
 import { defaultDayType, durationLabel } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { recordEvent } from "./history";
 import { chargesPaidOf, owedCents, STANDS } from "./money";
 import { openPayLinkOf } from "./pay-links";

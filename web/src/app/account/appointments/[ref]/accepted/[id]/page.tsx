@@ -7,6 +7,7 @@ import { AccountFrame } from "@/components/AccountFrame";
 import { AcceptedWords } from "@/components/AcceptedTerms";
 import { getDb } from "@/db/client";
 import { bookings } from "@/db/schema";
+import { isBookingRef } from "@/lib/booking-ref";
 import { acceptedText } from "@/server/booking-forms";
 import { requireUser } from "@/server/session";
 
@@ -39,7 +40,7 @@ async function Accepted({ params }: Pick<PageProps<"/account/appointments/[ref]/
   const { ref, id } = await params;
   const user = await requireUser("/account/appointments");
   const db = await getDb();
-  const [booking] = /^VS-[0-9A-Z]{6}$/.test(ref)
+  const [booking] = isBookingRef(ref)
     ? await db
         .select({ id: bookings.id, ref: bookings.ref })
         .from(bookings)

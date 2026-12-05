@@ -13,6 +13,7 @@ import {
   type Db,
   type DbLike,
 } from "@/db/client";
+import { isBookingRef } from "@/lib/booking-ref";
 import { extraGuestsFor, studioCombinationError } from "@/lib/catalog-view";
 import { businessDaysInWords, isStartFree, noticeHours } from "@/lib/domain/availability";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
@@ -1005,10 +1006,6 @@ export function tokenMatches(booking: Pick<BookingRow, "manageTokenHash" | "retr
   const first = matches(booking.manageTokenHash);
   const second = matches(booking.retryTokenHash);
   return first || second;
-}
-
-export function isBookingRef(value: string): boolean {
-  return /^VS-[0-9A-Z]{6}$/.test(value);
 }
 
 /** A booking as its customer may see it. Requires the secret from their link. */

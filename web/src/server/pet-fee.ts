@@ -4,7 +4,7 @@ import type { Db, DbLike } from "@/db/client";
 import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
 import type { AuthUser } from "./auth";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { petCreditEmail, queueEmail } from "./email";
 import { recordEvent } from "./history";
 import { netCardPaidCents, paidAtStudioCents } from "./money";
