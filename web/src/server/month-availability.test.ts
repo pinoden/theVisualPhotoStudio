@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { studioHolds } from "@/db/schema";
+import { loadDayAvailability, loadDaysAvailability } from "./availability";
 import { createBlocks } from "./blocked-time";
 import { loadCatalog } from "./catalog";
 import { datesOfMonth, loadMonthFits } from "./month-availability";
-import { createTestWorld, NOW, type TestWorld } from "./testing";
+import { blockPhotographer } from "./photography";
+import { createTestWorld, expectOk, NOW, OWNER_EMAIL, type TestWorld } from "./testing";
+import { localToUtc } from "./tz";
 
 const h = (hours: number) => hours * 60;
 
@@ -63,5 +69,74 @@ describe("the days of a month a booking fits on (the owner's brief of 2026-11-22
     expect((await ask({ month: "2026-13" })).ok).toBe(false);
     expect((await ask({ photography: true, durationMinutes: 7 })).ok).toBe(false);
     expect(datesOfMonth("2028-02")).toHaveLength(29);
+  });
+
+  // The code review of 2026-12-04: a month's days are read together, not each by itself.
+
+  /** `db`, counting the queries started on it: each `select` and each raw query is one. */
+  const counting = (db: Db) => {
+    let queries = 0;
+    const counted = new Proxy(db, {
+      get(target, key) {
+        if (key === "select" || key === "execute") queries++;
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    return { db: counted, queries: () => queries };
+  };
+
+  it("gives each day of a month what reading that day alone gives, a hold that runs over midnight on both of its days", async () => {
+    // Blanche is taken from 5 PM on the 18th to 11 AM on the 19th in one hold (a block's, made longer here: the admin
+    // blocks one day at a time), and for an hour on the 30th.
+    const at = (date: string, minute: number) => localToUtc(date, minute).toISOString();
+    expect((await block(world, [world.ids.blanche], DAY, h(17), h(18))).ok).toBe(true);
+    await world.db.update(studioHolds).set({ occupied: sql`tstzrange(${at(DAY, h(17))}::timestamptz, ${at("2026-11-19", h(11))}::timestamptz, '[)')` });
+    expect((await block(world, [world.ids.blanche, world.ids.paris], "2026-11-30", h(12), h(13))).ok).toBe(true);
+    // In December the photographer has a session on the 2nd and an hour off on the 3rd.
+    const owner = await world.addUser(OWNER_EMAIL, "owner", "Olivia");
+    expectOk(await world.book({ photography: true, date: "2026-12-02", durationMinutes: 60 }));
+    expectOk(await blockPhotographer(world.db, owner, { date: "2026-12-03", startMinute: h(14), endMinute: h(15), note: "" }));
+    const catalog = await loadCatalog(world.db);
+
+    for (const [month, options] of [
+      ["2026-11", {}],
+      ["2026-12", {}],
+      ["2026-12", { withPhotographer: true }],
+      ["2027-03", { withPhotographer: true, asAdmin: true }],
+    ] as const) {
+      const dates = datesOfMonth(month);
+      const together = await loadDaysAvailability(world.db, catalog, dates, NOW, options);
+      expect([...together.keys()]).toEqual(dates);
+      for (const date of dates) expect(together.get(date), `${date} ${JSON.stringify(options)}`).toEqual(await loadDayAvailability(world.db, catalog, date, NOW, options));
+    }
+
+    const november = await loadDaysAvailability(world.db, catalog, datesOfMonth("2026-11"), NOW);
+    const blancheOn = (date: string) => november.get(date)!.days.find((day) => day.studioId === world.ids.blanche)!.busy;
+    expect(blancheOn(DAY)).toEqual([{ start: h(17), end: h(24) }]);
+    expect(blancheOn("2026-11-19")).toEqual([{ start: 0, end: h(11) }]);
+    expect(blancheOn("2026-11-20")).toEqual([]);
+    expect(blancheOn("2026-11-30")).toEqual([{ start: h(12), end: h(13) }]);
+    const december = await loadDaysAvailability(world.db, catalog, datesOfMonth("2026-12"), NOW, { withPhotographer: true });
+    expect(december.get("2026-12-02")!.photographer!.busy).toEqual([{ start: h(10), end: h(11) + 15 }]);
+    expect(december.get("2026-12-03")!.photographer!.busy).toEqual([{ start: h(14), end: h(15) }]);
+    expect(december.get("2026-12-04")!.photographer!.busy).toEqual([]);
+  });
+
+  it("asks the database once for a month of a rental and four times for a month of sessions, as for a single day, and not at all for a month that is over", async () => {
+    const catalog = await loadCatalog(world.db);
+    const ask = async (input: Partial<Parameters<typeof loadMonthFits>[2]>) => {
+      const counted = counting(world.db);
+      expectOk(await loadMonthFits(counted.db, catalog, { month: "2026-12", studioIds: [world.ids.blanche], durationMinutes: 60, photography: false, ...input }, NOW));
+      return counted.queries();
+    };
+    expect(await ask({})).toBe(1);
+    expect(await ask({ studioIds: [world.ids.blanche, world.ids.paris] })).toBe(1);
+    expect(await ask({ photography: true })).toBe(4);
+    expect(await ask({ month: "2026-10" })).toBe(0);
+
+    const day = counting(world.db);
+    await loadDayAvailability(day.db, catalog, DAY, NOW, { withPhotographer: true });
+    expect(day.queries()).toBe(4);
   });
 });

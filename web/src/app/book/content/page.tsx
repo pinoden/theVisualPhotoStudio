@@ -6,6 +6,7 @@ import { CodeBalanceCheck } from "@/components/CodeBalanceCheck";
 import { sessionsOf } from "@/lib/domain/services";
 import { telHref } from "@/lib/site/frame";
 import { getCatalog } from "@/server/cached";
+import { forScreen } from "@/server/catalog";
 import { checkoutPolicies } from "../checkout-policies";
 import { isPreview, shareMetadata, siteFrame } from "@/server/site";
 
@@ -60,7 +61,7 @@ export default async function BookContentPage() {
                 </div>
               }
             >
-              <BookingFlow catalog={catalog} photography service="content" policies={policies} />
+              <BookingFlow catalog={forScreen(catalog)} photography service="content" policies={policies} />
             </Suspense>
           </>
         )}

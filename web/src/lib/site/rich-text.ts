@@ -125,14 +125,3 @@ export function showRichText(input: unknown, holds: Holds | undefined): string {
 }
 
 export { paragraphs } from "./paragraphs";
-
-/** The words of formatted text without their formatting, for a summary or a search. */
-export function plainText(html: string): string {
-  return sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} })
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
-}

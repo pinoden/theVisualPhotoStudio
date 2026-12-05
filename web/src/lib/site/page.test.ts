@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { cleanText, parseProps } from "./blocks/check";
 import { startProps, type Fields } from "./blocks/fields";
 import { BLOCK_NAMES, BLOCKS, blockSpec } from "./blocks/registry";
-import { eachBlock, EMPTY_PAGE, PAGE_LIMITS, pageReferences, parseBlocks, parsePage, parseSlug, RESERVED_SEGMENTS, slugFromTitle } from "./page";
+import { eachBlock, PAGE_LIMITS, pageReferences, parseBlocks, parsePage, parseSlug, RESERVED_SEGMENTS, slugFromTitle } from "./page";
 import { parseVideo } from "./video";
+
+const EMPTY_PAGE = { meta: { title: "", description: "", hidden: false }, blocks: [] };
 
 /**
  * The owner's requirements 22 and 23: pages made of blocks. These tests are

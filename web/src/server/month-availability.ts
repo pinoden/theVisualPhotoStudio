@@ -4,7 +4,7 @@ import { studioCombinationError } from "@/lib/catalog-view";
 import { combinedStarts, type StudioDay } from "@/lib/domain/availability";
 import { unpriced } from "@/lib/domain/pricing";
 import { isIsoDate, type IsoDate } from "@/lib/domain/time";
-import { loadDayAvailability } from "./availability";
+import { loadDaysAvailability, type DayAvailability } from "./availability";
 import { dayTypeFor, type Catalog } from "./catalog";
 
 /**
@@ -13,7 +13,7 @@ import { dayTypeFor, type Catalog } from "./catalog";
  * made on it: inside the booking window and the notice, at a length the studios are priced for on that kind of day (a
  * session the studio offers, for photography), and with a start time at which every studio, and for photography the
  * photographer, is free for the whole length. That is the same rule the start times follow (`combinedStarts`), from the
- * same day's availability (`loadDayAvailability`), so a day offered here always offers a time.
+ * same availability (`loadDaysAvailability`, which a single day is read through too), so a day offered here always offers a time.
  */
 
 export interface MonthFitsInput {
@@ -51,39 +51,25 @@ export async function loadMonthFits(db: DbLike, catalog: Catalog, input: MonthFi
     return { ok: false, message: "Choose a session this studio offers." };
   }
 
-  const days: Record<IsoDate, boolean> = {};
-  for (const date of dates) {
-    const dayType = dayTypeFor(catalog, date);
-    const priced = input.photography || unpriced(ids, dayType, input.durationMinutes, catalog.rules, catalog.bundlePrices) === null;
-    if (!priced) {
-      days[date] = false;
-      continue;
-    }
-    // A day outside the booking window comes back with its problem and reads nothing from the database.
-    const day = await loadDayAvailability(db, catalog, date, now, { withPhotographer: input.photography ? service : false });
-    if (day.problem) {
-      days[date] = false;
-      continue;
-    }
-    const held = ids.map((id) => day.days.find((studio) => studio.studioId === id));
-    if (held.some((studio) => !studio)) {
-      days[date] = false;
-      continue;
-    }
-    const all = held as StudioDay[];
+  // The days the studios are priced for at this length. Their taken time is read together, not day by day; a day
+  // outside the booking window comes back with its problem and reads nothing from the database.
+  const priced = dates.filter((date) => input.photography || unpriced(ids, dayTypeFor(catalog, date), input.durationMinutes, catalog.rules, catalog.bundlePrices) === null);
+  const loaded = await loadDaysAvailability(db, catalog, priced, now, { withPhotographer: input.photography ? service : false });
+  const fits = (day: DayAvailability | undefined): boolean => {
+    if (!day || day.problem) return false;
+    const all: StudioDay[] = ids.flatMap((id) => day.days.find((studio) => studio.studioId === id) ?? []);
+    if (all.length < ids.length) return false;
     if (input.photography) {
-      if (!day.photographer) {
-        days[date] = false;
-        continue;
-      }
+      if (!day.photographer) return false;
       all.push(day.photographer);
     }
-    days[date] =
+    return (
       combinedStarts(all, {
         durationMinutes: input.durationMinutes,
         incrementMinutes: catalog.settings.slotIncrementMinutes,
         earliestStartMinute: day.earliestStartMinute,
-      }).length > 0;
-  }
-  return { ok: true, month: input.month, days };
+      }).length > 0
+    );
+  };
+  return { ok: true, month: input.month, days: Object.fromEntries(dates.map((date) => [date, fits(loaded.get(date))])) };
 }

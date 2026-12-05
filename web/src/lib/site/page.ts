@@ -40,8 +40,6 @@ export const PAGE_LIMITS = {
   segment: 40,
 } as const;
 
-export const EMPTY_PAGE: PageContent = { meta: { title: "", description: "", hidden: false }, blocks: [] };
-
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**

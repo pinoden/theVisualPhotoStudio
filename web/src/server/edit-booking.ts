@@ -10,7 +10,7 @@ import { durationLabel } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
 import { loadDayAvailability } from "./availability";
 import { conflictsAt, loadOverrideDay, overlapping, overrideRefusal, type Conflict } from "./override";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { dayTypeFor, loadCatalog, type Catalog } from "./catalog";
 import { bookingChangedEmail, queueEmail } from "./email";
 import { recordEvent } from "./history";
@@ -18,6 +18,7 @@ import { hasVisitCharges } from "./charges";
 import { creditLeftCentsByBooking, owedCents } from "./money";
 import { addBackToCode, creditName, type PromoSource } from "./promos";
 import { propsProblem } from "./props";
+import { openLinkBlocks } from "./pay-links";
 import { noticeRefundOwed, type OwnerNotice } from "./refund-owed";
 import { totalBeforeCredit } from "./reprice";
 import { formatInstant, localDateOf, localMinuteOn, localToUtc } from "./tz";
@@ -245,6 +246,11 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
       if (again) throw new EditRefused(again);
       const propProblem = await propsProblem(tx, wanted, booking.startAt, endAt, booking.id);
       if (propProblem) throw new EditRefused(propProblem);
+      // A payment link asks for what the booking owed when it was made: the price does not go down under an open one,
+      // which would then take more than the booking owes (the tester's pass of 2026-12-05). The client's own link is
+      // withdrawn for them before this (client-equipment.ts): one met here was opened in the same moment.
+      const linkOpen = priced.totalCents < booking.totalCents ? await openLinkBlocks(tx, booking.id, "change the booking") : null;
+      if (linkOpen) throw new EditRefused(editor.mode === "client" ? "A payment for this booking was started a moment ago. Please look at your booking again." : linkOpen);
       const creditBeforeCents = (await creditLeftCentsByBooking(tx, [booking])).get(booking.id) ?? 0;
 
       await tx
@@ -315,7 +321,7 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
           duration: durationLabel(minutes),
           addons: priced.addonLines.map((line) => (line.quantity > 1 ? `${line.name} × ${line.quantity}` : line.name)).join(", ") || "None",
           before,
-          priceNote: changePriceText({ wasCents, nowCents, ...money, codeBack }),
+          priceNote: changePriceText({ wasCents, nowCents, ...money, codeBack, byClient: editor.mode === "client" }),
         }),
       );
       await noticeRefundOwed(tx, booking, { beforeCents: creditBeforeCents, afterCents: money.creditLeftCents }, `${editor.mode === "client" ? "The client" : editor.email} changed booking ${booking.ref} from ${before} to ${after}.`, notice);
@@ -353,12 +359,22 @@ async function moneyAfter(db: DbLike, booking: { id: string; status: string }, t
 }
 
 /** The email's note of the new price: the new total, and what follows from it. */
-function changePriceText(input: { wasCents: number; nowCents: number; owedCents: number; creditLeftCents: number; codeBack: { code: string; source: PromoSource; cents: number } | null }): string {
+function changePriceText(input: {
+  wasCents: number;
+  nowCents: number;
+  owedCents: number;
+  creditLeftCents: number;
+  codeBack: { code: string; source: PromoSource; cents: number } | null;
+  /** The client changed it themselves, from their booking's page, which offers "Pay now" by card: no link is emailed. */
+  byClient: boolean;
+}): string {
   if (input.wasCents === input.nowCents && !input.codeBack) return "Its price is the same.";
   return [
     `Its total is now ${formatCents(input.nowCents)} instead of ${formatCents(input.wasCents)}.`,
     ...(input.codeBack ? [`${formatCents(input.codeBack.cents)} of the ${creditName(input.codeBack.source)} it was paid with is back on that code: ${input.codeBack.code}.`] : []),
-    ...(input.owedCents > 0 ? [`Still to pay: ${formatCents(input.owedCents)}, at the studio or with a payment link we email you.`] : []),
+    ...(input.owedCents > 0
+      ? [`Still to pay: ${formatCents(input.owedCents)}, ${input.byClient ? "by card from your booking's page, or at the studio" : "at the studio or with a payment link we email you"}.`]
+      : []),
     ...(input.creditLeftCents > 0 ? [`You have paid ${formatCents(input.creditLeftCents)} more than that: we will refund it to you.`] : []),
   ].join("\n");
 }

@@ -943,6 +943,7 @@ describe("the page a client's link leads to", () => {
       late: null,
       closed: null,
       foreign: false,
+      outdated: false,
     });
     // The client pays at the processor and is sent back: opening the page finds the payment.
     clientPays();

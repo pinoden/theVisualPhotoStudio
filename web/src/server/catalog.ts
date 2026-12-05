@@ -1,6 +1,6 @@
-import { asc, desc, eq, gte } from "drizzle-orm";
+import { asc, eq, gte } from "drizzle-orm";
 import type { Service } from "@/lib/domain/services";
-import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPackages, photographers, priceRules, sales, seasonalSetups, specialDates, studioHours, studios } from "@/db/schema";
+import { addons, bundlePrices, membershipPlans, membershipPlanStudios, photoPackages, photographers, priceRules, seasonalSetups, specialDates, studioHours, studios } from "@/db/schema";
 import { together, type DbLike } from "@/db/client";
 import type { AddonKind } from "@/lib/addon-kinds";
 import type { EquipmentCategory } from "@/lib/equipment";
@@ -11,6 +11,7 @@ import type { Setup } from "@/lib/domain/setups";
 import { addDays, defaultDayType, studioToday, type DayType, type IsoDate } from "@/lib/domain/time";
 import { parseStudioFacts, type StudioFacts } from "@/lib/studio-facts";
 import { loadPictures, type Picture } from "./media";
+import { listSales } from "./sales";
 import { loadAccessInstructions, loadSettings, type Settings } from "./settings";
 import { loadStudioPhotos } from "./studio-photos";
 
@@ -119,6 +120,38 @@ export interface Catalog {
 
 export type CatalogSetup = Pick<Setup, "id" | "slug" | "name" | "studioId" | "startsOn" | "endsOn" | "fixed">;
 
+/** The settings the booking screen reads: all that a visitor's browser is sent of them (`forScreen`). */
+const SCREEN_SETTINGS = [
+  "slotIncrementMinutes",
+  "minLeadHours",
+  "photoMinLeadHours",
+  "contentNoticeBusinessDays",
+  "maxAdvanceDays",
+  "multiStudioPercent",
+  "shownLengthsMinutes",
+  "twoStudioGuestLimit",
+  "threeStudioGuestLimit",
+  "photoRefundWindowHours",
+  "refundFeePercent",
+  "salesTaxBasisPoints",
+  "taxStudioTime",
+  "taxSessions",
+  "taxAddons",
+] as const satisfies readonly (keyof Settings)[];
+
+/** The catalog as the booking screen is handed it. */
+export type ScreenCatalog = Omit<Catalog, "settings"> & { settings: Pick<Settings, (typeof SCREEN_SETTINGS)[number]> };
+
+/**
+ * A catalog for the booking screen, which runs in the visitor's browser: with the settings the screen reads and no
+ * others. The rest is the studio's own (who may do what in the admin, how long records are kept, what the emails
+ * do), and went out with every booking page until the tester's pass of 2026-12-05. The screen's own type holds it to
+ * these: a setting it starts to read is added here, or the type check fails.
+ */
+export function forScreen(catalog: Catalog): ScreenCatalog {
+  return { ...catalog, settings: Object.fromEntries(SCREEN_SETTINGS.map((key) => [key, catalog.settings[key]])) as ScreenCatalog["settings"] };
+}
+
 export async function loadCatalog(db: DbLike): Promise<Catalog> {
   const [studioRows, hourRows, ruleRows, addonRows, specialRows, settings, access, packageRows, photographerRows, photos, planRows, planStudioRows, bundleRows, saleRows, setupRows] = await together(db, [
     () => db.select().from(studios).where(eq(studios.active, true)).orderBy(asc(studios.sortOrder), asc(studios.name)),
@@ -134,7 +167,7 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
     () => db.select().from(membershipPlans).where(eq(membershipPlans.active, true)).orderBy(asc(membershipPlans.sortOrder), asc(membershipPlans.createdAt)),
     () => db.select().from(membershipPlanStudios),
     () => db.select().from(bundlePrices),
-    () => db.select().from(sales).orderBy(desc(sales.bookUntil), desc(sales.createdAt)).limit(200),
+    () => listSales(db),
     () =>
       db
         .select({ id: seasonalSetups.id, slug: seasonalSetups.slug, name: seasonalSetups.name, studioId: seasonalSetups.studioId, startsOn: seasonalSetups.startsOn, endsOn: seasonalSetups.endsOn, fixed: seasonalSetups.fixed })
@@ -238,18 +271,7 @@ export async function loadCatalog(db: DbLike): Promise<Catalog> {
         studioIds: studioRows.filter((studio) => planStudioRows.some((link) => link.planId === plan.id && link.studioId === studio.id)).map((studio) => studio.id),
       }))
       .filter((plan) => plan.studioIds.length > 0 && plan.studioIds.length === planStudioRows.filter((link) => link.planId === plan.id).length),
-    sales: saleRows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      percent: row.percent,
-      studioIds: row.studioIds,
-      bookFrom: row.bookFrom,
-      bookUntil: row.bookUntil,
-      visitFrom: row.visitFrom,
-      visitUntil: row.visitUntil,
-      withCodes: row.withCodes,
-      days: row.days,
-    })),
+    sales: saleRows,
   };
 }
 

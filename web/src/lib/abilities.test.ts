@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, isAdminLevel, MANAGER_SWITCH_KEYS, roleTitle, STAFF_SWITCH_KEYS, switchFor, worksInAdmin, type Ability, type AbilitySettings } from "./abilities";
+import { can, isAdminLevel, MANAGER_SWITCH_KEYS, roleTitle, switchFor, worksInAdmin, type Ability, type AbilitySettings } from "./abilities";
 
 const ALL: Ability[] = [
   "setLabels",
@@ -19,6 +19,8 @@ const ALL: Ability[] = [
   "editPages",
   "publishWebsite",
 ];
+/** Every switch of both levels. */
+const STAFF_SWITCH_KEYS = MANAGER_SWITCH_KEYS.flatMap((key) => [key, switchFor("photographer", key)]);
 const every = (value: boolean) => Object.fromEntries(STAFF_SWITCH_KEYS.map((key) => [key, value])) as AbilitySettings;
 const allowed = (role: string, settings: AbilitySettings) => ALL.filter((ability) => can({ role }, ability, settings));
 const RUNS_THE_CALENDAR: Ability[] = ["setLabels", "seeAllDays", "seeContact", "moveBookings", "createBookings"];

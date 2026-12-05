@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { useActionState, useState } from "react";
 import { payNowAction, reserveEquipmentAction, type EquipmentState } from "@/app/booking/actions";
 import { formatCents } from "@/lib/domain/pricing";
 import { CATEGORY_HEADINGS } from "@/lib/equipment";
+import { priceWords, QuantityRow } from "./AddonRows";
 import type { ClientEquipment } from "@/server/client-equipment";
 
 const IDLE: EquipmentState = { status: "idle", message: "" };
@@ -109,57 +109,16 @@ function EquipmentForm({
           <div key={category} className="equipment-reserve-group">
             <span className="equipment-reserve-heading">{CATEGORY_HEADINGS[category]}</span>
             {group.map((item) => (
-              <div className="addon-row addon-quantity" key={item.id}>
-                <select
-                  id={`equipment-${item.id}`}
-                  name={`qty-${item.id}`}
-                  className="form-control addon-count"
-                  value={countOf(item.id, item.reserved)}
-                  disabled={item.most === 0}
-                  aria-describedby={`equipment-${item.id}-limit`}
-                  onChange={(event) =>
-                    setCounts((current) => ({
-                      ...current,
-                      [item.id]: Number(event.target.value),
-                    }))
-                  }
-                >
-                  {Array.from({ length: item.most + 1 }, (_, n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-                {item.picture ? (
-                  <Image
-                    className="addon-picture"
-                    src={item.picture.url}
-                    width={item.picture.width}
-                    height={item.picture.height}
-                    alt={item.picture.alt}
-                    sizes="64px"
-                  />
-                ) : (
-                  <span className="addon-picture addon-picture-blank" aria-hidden="true" />
-                )}
-                <span className="addon-text">
-                  <span className="addon-head">
-                    <label htmlFor={`equipment-${item.id}`}>
-                      <strong>{item.name}</strong>
-                    </label>
-                    <span className="addon-price">{item.category === "complimentary" ? "Complimentary" : `${formatCents(item.priceCents)} each`}</span>
-                  </span>
-                  {item.specs && <span className="addon-description addon-specs">{item.specs}</span>}
-                  {item.description && <span className="addon-description">{item.description}</span>}
-                  <span className="addon-description" id={`equipment-${item.id}-limit`}>
-                    {item.most === 0
-                      ? "Already reserved at your time."
-                      : item.paidFor
-                        ? `Up to ${item.most}. What you paid for is taken off by the studio.`
-                        : `Up to ${item.most}.`}
-                  </span>
-                </span>
-              </div>
+              <QuantityRow
+                key={item.id}
+                id={`equipment-${item.id}`}
+                field={`qty-${item.id}`}
+                item={{ name: item.name, price: priceWords(item, true), specs: item.specs, description: item.description, picture: item.picture, blank: true }}
+                value={countOf(item.id, item.reserved)}
+                most={item.most}
+                limit={item.most === 0 ? "Already reserved at your time." : item.paidFor ? `Up to ${item.most}. What you paid for is taken off by the studio.` : `Up to ${item.most}.`}
+                onChange={(many) => setCounts((current) => ({ ...current, [item.id]: many }))}
+              />
             ))}
           </div>
         );

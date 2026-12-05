@@ -61,6 +61,13 @@ export interface BookingFacts {
   membershipMinutes?: number;
   /** A studio rental priced as a weekday (`bookings.priced_as`). Leave it out for a weekend's, a session, or when it does not matter. */
   weekdayRental?: boolean;
+  /**
+   * What was paid toward the booking beyond what it costs now (`creditLeftCentsByBooking`): after the studio moved it
+   * to a day that costs less, or took something off it. The client was told "we will refund it to you": it is theirs
+   * whatever the terms say of the booking's price (question 164). Part of `cardPaidCents` and `paidAtStudioCents`.
+   * Leave it out for a booking without any.
+   */
+  beyondPriceCents?: number;
 }
 
 export type CancelBlock = "not_confirmed" | "already_started";
@@ -83,6 +90,13 @@ export type CancelOutcome =
       petFeeCents?: number;
       /** `why` "code": what was paid, given as a credit code for a new booking instead of a refund. */
       codeCents?: number;
+      /**
+       * Of `refundCents`: what the card paid beyond the booking's price, which comes back whole whatever `why` says of
+       * the price (question 164). `beyondByHandCents`: the same of money paid at the studio, which the studio gives back
+       * by hand, whole, and which is not part of `byHandCents`. Left out: none.
+       */
+      beyondCents?: number;
+      beyondByHandCents?: number;
       /** That code is for weekdays only: the booking is a rental booked for a weekday (`rescheduleOutcome`'s rule). */
       weekdaysOnly?: true;
       /** Why the refund is what it is. */
@@ -107,7 +121,24 @@ function hoursUntil(startAt: Date, now: Date): number {
   return (startAt.getTime() - now.getTime()) / HOUR;
 }
 
+/**
+ * What a cancellation gives back. Money paid beyond the booking's price was not paid for the booking: the terms are for
+ * the rest (`outcomeByTerms`), and it comes back whole (question 164, built on the builder's reading; until the
+ * tester's pass of 2026-12-05 it went through the terms with the rest, less the fee or kept altogether, though the
+ * client had been told it would be refunded). From the card first, as far as the card paid it; what is left of it was
+ * paid at the studio, which gives it back by hand.
+ */
 export function cancellationOutcome(booking: BookingFacts, now: Date, settings: PolicySettings): CancelOutcome {
+  const beyond = Math.max(0, booking.beyondPriceCents ?? 0);
+  const onCard = Math.min(beyond, Math.max(0, booking.cardPaidCents));
+  const atStudio = Math.min(beyond - onCard, Math.max(0, booking.paidAtStudioCents ?? 0));
+  const outcome = outcomeByTerms({ ...booking, cardPaidCents: booking.cardPaidCents - onCard, paidAtStudioCents: (booking.paidAtStudioCents ?? 0) - atStudio }, now, settings);
+  if (!outcome.allowed || onCard + atStudio <= 0) return outcome;
+  return { ...outcome, refundCents: outcome.refundCents + onCard, ...(onCard > 0 ? { beyondCents: onCard } : {}), ...(atStudio > 0 ? { beyondByHandCents: atStudio } : {}) };
+}
+
+/** What the booking's terms give back of what was paid for it. */
+function outcomeByTerms(booking: BookingFacts, now: Date, settings: PolicySettings): CancelOutcome {
   if (booking.status !== "confirmed") return { allowed: false, reason: "not_confirmed" };
   if (now.getTime() >= booking.startAt.getTime()) return { allowed: false, reason: "already_started" };
 

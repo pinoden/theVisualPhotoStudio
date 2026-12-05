@@ -115,8 +115,3 @@ export function parseStudioFacts(raw: unknown): StudioFacts {
     sections: sectionList(source.sections),
   };
 }
-
-/** True when there is anything to show. */
-export function hasFacts(facts: StudioFacts): boolean {
-  return Boolean(facts.size || facts.ceiling || facts.light || facts.cyclorama || facts.included.length > 0 || facts.floorPlan || facts.sections.length > 0);
-}

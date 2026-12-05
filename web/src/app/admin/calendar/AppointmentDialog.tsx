@@ -4,7 +4,7 @@ import { SERVICE_WORDS } from "@/lib/domain/services";
 import type { CSSProperties } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursText, type AppointmentLook } from "@/lib/domain/appointment-look";
-import { LABEL_MEANING, LABEL_TEXT } from "@/lib/domain/labels";
+import { LABEL_MEANING } from "@/lib/domain/labels";
 import { EMAIL_TEMPLATES, templateOfKind } from "@/lib/email-templates";
 import { formatCents } from "@/lib/domain/pricing";
 import { longDateLabel } from "@/lib/domain/time";
@@ -12,8 +12,9 @@ import type { Appointment, moveOptions } from "@/server/appointments";
 import type { BookingEmail } from "@/server/email-events";
 import { BY_CUSTOMER, BY_SYSTEM } from "@/server/history";
 import { formatInstant, formatRange, localDateOf } from "@/server/tz";
-import { changeAddonAction, setLabelAction, startSigningAction } from "../appointments/actions";
+import { changeAddonAction, startSigningAction } from "../appointments/actions";
 import { MoveToNewTime } from "../appointments/MoveToNewTime";
+import { StatusButtons } from "../appointments/StatusButtons";
 import { CloseOnEscape } from "./CloseOnEscape";
 
 /** "Jane Smith" as a first and a last name: the last name is what follows the first space. */
@@ -124,26 +125,7 @@ export function AppointmentDialog({
 
         {/* The status, changed here with one press (the owners' Website Fixes of 2026-11-30, item 22: "directly from the
             initial pop-up window ... without having to open another window or enter editing mode"). */}
-        {appointment.may.setLabels && (
-          <form action={setLabelAction} className="label-buttons appt-dialog-labels" aria-label="Status">
-            <input type="hidden" name="ref" value={appointment.ref} />
-            <input type="hidden" name="back" value={selfHref} />
-            {appointment.labelChoices.map((choice) => (
-              <button
-                key={choice.key}
-                type="submit"
-                name="label"
-                value={choice.key}
-                className={`btn btn-small status-choice status-${choice.key}${choice.key === appointment.label ? " current" : ""}`}
-                disabled={!choice.allowed}
-                aria-pressed={choice.key === appointment.label}
-                title={choice.allowed || choice.key === appointment.label ? LABEL_MEANING[choice.key] : choice.why}
-              >
-                {LABEL_TEXT[choice.key]}
-              </button>
-            ))}
-          </form>
-        )}
+        {appointment.may.setLabels && <StatusButtons appointment={appointment} dialog={{ back: selfHref }} />}
 
         {move && (
           <section aria-labelledby="appt-dialog-move" className="appt-dialog-move">

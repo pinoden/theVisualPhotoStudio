@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
+import { appointmentPath, isBookingRef } from "@/lib/booking-ref";
 import { isSettableLabel, LABEL_BLOCK_TEXT, LABEL_TEXT } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
 import { isIsoDate } from "@/lib/domain/time";
@@ -30,7 +31,7 @@ import { startSigning } from "@/server/in-person";
 function backTo(formData: FormData, ref: string): string {
   const back = formText(formData.get("back"));
   if (/^\/(staff|admin\/calendar|admin\/bookings)(\?[A-Za-z0-9=&%_.:-]*)?$/.test(back)) return back;
-  return /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/appointments/${ref}` : "/staff";
+  return appointmentPath(ref, "/staff");
 }
 
 const withMessage = (path: string, kind: "notice" | "error", text: string) =>
@@ -71,7 +72,7 @@ function calendarAt(back: string, fields: Record<string, string | null>): string
 export async function moveBookingAction(formData: FormData): Promise<void> {
   const ref = formText(formData.get("ref"));
   const fromCalendar = backTo(formData, ref).startsWith("/admin/calendar?") ? backTo(formData, ref) : null;
-  const page = /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/appointments/${ref}` : "/admin/calendar";
+  const page = appointmentPage(ref);
   const viewer = await requireStaff(fromCalendar ?? page);
   const date = formText(formData.get("date"));
   // After a refusal the form comes back on the date that was being tried.
@@ -107,7 +108,7 @@ export async function moveBookingAction(formData: FormData): Promise<void> {
  */
 export async function editBookingAction(formData: FormData): Promise<void> {
   const ref = formText(formData.get("ref"));
-  const page = /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/appointments/${ref}` : "/admin/calendar";
+  const page = appointmentPage(ref);
   const viewer = await requireOwner(page);
   const durationMinutes = intInRange(formText(formData.get("duration")), 15, 1440);
   if (durationMinutes === null) redirect(withMessage(`${page}`, "error", "Choose a length.") + "#change");
@@ -284,7 +285,7 @@ export async function createAdminBookingAction(formData: FormData): Promise<void
 
 /** The appointment's own page, for the actions that only make sense there. */
 function appointmentPage(ref: string): string {
-  return /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/appointments/${ref}` : "/admin/calendar";
+  return appointmentPath(ref, "/admin/calendar");
 }
 
 /** "Mark as paid": record a payment taken at the studio. The service checks who may, and how much is owed. */
@@ -392,7 +393,7 @@ export async function handRefundAction(formData: FormData): Promise<void> {
 export async function petCreditAction(formData: FormData): Promise<void> {
   const ref = formText(formData.get("ref")).toUpperCase();
   const page = appointmentPage(ref);
-  const retry = /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/codes?booking=${ref}` : "/admin/codes";
+  const retry = isBookingRef(ref) ? `/admin/codes?booking=${ref}` : "/admin/codes";
   const viewer = await requireOwner(retry);
   const result = await givePetFeeCredit(await getDb(), viewer, ref, { now: new Date(), baseUrl: await siteUrl() });
   if (!result.ok) redirect(withMessage(retry, "error", result.message));
