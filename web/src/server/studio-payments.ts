@@ -6,7 +6,7 @@ import { formatCents } from "@/lib/domain/pricing";
 import { isPaymentMethod, MANUAL_PROVIDER, PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment-methods";
 import { can } from "@/lib/abilities";
 import type { AuthUser } from "./auth";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { codeRefundEmail, paymentReceivedEmail, queueEmail } from "./email";
 import { recordEvent } from "./history";
 import { openPayLinkOf } from "./pay-links";

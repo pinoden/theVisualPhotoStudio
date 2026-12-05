@@ -104,11 +104,7 @@ export async function reserveEquipmentAction(_previous: EquipmentState, formData
     if (!name.startsWith("qty-") || typeof value !== "string") continue;
     wanted.push({ addonId: name.slice(4), quantity: Number(value) });
   }
-  const deps = await manageDeps();
-  const result = await reserveClientEquipment(await getDb(), String(formData.get("ref") ?? ""), actor, wanted, deps.now, {
-    ownerEmail: deps.ownerEmail,
-    baseUrl: deps.baseUrl,
-  });
+  const result = await reserveClientEquipment(await getDb(), String(formData.get("ref") ?? ""), actor, wanted, await payLinkDeps());
   if (!result.ok) return { status: "error", message: result.message };
   flushEmailsSoon();
   refresh();

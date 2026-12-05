@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { StampCard } from "@/components/StampCard";
 import { getDb } from "@/db/client";
+import { roleTitle } from "@/lib/abilities";
 import { formatCents } from "@/lib/domain/pricing";
 import { durationLabel, longDateLabel } from "@/lib/domain/time";
 import { count } from "@/lib/words";
@@ -456,8 +457,6 @@ const VIEW_TEXT: Record<CustomerView["what"], (detail: string) => string> = {
   year: (year) => `the receipts of ${year}`,
 };
 
-const ROLE_TEXT: Record<string, string> = { owner: "Owner", manager: "Studio Manager", staff: "Studio Attendant" };
-
 /** Who opened this customer's page and receipts, newest first (question 27). For the owners only. */
 function AccessLog({ views, total, years }: { views: CustomerView[]; total: number; years: number }) {
   return (
@@ -475,7 +474,7 @@ function AccessLog({ views, total, years }: { views: CustomerView[]; total: numb
           <ul className="access-log">
             {views.map((view, index) => (
               <li key={index}>
-                {formatInstant(new Date(view.viewedAt))}: {view.viewerName || view.viewerEmail} ({ROLE_TEXT[view.viewerRole] ?? view.viewerRole}
+                {formatInstant(new Date(view.viewedAt))}: {view.viewerName || view.viewerEmail} ({roleTitle(view.viewerRole)}
                 {view.viewerName && `, ${view.viewerEmail}`}) opened {VIEW_TEXT[view.what](view.detail)}.
               </li>
             ))}

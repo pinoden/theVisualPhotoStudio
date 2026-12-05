@@ -186,6 +186,20 @@ export async function followLink(page: Page, link: Locator): Promise<void> {
   await (await rest).finished();
 }
 
+/**
+ * Open a dropdown of the website's menu ("Info"). Its button is in the server's HTML, and what a press does comes only
+ * once the page has started: a press before that is lost. CI's `webkit-production` pressed "Info" straight after the
+ * home page had loaded (2026-12-05), and waited four minutes for a link of a dropdown that had never opened; the page's
+ * snapshot showed the button focused and still closed. So the press is made again until the button says it is open.
+ */
+export async function openMenuDropdown(page: Page, name: string): Promise<void> {
+  const button = page.locator(".site-nav").getByRole("button", { name });
+  await expect(async () => {
+    if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true", { timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 type Answer = { status(): number; headers(): Record<string, string>; text(): Promise<string> } | null;
 
 /*

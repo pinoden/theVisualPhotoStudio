@@ -12,7 +12,8 @@ export function SignInForm({ next, devHint }: { next: string; devHint: boolean }
 
   return (
     <div className="confirmation-card" style={{ textAlign: "left" }}>
-      <h2 style={{ textAlign: "center", marginTop: 0 }}>Sign in</h2>
+      {/* The page's one main heading (it had none: the tester's pass of 2026-12-05), at the size and with the space it had as a second-level one. */}
+      <h1 style={{ textAlign: "center", fontSize: "1.5em", margin: "0 0 .83em" }}>Sign in</h1>
       <p style={{ textAlign: "center", fontSize: ".9rem" }}>
         No password needed. We email you a one-time code. Use the address you book with to see your bookings.
       </p>

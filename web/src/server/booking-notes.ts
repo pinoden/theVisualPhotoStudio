@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { bookingNotes, bookings } from "@/db/schema";
 import type { DbLike } from "@/db/client";
+import { isBookingRef } from "@/lib/booking-ref";
 import type { AuthUser } from "./auth";
 import { canViewDay } from "./staff";
 import { localDateOf } from "./tz";
@@ -44,8 +45,7 @@ function cleanBody(body: string): string | NoteResult {
 
 /** The booking, when the viewer may open it. */
 async function bookingFor(db: DbLike, viewer: AuthUser, ref: string): Promise<{ id: string } | null> {
-  // As `isBookingRef` (bookings.ts, which imports this file).
-  if (!/^VS-[0-9A-Z]{6}$/.test(ref)) return null;
+  if (!isBookingRef(ref)) return null;
   const [booking] = await db.select({ id: bookings.id, startAt: bookings.startAt }).from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!booking || !(await canViewDay(db, viewer, localDateOf(booking.startAt)))) return null;
   return booking;

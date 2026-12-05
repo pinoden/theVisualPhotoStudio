@@ -1,8 +1,11 @@
 import type { LoyaltyStanding } from "@/lib/domain/loyalty";
 import { formatCents } from "@/lib/domain/pricing";
+import { promoDaysInWords } from "@/lib/domain/promo-days";
 import { durationLabel } from "@/lib/domain/time";
 import type { AtAGlance } from "@/server/account";
+import type { CustomerCode } from "@/server/promos";
 import { formatDay } from "@/server/tz";
+import { CopyCode } from "./CopyCode";
 
 /**
  * A client's loyalty in figures, beside the stamp card (the owner's answer of 2026-11-23, question 72): the stamps
@@ -47,5 +50,32 @@ export function BalanceFacts({ glance, member }: { glance: AtAGlance; /** Whethe
         </div>
       ))}
     </dl>
+  );
+}
+
+/** What a credit or a discount code gives, as the client it belongs to reads it. */
+function codeGives(code: CustomerCode): string {
+  if (code.kind === "percent") return `${code.value}% off your next ${code.photographyOnly ? "photography session" : "studio rental"}`;
+  const amount = formatCents(code.value);
+  const photography = code.photographyOnly ? "photography " : "";
+  if (code.source === "reschedule") return `${amount} ${photography}credit from a rescheduled booking`;
+  if (code.source === "cancel") return `${amount} ${photography}credit from a cancelled booking`;
+  if (code.source === "pet_fee") return `${amount} studio credit, from a pet fee`;
+  return `${amount} studio credit`;
+}
+
+/** A client's credits and discount codes: what each gives, the code to copy, how long it is valid and the days it is for. */
+export function CreditCodes({ codes }: { codes: CustomerCode[] }) {
+  return (
+    <>
+      {codes.map((code) => (
+        <div className="account-code" key={code.code}>
+          <strong>{codeGives(code)}</strong>
+          <CopyCode code={code.code} />
+          <span className="account-small">{code.expiresAt ? `Valid until ${formatDay(new Date(code.expiresAt))}` : "Does not expire"}</span>
+          {promoDaysInWords(code.days) && <span className="account-small">For {promoDaysInWords(code.days)}</span>}
+        </div>
+      ))}
+    </>
   );
 }

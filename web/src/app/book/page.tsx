@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { BookingFlow } from "@/components/BookingFlow";
 import { CodeBalanceCheck } from "@/components/CodeBalanceCheck";
 import { getBookingWelcome, getCatalog } from "@/server/cached";
+import { forScreen } from "@/server/catalog";
 import { bookingWelcomeParts } from "@/server/settings";
 import { checkoutPolicies } from "./checkout-policies";
 import { isPreview, shareMetadata } from "@/server/site";
@@ -58,7 +59,7 @@ export default async function BookPage() {
             </div>
           }
         >
-          <BookingFlow catalog={catalog} policies={policies} />
+          <BookingFlow catalog={forScreen(catalog)} policies={policies} />
         </Suspense>
         <div className="book-more">
           {/* After the studio rentals, the owners' primary service: photography, then content creation (the owners'

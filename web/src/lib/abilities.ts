@@ -45,9 +45,6 @@ export function switchFor(level: AdminLevel, key: ManagerSwitch): StaffSwitch {
   return level === "photographer" ? (key.replace(/^manager/, "photographer") as PhotographerSwitch) : key;
 }
 
-/** Every switch of both levels. */
-export const STAFF_SWITCH_KEYS: StaffSwitch[] = MANAGER_SWITCH_KEYS.flatMap((key) => [key, switchFor("photographer", key)]);
-
 /** Something a person in the admin may or may not do. */
 export type Ability =
   | "setLabels"

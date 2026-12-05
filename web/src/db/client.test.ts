@@ -1,9 +1,22 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createMemoryDb, isTransaction, openOnce, readyOrClosed, together, withVerifiedSsl, type DbLike } from "./client";
+import { createMemoryDb, isTransaction, MIGRATED_COPY, openOnce, queryRows, readyOrClosed, together, withVerifiedSsl, type DbLike } from "./client";
 
 describe("opening the database", () => {
+  it("starts a test file's database from the run's migrated copy, which holds every migration", async () => {
+    // Without the copy each test file would run the migrations itself, as before 2026-12-05: slower, and unnoticed.
+    const copy = process.env[MIGRATED_COPY];
+    expect(copy && existsSync(copy)).toBe(true);
+    const journal = JSON.parse(readFileSync(path.join(process.cwd(), "drizzle/meta/_journal.json"), "utf8")) as { entries: unknown[] };
+    const opened = await createMemoryDb();
+    expect(await queryRows(opened.db, sql`select count(*)::int as n from drizzle.__drizzle_migrations`)).toEqual([{ n: journal.entries.length }]);
+    // The copy is empty of the site's own rows: a test world seeds what it needs.
+    expect(await queryRows(opened.db, sql`select count(*)::int as n from bookings`)).toEqual([{ n: 0 }]);
+    await opened.close();
+  });
+
   it("closes a database that was refused once opened, so that nothing of it stays open", async () => {
     const opened = await createMemoryDb();
     let closed = 0;

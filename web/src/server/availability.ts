@@ -1,7 +1,7 @@
 import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { bookings, photographerHours, photographers } from "@/db/schema";
 import type { Service } from "@/lib/domain/services";
-import { queryRows, type DbLike } from "@/db/client";
+import { queryRows, together, type DbLike } from "@/db/client";
 import { afterBusinessDays, noticeHours, type StudioDay } from "@/lib/domain/availability";
 import { daysBetween, isIsoDate, isoWeekday, type DayType, type IsoDate } from "@/lib/domain/time";
 import { dayTypeFor, type Catalog } from "./catalog";
@@ -105,17 +105,50 @@ export async function sessionServiceOf(db: DbLike, photographerId: string | null
 /** The service a `withPhotographer` option asks for, or null when it asks for none. */
 export const serviceAsked = (asked: boolean | Service | undefined): Service | null => (asked === true ? "photography" : asked ? asked : null);
 
+/** When a studio, or a session's person, is taken: from one instant until another. */
+interface TakenTime {
+  start: Date;
+  end: Date;
+}
+
+type HoldRow = { start_at: string | Date; end_at: string | Date };
+type Instants = { start: Date; end: Date };
+
+const takenOf = (row: HoldRow): TakenTime => ({ start: new Date(row.start_at), end: new Date(row.end_at) });
+
+/** The time each studio is taken between two instants, by studio. */
+async function loadStudioHolds(db: DbLike, range: Instants, excludeBookingId: string | null): Promise<Map<string, TakenTime[]>> {
+  const rows = await queryRows<HoldRow & { studio_id: string }>(
+    db,
+    sql`
+      select studio_id, lower(occupied) as start_at, upper(occupied) as end_at
+      from studio_holds
+      where active
+        and occupied && tstzrange(${range.start.toISOString()}::timestamptz, ${range.end.toISOString()}::timestamptz, '[)')
+        and (${excludeBookingId}::uuid is null or booking_id is distinct from ${excludeBookingId}::uuid)
+    `,
+  );
+  const byStudio = new Map<string, TakenTime[]>();
+  for (const row of rows) {
+    const taken = byStudio.get(row.studio_id);
+    if (taken) taken.push(takenOf(row));
+    else byStudio.set(row.studio_id, [takenOf(row)]);
+  }
+  return byStudio;
+}
+
+/** A session's person: the hours they work, by weekday, and the time they are already taken. */
+interface PersonTime {
+  id: string;
+  hours: Map<number, { openMinute: number; closeMinute: number }>;
+  taken: TakenTime[];
+}
+
 /**
- * The hours the photographer works on a date, and the time they are already
- * taken: by sessions, in whatever studio, and by time blocked in the admin.
+ * The person who gives a service's sessions, the hours they work, and the time they are already taken between two
+ * instants: by sessions, in whatever studio, and by time blocked in the admin. Null when there is nobody to book.
  */
-async function loadPhotographerDay(
-  db: DbLike,
-  catalog: Catalog,
-  date: IsoDate,
-  excludeBookingId: string | null,
-  service: Service,
-): Promise<StudioDay | null> {
+async function loadPersonTime(db: DbLike, range: Instants, excludeBookingId: string | null, service: Service): Promise<PersonTime | null> {
   const [person] = await db
     .select({ id: photographers.id })
     .from(photographers)
@@ -123,109 +156,106 @@ async function loadPhotographerDay(
     .orderBy(asc(photographers.sortOrder), asc(photographers.name))
     .limit(1);
   if (!person) return null;
-  const [hours] = await db
-    .select()
-    .from(photographerHours)
-    .where(and(eq(photographerHours.photographerId, person.id), eq(photographerHours.weekday, isoWeekday(date))))
-    .limit(1);
-
-  const { start, end } = dayBoundsUtc(date);
-  const holds = await queryRows<{ start_at: string | Date; end_at: string | Date }>(
-    db,
-    sql`
-      select lower(occupied) as start_at, upper(occupied) as end_at
-      from photographer_holds
-      where active
-        and photographer_id = ${person.id}
-        and occupied && tstzrange(${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, '[)')
-        and (${excludeBookingId}::uuid is null or booking_id is distinct from ${excludeBookingId}::uuid)
-    `,
-  );
-  return {
-    studioId: person.id,
-    openMinute: hours ? hours.openMinute : null,
-    closeMinute: hours ? hours.closeMinute : null,
-    // Between two sessions the photographer keeps the gap the studios keep between bookings.
-    bufferMinutes: Math.max(0, ...catalog.studios.map((studio) => studio.bufferMinutes)),
-    busy: holds
-      .map((hold) => ({
-        start: localMinuteOnFloor(new Date(hold.start_at), date),
-        end: localMinuteOn(new Date(hold.end_at), date),
-      }))
-      .filter((span) => span.end > span.start)
-      .concat(clockChange(date))
-      .sort((a, b) => a.start - b.start),
-    anyStart: true,
-  };
+  const [hours, holds] = await together(db, [
+    () => db.select().from(photographerHours).where(eq(photographerHours.photographerId, person.id)),
+    () =>
+      queryRows<HoldRow>(
+        db,
+        sql`
+          select lower(occupied) as start_at, upper(occupied) as end_at
+          from photographer_holds
+          where active
+            and photographer_id = ${person.id}
+            and occupied && tstzrange(${range.start.toISOString()}::timestamptz, ${range.end.toISOString()}::timestamptz, '[)')
+            and (${excludeBookingId}::uuid is null or booking_id is distinct from ${excludeBookingId}::uuid)
+        `,
+      ),
+  ]);
+  return { id: person.id, hours: new Map(hours.map((row) => [row.weekday, row])), taken: holds.map(takenOf) };
 }
 
-/** The hour the clocks skip or repeat on `date`, as taken time; nothing on any other day. */
-function clockChange(date: IsoDate): { start: number; end: number }[] {
+/**
+ * The part of each taken time that falls on `date`, in that day's wall-clock minutes, with the hour the clocks skip or
+ * repeat on it: earliest first.
+ */
+function busyOn(taken: TakenTime[], date: IsoDate): { start: number; end: number }[] {
+  const day = dayBoundsUtc(date);
   const change = clockChangeOn(date);
-  return change ? [change] : [];
+  return taken
+    .filter((time) => time.start.getTime() < day.end.getTime() && time.end.getTime() > day.start.getTime())
+    .map((time) => ({ start: localMinuteOnFloor(time.start, date), end: localMinuteOn(time.end, date) }))
+    .filter((span) => span.end > span.start)
+    .concat(change ? [change] : [])
+    .sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
-/** Opening hours and taken time for every active studio on one date. */
-export async function loadDayAvailability(
+/**
+ * Opening hours and taken time for every active studio on each of `dates`, by the date as it was given. The taken
+ * time of all of them is read together: one query for the studios and three for a session's person, however many days
+ * are asked for. The month calendar asks for a month's days; until the code review of 2026-12-04 it read each day by
+ * itself, up to 124 queries for one month. The dates are meant to lie near each other: everything from the first that
+ * can be booked to the last is read.
+ */
+export async function loadDaysAvailability(
   db: DbLike,
   catalog: Catalog,
-  date: string,
+  dates: readonly string[],
   now: Date,
   options: AvailabilityOptions = {},
-): Promise<DayAvailability> {
+): Promise<Map<string, DayAvailability>> {
   // The notice customers give: none for an administrator, and longer for a session with the photographer.
   const service = serviceAsked(options.withPhotographer);
   const minLeadHours = options.asAdmin ? 0 : noticeHours(catalog.settings, service === "photography");
   // Content creation's notice is business days (question 69): from the start of the first day it allows.
   const firstDate = !options.asAdmin && service === "content" ? afterBusinessDays(localDateOf(now), catalog.settings.contentNoticeBusinessDays) : null;
-  const window = bookingWindow(date, now, { ...catalog.settings, minLeadHours }, firstDate);
-  const exclude = options.excludeBookingId ?? null;
-  if (window.problem === "invalid_date") {
-    return { date, dayType: "weekday", problem: window.problem, earliestStartMinute: 1440, days: [] };
-  }
+  const settings = { ...catalog.settings, minLeadHours };
+  const windows = new Map(dates.map((date) => [date, bookingWindow(date, now, settings, firstDate)]));
 
   // A date that cannot be booked (past, or beyond the horizon) is answered with its problem, and its taken time is not
   // read: nothing is offered on it, and a date far enough ahead (9999-12-31) ends in a year the database cannot read.
-  const { start, end } = dayBoundsUtc(date);
-  const holds = window.problem
-    ? []
-    : await queryRows<{ studio_id: string; start_at: string | Date; end_at: string | Date }>(
-        db,
-        sql`
-          select studio_id, lower(occupied) as start_at, upper(occupied) as end_at
-          from studio_holds
-          where active
-            and occupied && tstzrange(${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, '[)')
-            and (${exclude}::uuid is null or booking_id is distinct from ${exclude}::uuid)
-        `,
-      );
+  const open = [...windows].filter(([, window]) => window.problem === null).map(([date]) => date).sort();
+  const range = open.length > 0 ? { start: dayBoundsUtc(open[0]).start, end: dayBoundsUtc(open[open.length - 1]).end } : null;
+  const exclude = options.excludeBookingId ?? null;
+  const [holds, person] = range
+    ? await together(db, [() => loadStudioHolds(db, range, exclude), () => (service ? loadPersonTime(db, range, exclude, service) : null)])
+    : [new Map<string, TakenTime[]>(), null];
+  // Between two sessions the photographer keeps the gap the studios keep between bookings.
+  const personBuffer = Math.max(0, ...catalog.studios.map((studio) => studio.bufferMinutes));
 
-  const weekday = isoWeekday(date);
-  const days: StudioDay[] = catalog.studios.map((studio) => {
-    const hours = studio.hours[weekday];
-    return {
-      studioId: studio.id,
-      openMinute: hours ? hours.openMinute : null,
-      closeMinute: hours ? hours.closeMinute : null,
-      bufferMinutes: studio.bufferMinutes,
-      busy: holds
-        .filter((hold) => hold.studio_id === studio.id)
-        .map((hold) => ({
-          start: localMinuteOnFloor(new Date(hold.start_at), date),
-          end: localMinuteOn(new Date(hold.end_at), date),
-        }))
-        .filter((span) => span.end > span.start)
-        .concat(clockChange(date))
-        .sort((a, b) => a.start - b.start),
-    };
-  });
+  const loaded = new Map<string, DayAvailability>();
+  for (const [date, window] of windows) {
+    if (window.problem === "invalid_date") {
+      loaded.set(date, { date, dayType: "weekday", problem: window.problem, earliestStartMinute: 1440, days: [] });
+      continue;
+    }
+    const weekday = isoWeekday(date);
+    const days: StudioDay[] = catalog.studios.map((studio) => {
+      const hours = studio.hours[weekday];
+      return {
+        studioId: studio.id,
+        openMinute: hours ? hours.openMinute : null,
+        closeMinute: hours ? hours.closeMinute : null,
+        bufferMinutes: studio.bufferMinutes,
+        busy: busyOn(holds.get(studio.id) ?? [], date),
+      };
+    });
+    const worked = person?.hours.get(weekday);
+    const photographer: StudioDay | null = person
+      ? { studioId: person.id, openMinute: worked ? worked.openMinute : null, closeMinute: worked ? worked.closeMinute : null, bufferMinutes: personBuffer, busy: busyOn(person.taken, date), anyStart: true }
+      : null;
+    loaded.set(date, {
+      date,
+      dayType: dayTypeFor(catalog, date),
+      problem: window.problem,
+      earliestStartMinute: window.earliestStartMinute,
+      days,
+      ...(service && !window.problem ? { photographer } : {}),
+    });
+  }
+  return loaded;
+}
 
-  return {
-    date,
-    dayType: dayTypeFor(catalog, date),
-    problem: window.problem,
-    earliestStartMinute: window.earliestStartMinute,
-    days,
-    ...(service && !window.problem ? { photographer: await loadPhotographerDay(db, catalog, date, exclude, service) } : {}),
-  };
+/** Opening hours and taken time for every active studio on one date. */
+export async function loadDayAvailability(db: DbLike, catalog: Catalog, date: string, now: Date, options: AvailabilityOptions = {}): Promise<DayAvailability> {
+  return (await loadDaysAvailability(db, catalog, [date], now, options)).get(date)!;
 }

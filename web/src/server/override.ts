@@ -1,15 +1,13 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { bookings, photographerHours, photographers, studioHolds } from "@/db/schema";
 import { queryRows, type DbLike } from "@/db/client";
+import { isBookingRef } from "@/lib/booking-ref";
 import { SERVICE_WORDS, type Service } from "@/lib/domain/services";
 import { isIsoDate, isoWeekday, minutesToLabel, weekdayName, type IsoDate } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
 import { sessionServiceOf } from "./availability";
 import { loadCatalog, type Catalog } from "./catalog";
 import { dayBoundsUtc, localDateOf, localMinuteOn, localMinuteOnFloor, localToUtc } from "./tz";
-
-// A booking's ref, as `isBookingRef` in bookings.ts reads it (bookings.ts imports this file).
-const isBookingRef = (value: string) => /^VS-[0-9A-Z]{6}$/.test(value);
 
 /**
  * An owner's override (the owner's answers of 2026-11-23: "Only admin may override", and "if owner==admin makes changes

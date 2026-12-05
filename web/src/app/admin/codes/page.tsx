@@ -8,7 +8,7 @@ import { durationLabel, studioToday } from "@/lib/domain/time";
 import { EMAIL_FIELD, PROMO_CODE_FIELD } from "@/lib/parse";
 import { BalanceCard } from "@/components/CodeBalanceCheck";
 import { listCodes } from "@/server/admin";
-import { isBookingRef } from "@/server/bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { normalizeCode } from "@/server/promos";
 import { studioCodeCheck, type StudioCodeCheck } from "@/server/code-balance";
 import { requireOwner } from "@/server/session";

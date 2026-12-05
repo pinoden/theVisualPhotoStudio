@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt } from "drizzle-orm";
 import { SERVICE_WORDS, sessionsOf, type Service } from "@/lib/domain/services";
 import type { DbLike } from "@/db/client";
 import { waitlistEntries } from "@/db/schema";
@@ -102,11 +102,24 @@ export async function joinWaitlist(db: DbLike, catalog: Catalog, input: Waitlist
   if (free.length > 0) {
     return { ok: false, code: "free_now", message: `A time that fits is free now: ${free.slice(0, 3).map(minutesToLabel).join(", ")}${free.length > 3 ? " and more" : ""}. Book it on this page.`, starts: free };
   }
-  const [held] = await db
-    .select({ n: sql<number>`count(*)::int` })
+  const waiting = await db
+    .select()
     .from(waitlistEntries)
     .where(and(eq(waitlistEntries.email, email), isNull(waitlistEntries.removedAt), isNull(waitlistEntries.notifiedAt), gte(waitlistEntries.day, studioToday(now))));
-  if (held.n >= MAX_PER_EMAIL) return { ok: false, code: "too_many", message: `You are already waiting for ${MAX_PER_EMAIL} times. We will email you when one opens up.` };
+  // Asked again for the place they hold: it is theirs already, and one email tells them when it opens (the tester's
+  // pass of 2026-12-05: joined twice, a client was emailed twice).
+  const same = waiting.find(
+    (entry) =>
+      entry.day === input.date &&
+      entry.photography === wanted.photography &&
+      entry.service === wanted.service &&
+      entry.durationMinutes === wanted.durationMinutes &&
+      entry.fromMinute === fromMinute &&
+      entry.toMinute === toMinute &&
+      [...entry.studioIds].sort().join() === [...studioIds].sort().join(),
+  );
+  if (same) return { ok: true, id: same.id };
+  if (waiting.length >= MAX_PER_EMAIL) return { ok: false, code: "too_many", message: `You are already waiting for ${MAX_PER_EMAIL} times. We will email you when one opens up.` };
   const [row] = await db
     .insert(waitlistEntries)
     .values({ ...wanted, day: input.date, firstName, lastName, email, createdAt: now })

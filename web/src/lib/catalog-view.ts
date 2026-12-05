@@ -36,7 +36,7 @@ export function catalogOnSale(catalog: Catalog, today: IsoDate | undefined): { s
  * How many extra guests a booking of these studios can take (`extraGuestsAllowed`), from the studios and the owners'
  * limits for studios booked together. The booking screen and the server ask the same.
  */
-export function extraGuestsFor(catalog: Pick<Catalog, "studios" | "settings">, studioIds: readonly string[]): number {
+export function extraGuestsFor(catalog: Pick<Catalog, "studios"> & { settings: Pick<Catalog["settings"], "twoStudioGuestLimit" | "threeStudioGuestLimit"> }, studioIds: readonly string[]): number {
   const chosen = catalog.studios.filter((studio) => studioIds.includes(studio.id));
   return extraGuestsAllowed(chosen, { 2: catalog.settings.twoStudioGuestLimit, 3: catalog.settings.threeStudioGuestLimit });
 }
@@ -182,7 +182,7 @@ const inWords = (n: number) => NUMBER_WORDS[n] ?? String(n);
  * number of studios the site offers, so it never speaks of more studios than can be booked, and asks the pricing
  * function what each number gets, as `multiStudioOffer` does. Empty when no discount is set or the site has one studio.
  */
-export function multiStudioSaving(catalog: Pick<Catalog, "settings" | "studios" | "bundlePrices">): string {
+export function multiStudioSaving(catalog: Pick<Catalog, "studios" | "bundlePrices"> & { settings: Pick<Catalog["settings"], "multiStudioPercent"> }): string {
   // Bundles with prices of their own are not a percentage off anything: `bundleOffer` speaks for them.
   if (catalog.bundlePrices.length > 0) return "";
   const table = catalog.settings.multiStudioPercent;

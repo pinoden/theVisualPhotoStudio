@@ -63,9 +63,16 @@ export async function openPostgres(url: string): Promise<{ db: Db; close: () => 
   return { db: db as unknown as Db, close: () => pool.end() };
 }
 
-/** A fresh, migrated, empty in-memory database. For tests. */
+/** Names the file of a migrated, empty database that a run of the unit tests made once (vitest.global-setup.ts). */
+export const MIGRATED_COPY = "PGLITE_MIGRATED_COPY";
+
+/**
+ * A fresh, migrated, empty in-memory database. For tests: a copy of the run's migrated one where there is one, which
+ * spares each test file the running of every migration, and migrated from nothing otherwise.
+ */
 export function createMemoryDb() {
-  return openPglite(undefined);
+  const copy = process.env[MIGRATED_COPY];
+  return openPglite(undefined, copy ? new Blob([readFileSync(copy)]) : undefined);
 }
 
 /** Apply pending migrations to the server named by DATABASE_URL. */

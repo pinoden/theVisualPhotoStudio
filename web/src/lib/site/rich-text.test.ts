@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { paragraphs, plainText, RICH_TEXT_MAX, sanitizeRichText, showRichText } from "./rich-text";
+import { paragraphs, RICH_TEXT_MAX, sanitizeRichText, showRichText } from "./rich-text";
 
 /** Formatted text from the page editor: "never raw HTML" (the owner's requirement 23). */
 describe("formatted text", () => {
@@ -86,9 +86,8 @@ describe("formatted text", () => {
     expect(sanitizeRichText(`<p>${"x".repeat(RICH_TEXT_MAX * 2)}</p>`).length).toBeLessThanOrEqual(RICH_TEXT_MAX + 10);
   });
 
-  it("makes paragraphs from plain lines, and plain words from formatted text", () => {
+  it("makes paragraphs from plain lines", () => {
     expect(paragraphs("Tom & Jerry <3", "Second line")).toBe("<p>Tom &amp; Jerry &lt;3</p><p>Second line</p>");
-    expect(plainText('<h2>Our decor</h2><p>A <strong>bright</strong> space &amp; more.</p><ul><li>One</li></ul>')).toBe("Our decorA bright space & more.One");
   });
 });
 

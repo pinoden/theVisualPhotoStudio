@@ -1,10 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { SERVICE_WORDS, sessionsOf, type Service } from "@/lib/domain/services";
 import { CATEGORY_HEADINGS, includedFor, specsOf } from "@/lib/equipment";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, type KeyboardEvent, type UIEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   availabilityGrid,
   combinedStarts,
@@ -14,20 +13,25 @@ import {
   studiosFreeAt,
   type SlotOptions,
 } from "@/lib/domain/availability";
-import { bundleOffer, extraGuestsFor, multiStudioSaving, shownLengths, studioCombinationError } from "@/lib/catalog-view";
+import { bundleOffer, extraGuestsFor, multiStudioSaving, studioCombinationError } from "@/lib/catalog-view";
+import { AddonChoice } from "./booking/AddonChoice";
+import { CardPanel } from "./booking/CardPanel";
+import { CodeField } from "./booking/CodeField";
+import { ContactFields } from "./booking/ContactFields";
+import { LengthChoice } from "./booking/LengthChoice";
+import { PoliciesForm, type FormAgreement, type FormQuestion } from "./booking/PoliciesForm";
+import { PriceEstimate, PriceSummary } from "./booking/PriceSummary";
+import { StudioChoice } from "./booking/StudioChoice";
+import { TimesPanel } from "./booking/TimesPanel";
 import { MonthCalendar } from "./MonthCalendar";
-import { WaitlistJoin } from "./WaitlistJoin";
 import {
   bookableDurations,
   offeredLength,
   bundleList,
   findPrice,
-  studioPriceLines,
   unpriced,
   formatCents,
-  promoMisfitText,
   quote,
-  taxLabel,
   taxRuleFor,
   type Quote,
 } from "@/lib/domain/pricing";
@@ -41,17 +45,16 @@ import {
   studioToday,
   type DayType,
 } from "@/lib/domain/time";
-import { EMAIL_FIELD, EMAIL_RULE, hasPhoneDigits } from "@/lib/parse";
+import { EMAIL_RULE, hasPhoneDigits } from "@/lib/parse";
 import { hintsSignedIn } from "@/lib/signed-in-hint";
 import { keptText, readKept, stepHash, stepOfHash, stepToShowAgain, type AppliedCode, type BookingMode, type BookingStep, type KeptBooking } from "@/lib/booking-progress";
 import { count, hoursInWords } from "@/lib/words";
 import type { DayAvailability } from "@/server/availability";
-import { agreementKey, initialsKey, initialsOf, policiesKey, type QuestionKind } from "@/lib/booking-form-keys";
+import { agreementKey, initialsKey, initialsOf, policiesKey } from "@/lib/booking-form-keys";
 import { bookingSale, listsOnSale, saleCodesWords, salesInForce, saleWords } from "@/lib/domain/sale";
 import { setupNote, setupsOn } from "@/lib/domain/setups";
-import type { Catalog } from "@/server/catalog";
+import type { ScreenCatalog } from "@/server/catalog";
 import type { OwnDetails } from "@/server/own-details";
-import { SalePrice } from "./SalePrice";
 import { buyerVerification, useCardForm } from "./square-card";
 import { FAKE_PAYMENT_LABEL, FAKE_PAYMENT_NOTE, FAKE_PAYMENT_TOKEN } from "@/lib/fake-payment"; // FAKE PAYMENT
 
@@ -86,9 +89,6 @@ function newRequestId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** "Studio Blanche or Studio Paris". */
-const orList = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`);
-
 /** Today's date is only known in the browser, on the studio's clock wherever the device is; the server renders without it. */
 const browserToday = () => studioToday();
 const subscribeNever = () => () => {};
@@ -102,48 +102,6 @@ const serverToday = () => "";
  */
 function loadPage(url: string): void {
   window.location.assign(url);
-}
-
-/**
- * The times offered are one stop of the keyboard, as a group of choices is: the keyboard-only booking of 2026-11-21
- * pressed Tab up to 40 times from a chosen time to "Next". Tab reaches one time (`timeStop`), the arrow keys move to
- * the next or the one before, as in a group of radio buttons, Home and End to the first and the last, and Enter or
- * Space chooses, as a click does.
- */
-function moveAmongTimes(event: KeyboardEvent<HTMLDivElement>): void {
-  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
-  const at = buttons.indexOf(event.target as HTMLButtonElement);
-  if (at < 0) return;
-  const moves: Record<string, number> = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 };
-  if (!Object.hasOwn(moves, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
-  event.preventDefault();
-  buttons[Math.min(Math.max(moves[event.key], 0), buttons.length - 1)].focus();
-}
-
-/**
- * The part of the day a start time falls in, for the headings between the start times when a day has many: Morning
- * before noon, Afternoon to 5 PM, Evening after, as a phone's clock and calendar apps group times.
- */
-function partOfDay(minute: number): "Morning" | "Afternoon" | "Evening" {
-  return minute < 12 * 60 ? "Morning" : minute < 17 * 60 ? "Afternoon" : "Evening";
-}
-
-/** A question of the intake form, as the booking page asks it (`/api/checkout-forms`). */
-interface FormQuestion {
-  id: string;
-  label: string;
-  help: string;
-  kind: QuestionKind;
-  options: string[];
-  required: boolean;
-}
-
-/** An agreement beside the studio policies, as published (`/api/checkout-forms`). */
-interface FormAgreement {
-  versionId: string;
-  number: number;
-  title: string;
-  body: string;
 }
 
 /** The studio policies a client reads and accepts at checkout: the website's Policies page as published, and its version. */
@@ -214,7 +172,7 @@ function useKeptBooking(storageKey: string): KeptBooking | null | undefined {
 }
 
 interface BookingFlowProps {
-  catalog: Catalog;
+  catalog: ScreenCatalog;
   /**
    * The studio policies of the policies step (the owner's brief of 2026-11-22, item 6), drawn by the booking page from
    * the website's Policies page. Null when the site has none published: the step then shows only the agreements.
@@ -293,8 +251,6 @@ function BookingWizard({
   const date = isIsoDate(dateInput) ? dateInput : "";
   const [durationChoice, setDuration] = useState(() => (kept ? kept.duration : Number(searchParams.get("duration")) || 0));
   const [start, setStart] = useState<number | null>(kept?.start ?? null);
-  /** The time the keyboard last reached: the times' one Tab stop (`moveAmongTimes`). */
-  const [timeFocus, setTimeFocus] = useState<number | null>(null);
   /** How many of each add-on: 1 for one ticked, more for one taken in a quantity (an extra guest). */
   const [addonCounts, setAddonCounts] = useState<Record<string, number>>(() =>
     // An add-on the owners took away since is not brought back.
@@ -320,7 +276,6 @@ function BookingWizard({
   const [initialed, setInitialed] = useState<Record<string, { initials: string; words: string }>>({});
   /** Whether the client has scrolled to the end of the policies: the agreement can be ticked only then. */
   const [readToEnd, setReadToEnd] = useState(false);
-  const policiesBox = useRef<HTMLDivElement>(null);
   /** How many of each prop are free at the chosen time (the owner's admin brief of 2026-11-22, item 10), for `key`. */
   const [propsFreeNow, setPropsFreeNow] = useState<{ key: string; free: Record<string, number>; away: string[] } | null>(null);
   const [codeInput, setCodeInput] = useState(kept?.codeInput ?? "");
@@ -464,17 +419,8 @@ function BookingWizard({
 
   /** The chosen studios' own price list together, when the owners gave them one: the same on every day. */
   const together = useMemo(() => (photography ? [] : bundleList(studioIds, bundlePrices)), [photography, studioIds, bundlePrices]);
-  /**
-   * The owners' first lengths as buttons, and the rest behind "More" (the owner, 2026-11-25: "remove 5 hours so 1, 2, 3,
-   * 4, 6 more"): `shownLengths`.
-   */
-  const firstShown = catalog.settings.shownLengthsMinutes;
-  const { shown: shownDurations, more: moreDurations } = useMemo(() => shownLengths(durations, firstShown), [durations, firstShown]);
   /** A chosen duration stops counting once the current selection no longer offers it. */
   const duration = durations.includes(durationChoice) ? durationChoice : 0;
-  /** A length chosen from behind "More" keeps them shown. */
-  const moreChosen = moreDurations.includes(duration);
-  const moreOpen = moreLengths || moreChosen;
   const shownDays = monthDays && monthDays.key === monthKeyOf(month, duration) ? monthDays.days : null;
   const session = photography ? (packages.find((p) => p.durationMinutes === duration) ?? null) : null;
 
@@ -530,9 +476,6 @@ function BookingWizard({
     const close = Math.min(...days.map((day) => day!.closeMinute!));
     return close - open >= duration ? { open, close } : null;
   })();
-  // The times' one Tab stop: the time the keyboard last reached, else the chosen one, else the first.
-  const timeStop =
-    timeFocus !== null && offeredTimes.includes(timeFocus) ? timeFocus : start !== null && offeredTimes.includes(start) ? start : (offeredTimes[0] ?? null);
 
   const freeAtStart = useMemo(
     () => (grid && start !== null ? studiosFreeAt(grid, start) : []),
@@ -542,7 +485,6 @@ function BookingWizard({
   const availableAddons = catalog.addons.filter((a) => a.studioId === null || studioIds.includes(a.studioId));
   // Extra guests these studios can take: each studio's own, and the owners' limit for studios booked together.
   const guestsAllowed = extraGuestsFor(catalog, studioIds);
-  /** The most of an add-on this booking can take. */
   /** The time the props' free counts were read for. */
   const propsKey = `${date}|${start}|${duration}`;
   /** How many of a prop are free at the chosen time; undefined for an add-on with no limit, or before they are read. */
@@ -551,78 +493,27 @@ function BookingWizard({
   const awayOf = (addonId: string) => propsFreeNow !== null && propsFreeNow.key === propsKey && propsFreeNow.away.includes(addonId);
   /** Why a prop cannot be taken, or fewer of it, at the chosen time. */
   const takenText = (addonId: string) => (awayOf(addonId) ? "Not available on this day." : "Already reserved at this time.");
+  /** The most of an add-on this booking can take. */
   const mostOf = (addon: (typeof catalog.addons)[number]) =>
     Math.min(addon.kind === "people" ? Math.min(addon.maxQuantity, guestsAllowed) : addon.maxQuantity, freeOf(addon.id) ?? Number.POSITIVE_INFINITY);
   // Equipment (questions 155 and 156): what comes with these studios, what can be reserved, and the add-ons as before.
   const includedHere = includedFor(catalog.equipment ?? [], studioIds);
   const equipmentHere = availableAddons.filter((addon) => addon.category !== null);
   const plainAddons = availableAddons.filter((addon) => addon.category === null);
-  const priceText = (addon: (typeof catalog.addons)[number], each: boolean) =>
-    addon.category === "complimentary" ? "Complimentary" : `${formatCents(addon.priceCents)}${each ? " each" : ""}`;
-  const addonRow = (addon: (typeof catalog.addons)[number]) =>
-addon.maxQuantity > 1 ? (
-                  // Taken in a quantity: how many, from none to what this booking can take.
-                  <div className="addon-row addon-quantity" key={addon.id}>
-                    <select
-                      id={`addon-${addon.id}`}
-                      className="form-control addon-count"
-                      value={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon))}
-                      disabled={mostOf(addon) === 0}
-                      aria-describedby={`addon-${addon.id}-limit`}
-                      onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: Number(event.target.value) }))}
-                    >
-                      {Array.from({ length: mostOf(addon) + 1 }, (_, n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                    {addon.picture ? <AddonPicture picture={addon.picture} /> : addon.category && <span className="addon-picture addon-picture-blank" aria-hidden="true" />}
-                    <span className="addon-text">
-                      <span className="addon-head">
-                        <label htmlFor={`addon-${addon.id}`}>
-                          <strong>{addon.name}</strong>
-                        </label>
-                        <span className="addon-price">{priceText(addon, true)}</span>
-                      </span>
-                      {specsOf(addon) && <span className="addon-description addon-specs">{specsOf(addon)}</span>}
-                    {addon.description && <span className="addon-description">{addon.description}</span>}
-                      <span className="addon-description" id={`addon-${addon.id}-limit`}>
-                        {freeOf(addon.id) !== undefined && freeOf(addon.id)! < addon.maxQuantity
-                          ? freeOf(addon.id) === 0
-                            ? takenText(addon.id)
-                            : `Up to ${freeOf(addon.id)}: the others are reserved at this time.`
-                          : addon.kind !== "people"
-                          ? `Up to ${addon.maxQuantity}.`
-                          : guestsAllowed > 0
-                            ? `Up to ${count(guestsAllowed, "extra guest")} with ${studioIds.length > 1 ? "these studios" : "this studio"}.`
-                            : studioIds.length > 1
-                              ? `No extra guests with these studios together: ${count(studioIds.length === 2 ? settings.twoStudioGuestLimit : settings.threeStudioGuestLimit, "guest")} at most in all, and their prices include that many.`
-                              : "No extra guests with this studio."}
-                      </span>
-                    </span>
-                  </div>
-                ) : (
-                <label className="addon-row" key={addon.id}>
-                  <input
-                    type="checkbox"
-                    checked={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon)) > 0}
-                    disabled={mostOf(addon) === 0}
-                    onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: event.target.checked ? 1 : 0 }))}
-                  />
-                  {addon.picture ? <AddonPicture picture={addon.picture} /> : addon.category && <span className="addon-picture addon-picture-blank" aria-hidden="true" />}
-                  {/* The name and its price on one line, which puts the price under the name when both do not fit; the description below. */}
-                  <span className="addon-text">
-                    <span className="addon-head">
-                      <strong>{addon.name}</strong>
-                      <span className="addon-price">{priceText(addon, false)}</span>
-                    </span>
-                    {specsOf(addon) && <span className="addon-description addon-specs">{specsOf(addon)}</span>}
-                    {addon.description && <span className="addon-description">{addon.description}</span>}
-                    {freeOf(addon.id) === 0 && <span className="addon-description addon-taken">{takenText(addon.id)}</span>}
-                  </span>
-                </label>
-                );
+  const addonRow = (addon: (typeof catalog.addons)[number]) => (
+    <AddonChoice
+      key={addon.id}
+      addon={addon}
+      chosen={addonCounts[addon.id] ?? 0}
+      most={mostOf(addon)}
+      free={freeOf(addon.id)}
+      takenText={takenText(addon.id)}
+      guestsAllowed={guestsAllowed}
+      studioCount={studioIds.length}
+      settings={settings}
+      onCount={(many) => setAddonCounts((current) => ({ ...current, [addon.id]: many }))}
+    />
+  );
   const studioOffer = multiStudioSaving(catalog) || bundleOffer(catalog);
   const combinationError = studioCombinationError(catalog.studios, studioIds);
 
@@ -815,11 +706,6 @@ addon.maxQuantity > 1 ? (
     }
   }
 
-  /** Whether the policies box is read to its end, or so short that there is nothing to scroll. */
-  function noticeEnd(box: HTMLDivElement | null) {
-    if (box && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) setReadToEnd(true);
-  }
-
   function showMonth(next: string) {
     setShownMonth(next);
     void fetchMonth(next, duration);
@@ -970,8 +856,6 @@ addon.maxQuantity > 1 ? (
 
   function chooseStart(minute: number) {
     setStart(minute);
-    // The time chosen becomes the times' Tab stop: Safari gives a clicked button no focus of its own.
-    setTimeFocus(minute);
     if (mode === "time") setStudioIds([]);
   }
 
@@ -1186,125 +1070,23 @@ addon.maxQuantity > 1 ? (
 
   // ── Pieces of UI ───────────────────────────────────────────────────────────
 
-  // Studios with one price together are one line (`studioPriceLines`).
-  const studioLines = price ? studioPriceLines(price.studioLines.map((line) => ({ name: studioName(line.studioId), priceCents: line.priceCents })), price.multiStudioDiscountCents) : [];
-  // Under a sale, the same lines at the usual prices, to cross out beside them.
-  const usualLines = price?.usualStudioLines
-    ? studioPriceLines(price.usualStudioLines.map((line) => ({ name: studioName(line.studioId), priceCents: line.priceCents })), price.multiStudioDiscountCents)
-    : null;
-
-  /** The sales tax, where the owners charge one: a line of its own, as the prices leave it out. */
-  const taxLine = price && price.taxCents > 0 && (
-    <div className="price-row price-tax">
-      <span>{taxLabel(price.taxBasisPoints)}</span>
-      <span>{formatCents(price.taxCents)}</span>
-    </div>
-  );
-  const codeLine = price && promo && price.promoDiscountCents > 0 && (
-    <div className="price-row price-discount">
-      <span>
-        {promo.kind === "percent"
-          ? `Code ${promo.code} (${promo.value}% off ${photography ? "session" : "rental"})`
-          : promo.kind === "free_hour"
-            ? `Free hour, code ${promo.code}`
-            : promo.source === "reschedule" || promo.source === undefined
-              ? `Reschedule code ${promo.code}`
-              : `Studio credit, code ${promo.code}`}
-      </span>
-      <span>{formatCents(-price.promoDiscountCents)}</span>
-    </div>
-  );
-
   const summary = price && start !== null && (
-    <div className="price-summary">
-      <div className="price-row">
-        <span>When</span>
-        <span>
-          {longDateLabel(date)}, {minutesToLabel(start)} - {minutesToLabel(start + duration)}
-        </span>
-      </div>
-      {studioLines.map((line, index) => (
-        <div className="price-row" key={line.name}>
-          <span>
-            {session && `${words.Session}, `}
-            {line.name}, {durationLabel(duration)}
-            {session && (
-              <>
-                <br />
-                <small>Studio included. {session.includes}.</small>
-              </>
-            )}
-          </span>
-          <span>
-            <SalePrice cents={line.priceCents} usual={usualLines?.[index]?.priceCents} />
-          </span>
-        </div>
-      ))}
-      {price.saleCents !== undefined && ownSale && (
-        <div className="price-row price-sale-note">
-          <span>
-            {ownSale.name}: {formatCents(price.saleCents)} off the usual price
-          </span>
-        </div>
-      )}
-      {price.multiStudioDiscountCents > 0 && (
-        <div className="price-row price-discount">
-          <span>Multi-studio discount ({price.multiStudioPercent}%)</span>
-          <span>{formatCents(-price.multiStudioDiscountCents)}</span>
-        </div>
-      )}
-      {price.addonLines.map((line) => (
-        <div className="price-row" key={line.addonId}>
-          <span>
-            {line.name}
-            {line.quantity > 1 ? ` × ${line.quantity}` : ""}
-          </span>
-          <span>{line.totalCents === 0 ? "Complimentary" : formatCents(line.totalCents)}</span>
-        </div>
-      ))}
-      {/* A discount comes off before the tax. Credit is money paid before: it pays the total, tax included. */}
-      {promo?.kind !== "amount" && codeLine}
-      {member && price.membershipCents > 0 && (
-        <div className="price-row price-discount">
-          <span>
-            Membership hours, code {member.code} ({durationLabel(price.membershipMinutes)})
-          </span>
-          <span>{formatCents(-price.membershipCents)}</span>
-        </div>
-      )}
-      {taxLine}
-      {promo?.kind === "amount" && codeLine}
-      <div className="price-row total">
-        <span>{promo || member ? "To pay" : "Total"}</span>
-        <span>{formatCents(price.totalCents)}</span>
-      </div>
-      {session && (
-        <p style={{ fontSize: ".8rem", margin: ".75rem 0 0" }}>
-          A {words.session} is refunded when it is cancelled {hoursInWords(settings.photoRefundWindowHours)} or more
-          before it starts{settings.refundFeePercent > 0 ? `, less the ${settings.refundFeePercent}% payment processing fee` : ""}.
-        </p>
-      )}
-      {/* A sale and a discount code are not combined (the owner, 2026-11-28): the one that leaves less to pay is used. */}
-      {promo && price.saleSetAside && ownSale && (
-        <p className="price-sale-note" role="status" style={{ margin: ".75rem 0 0" }}>
-          Code {promo.code} takes more off than the {ownSale.name} price would, so the code is used and the usual prices are shown: a discount code is not used on top of a
-          sale&rsquo;s price.
-        </p>
-      )}
-      {promo && price.promoMisfit && (
-        <p className="field-error" role="status" style={{ margin: ".75rem 0 0" }}>
-          {promoMisfitText(price.promoMisfit, promo, date ? { date, special: date in catalog.specialDates } : null)} Code {promo.code} is not used on this booking and stays yours.
-        </p>
-      )}
-      {memberApplied && !member && (
-        <p className="field-error" role="status" style={{ margin: ".75rem 0 0" }}>
-          {photography
-            ? `Membership hours are for studio rentals: they cannot pay for a ${words.session}.`
-            : `The hours of membership ${memberApplied.code} are for ${orList(memberApplied.membership!.studioNames)}: they cannot pay for these studios.`}{" "}
-          They are not used on this booking and stay yours.
-        </p>
-      )}
-    </div>
+    <PriceSummary
+      price={price}
+      date={date}
+      start={start}
+      duration={duration}
+      studioName={studioName}
+      session={session}
+      words={words}
+      photography={photography}
+      ownSale={ownSale}
+      promo={promo}
+      member={member}
+      memberApplied={memberApplied}
+      settings={settings}
+      special={date in catalog.specialDates}
+    />
   );
 
   const actions = (nextLabel?: string) => (
@@ -1347,155 +1129,47 @@ addon.maxQuantity > 1 ? (
       />
     </div>
   );
-  const lengthChoice = photography ? (
-    <div className="form-group">
-      <span className="form-label">Session</span>
-      <div className="package-list">
-        {packages.map((pack) => (
-          <button
-            type="button"
-            key={pack.id}
-            className={`package-btn${duration === pack.durationMinutes ? " selected" : ""}`}
-            aria-pressed={duration === pack.durationMinutes}
-            onClick={() => chooseDuration(pack.durationMinutes)}
-          >
-            <strong>
-              {durationLabel(pack.durationMinutes)} · {formatCents(pack.priceCents)}
-            </strong>
-            <span>Studio included. {pack.includes}.</span>
-          </button>
-        ))}
-        {packages.length === 0 && <p style={{ fontSize: ".85rem" }}>No sessions are offered in this studio.</p>}
-      </div>
-      {service === "photography" && (
-        <p style={{ fontSize: ".8rem", margin: ".75rem 0 0" }}>
-          Every session is shot on a professional camera by our in-house photographer. Your edited images are delivered
-          within 7 to 14 days.
-        </p>
-      )}
-    </div>
-  ) : (
-    <div className="form-group">
-      <span className="form-label">Duration</span>
-      <div className="duration-grid">
-        {/* With "More" open, every length in order, the shortest first: not the first ones and then the rest. */}
-        {(moreOpen ? durations : shownDurations).map((minutes) => (
-          <button
-            type="button"
-            key={minutes}
-            className={`duration-btn${duration === minutes ? " selected" : ""}`}
-            aria-pressed={duration === minutes}
-            onClick={() => chooseDuration(minutes)}
-          >
-            {durationLabel(minutes).replace(" hours", " hr").replace(" hour", " hr").replace(/ minutes?/, " min")}
-          </button>
-        ))}
-        {moreDurations.length > 0 && !moreChosen && (
-          <button type="button" className="duration-btn duration-more" aria-expanded={moreOpen} onClick={() => setMoreLengths(!moreOpen)}>
-            {moreOpen ? "Fewer" : "More"}
-          </button>
-        )}
-        {durations.length === 0 && <p style={{ fontSize: ".85rem" }}>No durations are offered for this selection.</p>}
-      </div>
-    </div>
+  const lengthChoice = (
+    <LengthChoice
+      photography={photography}
+      service={service}
+      packages={packages}
+      durations={durations}
+      firstShown={catalog.settings.shownLengthsMinutes}
+      open={moreLengths}
+      duration={duration}
+      onChoose={chooseDuration}
+      onMore={setMoreLengths}
+    />
   );
 
-  /**
-   * The start times of the day chosen, on the date step (the owner's brief of 2026-11-24, item 3): beside the calendar on
-   * a computer, below it on a phone; choosing another day shows its times here at once.
-   */
   // A seasonal decor setup in a studio chosen, on the day chosen (question 101): the client knows before choosing a time.
   const setupNotes = date
     ? setupsOn(catalog.setups ?? [], studioIds, date).map((setup) => setupNote(setup, catalog.studios.find((studio) => studio.id === setup.studioId)?.name ?? "the studio"))
     : [];
-  // Headings for the parts of the day only when the times are many and run over more than one part.
-  const timesInParts = offeredTimes.length > 8 && new Set(offeredTimes.map(partOfDay)).size > 1;
   const timesPanel = (
-    <section className="form-group when-times" aria-labelledby="when-times-title" aria-busy={loadingSlots || undefined}>
-      <span className="form-label" id="when-times-title">
-        {date ? `Start times, ${longDateLabel(date)}` : "Start times"}
-      </span>
-      {setupNotes.map((note) => (
-        <p key={note} className="notice setup-notice">
-          {note}
-        </p>
-      ))}
-      {!date ? (
-        <p className="month-cal-wait">{mode === "studio" ? "Choose a day to see its start times." : "Choose a date to see its start times."}</p>
-      ) : today && date < today ? (
-        <div className="notice">That date has already passed.</div>
-      ) : duration <= 0 ? (
-        <p className="month-cal-wait">Choose {photography ? "a session" : "a duration"} to see the start times.</p>
-      ) : (
-        <>
-          {loadingSlots && (
-            <div style={{ textAlign: "center", padding: "1.5rem" }}>
-              <div className="spinner" />
-              <p style={{ marginTop: "1rem", fontSize: ".9rem" }}>Checking availability…</p>
-            </div>
-          )}
-          {!loadingSlots && availability && (
-            <>
-              <div className="time-slots" role="group" aria-label="Start times" onKeyDown={moveAmongTimes}>
-                {offeredTimes.map((minute, at) => {
-                  const freeCount = mode === "time" && grid ? studiosFreeAt(grid, minute).length : 0;
-                  // A heading where a new part of the day begins, on a day long enough to need them.
-                  const part = partOfDay(minute);
-                  const heading = timesInParts && (at === 0 || partOfDay(offeredTimes[at - 1]) !== part);
-                  return (
-                    <Fragment key={minute}>
-                    {heading && <span className="time-part">{part}</span>}
-                    <button
-                      type="button"
-                      className={`time-slot-btn${start === minute ? " selected" : ""}`}
-                      aria-pressed={start === minute}
-                      tabIndex={minute === timeStop ? 0 : -1}
-                      onFocus={() => setTimeFocus(minute)}
-                      onClick={() => chooseStart(minute)}
-                    >
-                      {minutesToLabel(minute)}
-                      {mode === "time" && (
-                        <small>
-                          {freeCount} {freeCount === 1 ? "studio" : "studios"} free
-                        </small>
-                      )}
-                    </button>
-                    </Fragment>
-                  );
-                })}
-              </div>
-              {offeredTimes.length === 0 && (
-                <div className="notice" style={{ textAlign: "center" }}>
-                  {availability.problem === "past"
-                    ? "That date has already passed."
-                    : availability.problem === "too_far"
-                      ? `Bookings open ${count(settings.maxAdvanceDays, "day")} ahead.`
-                      : firstDate && date < firstDate
-                        ? `${photography ? `${words.Session}s` : "Bookings"} are made at least ${noticeWords} ahead. Please choose a later date.`
-                        : mode === "studio" && studioIds.length > 1
-                          ? "These studios are not free together on this date. Try another day, or fewer studios."
-                          : "No times are available on this date. Please try another day."}
-                </div>
-              )}
-            </>
-          )}
-          {/* Outside the times, which are read again while it stays: it keeps what it says when they reload. */}
-          {waitlistHours && (
-            <WaitlistJoin
-              key={`${studioIds.join(",")}|${date}|${duration}`}
-              studioIds={studioIds}
-              photography={photography}
-              service={service}
-              durationMinutes={duration}
-              date={date}
-              openMinute={waitlistHours.open}
-              closeMinute={waitlistHours.close}
-              onFreeNow={() => void fetchAvailability(date)}
-            />
-          )}
-        </>
-      )}
-    </section>
+    <TimesPanel
+      mode={mode}
+      photography={photography}
+      service={service}
+      words={words}
+      studioIds={studioIds}
+      date={date}
+      today={today}
+      duration={duration}
+      start={start}
+      setupNotes={setupNotes}
+      loading={loadingSlots}
+      availability={availability}
+      times={offeredTimes}
+      grid={grid}
+      firstDate={firstDate}
+      noticeWords={noticeWords}
+      maxAdvanceDays={settings.maxAdvanceDays}
+      waitlistHours={waitlistHours}
+      onChoose={chooseStart}
+      onFreeNow={() => void fetchAvailability(date)}
+    />
   );
 
   return (
@@ -1561,71 +1235,21 @@ addon.maxQuantity > 1 ? (
                 : "Choose one studio or a bundle for the same time."}
           </p>
           {mode === "time" && loadingSlots && <p>Checking availability…</p>}
-          <div className="studio-selector">
-            {catalog.studios.map((studio) => {
-              const sessions = photography ? sessionsOf(catalog.photoPackages, service).filter((p) => p.studioId === studio.id) : [];
-              const unavailable = photography ? sessions.length === 0 : mode === "time" && !freeAtStart.includes(studio.id);
-              const cents = photography
-                ? sessions.length > 0
-                  ? Math.min(...sessions.map((p) => p.priceCents))
-                  : null
-                : mode === "time"
-                  ? findPrice(studio.id, dayType, duration, saleRules)
-                  : findPrice(studio.id, "weekday", 60, saleRules);
-              // What it costs without the sale, to cross out.
-              const usual = photography ? null : mode === "time" ? findPrice(studio.id, dayType, duration, rules) : findPrice(studio.id, "weekday", 60, rules);
-              return (
-                <label className={`studio-option${unavailable ? " disabled" : ""}`} key={studio.id}>
-                  <input
-                    type={photography ? "radio" : "checkbox"}
-                    name={photography ? "session-studio" : undefined}
-                    checked={studioIds.includes(studio.id)}
-                    disabled={unavailable}
-                    onChange={() => toggleStudio(studio.id)}
-                  />
-                  <div className="studio-option-card">
-                    {studio.photos[0] && (
-                      // The studio's cover (the first of its photos), so that a client recognises it at a glance.
-                      <Image
-                        className="studio-option-picture"
-                        src={studio.photos[0].url}
-                        width={studio.photos[0].width}
-                        height={studio.photos[0].height}
-                        alt=""
-                        sizes="(min-width: 700px) 260px, 96px"
-                      />
-                    )}
-                    <div className="studio-option-text">
-                    <div className="studio-check-mark">✓</div>
-                    <h4>{studio.name}</h4>
-                    <p style={{ fontSize: ".82rem", margin: ".35rem 0 .6rem" }}>{studio.tagline}</p>
-                    <div className="studio-option-rate">
-                      {photography
-                        ? cents === null
-                          ? "No sessions in this studio"
-                          : `Sessions from ${formatCents(cents)}`
-                        : unavailable
-                          ? "Not available at this time"
-                          : cents === null
-                            ? mode === "time" && pricedStudioIds.includes(studio.id)
-                              ? `For ${durationLabel(duration)}, in a bundle only`
-                              : ""
-                            : mode === "time" ? (
-                              <>
-                                <SalePrice cents={cents} usual={usual} /> for {durationLabel(duration)}
-                              </>
-                            ) : (
-                              <>
-                                From <SalePrice cents={cents} usual={usual} /> / hour
-                              </>
-                            )}
-                    </div>
-                    </div>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
+          <StudioChoice
+            studios={catalog.studios}
+            packages={catalog.photoPackages}
+            photography={photography}
+            service={service}
+            mode={mode}
+            chosen={studioIds}
+            freeAtStart={freeAtStart}
+            pricedStudioIds={pricedStudioIds}
+            dayType={dayType}
+            duration={duration}
+            rules={rules}
+            saleRules={saleRules}
+            onToggle={toggleStudio}
+          />
           {!photography && together.length > 0 && price && mode === "time" ? (
             <p style={{ fontSize: ".85rem" }} role="status">
               {chosenNames} together: {formatCents(price.studiosSubtotalCents)} for {durationLabel(duration)}.
@@ -1675,30 +1299,8 @@ addon.maxQuantity > 1 ? (
             </>
           )}
           {mode === "studio" && price && (
-            <div className="price-summary">
-              {studioLines.map((line) => (
-                <div className="price-row" key={line.name}>
-                  <span>
-                    {session && `${words.Session}, `}
-                    {line.name}, {durationLabel(duration)}
-                    {/* A bundle's own prices are the same on every day. */}
-                    {date && !session && together.length === 0 ? ` (${dayType})` : ""}
-                  </span>
-                  <span>{formatCents(line.priceCents)}</span>
-                </div>
-              ))}
-              {price.multiStudioDiscountCents > 0 && (
-                <div className="price-row price-discount">
-                  <span>Multi-studio discount ({price.multiStudioPercent}%)</span>
-                  <span>{formatCents(-price.multiStudioDiscountCents)}</span>
-                </div>
-              )}
-              {taxLine}
-              <div className="price-row total">
-                <span>Estimated total</span>
-                <span>{formatCents(price.totalCents)}</span>
-              </div>
-            </div>
+            // A bundle's own prices are the same on every day: the kind of day is said where the price depends on it.
+            <PriceEstimate price={price} duration={duration} studioName={studioName} session={session} words={words} dayType={date && together.length === 0 ? dayType : null} />
           )}
           {actions(nextLabelFor("when"))}
         </div>
@@ -1708,61 +1310,7 @@ addon.maxQuantity > 1 ? (
       {step === "details" && (
         <div className="wizard-panel active">
           <h3 tabIndex={-1} style={{ fontSize: "1.6rem", marginBottom: "1rem" }}>Your details</h3>
-          <div className="form-grid">
-            <div className="form-group">
-              <label className="form-label" htmlFor="customer-name">
-                Full name *
-              </label>
-              <input
-                id="customer-name"
-                className="form-control"
-                autoComplete="name"
-                maxLength={120}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="customer-email">
-                Email address *
-              </label>
-              <input
-                id="customer-email"
-                {...EMAIL_FIELD}
-                className="form-control"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="customer-phone">
-                Phone number *
-              </label>
-              <input
-                id="customer-phone"
-                type="tel"
-                className="form-control"
-                autoComplete="tel"
-                maxLength={40}
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-              />
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="customer-notes">
-              Notes / studio items you would like to use
-            </label>
-            <textarea
-              id="customer-notes"
-              className="form-control"
-              rows={3}
-              maxLength={2000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </div>
+          <ContactFields name={name} email={email} phone={phone} notes={notes} onName={setName} onEmail={setEmail} onPhone={setPhone} onNotes={setNotes} />
 
           {includedHere.length > 0 && (
             <div className="price-summary equipment-included">
@@ -1803,61 +1351,21 @@ addon.maxQuantity > 1 ? (
             </div>
           )}
 
-          <div className="price-summary">
-            <label className="form-label" htmlFor="promo-code">
-              Have a code?
-            </label>
-            {current ? (
-              <div className="price-row">
-                <span>
-                  Code <strong>{current.code}</strong> applied.
-                  {member && price && price.membershipMinutes < duration && (
-                    <>
-                      {" "}
-                      It has {durationLabel(member.membership!.minutesLeft)} left: the rest of the time is paid.
-                    </>
-                  )}
-                </span>
-                <button type="button" className="link-button" onClick={() => setApplied(null)}>
-                  Remove
-                </button>
-              </div>
-            ) : (
-              <div className="code-row">
-                <input
-                  id="promo-code"
-                  className="form-control"
-                  placeholder={photography ? (service === "photography" ? "Photography code" : "Session code") : "Discount, reward, credit or membership code"}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  value={codeInput}
-                  onChange={(event) => setCodeInput(event.target.value)}
-                  // Enter does what "Apply" does: a code typed and entered is not left unchecked.
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter") return;
-                    event.preventDefault();
-                    void applyCode();
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={applyCode}
-                  disabled={checkingCode || codeInput.trim() === ""}
-                >
-                  {checkingCode ? "Checking…" : "Apply"}
-                </button>
-              </div>
-            )}
-            {codeError && (
-              <p className="field-error" role="alert">
-                {codeError}
-              </p>
-            )}
-            {applied && !current && (
-              <p className="field-error">The code was removed because the email address changed. Apply it again.</p>
-            )}
-          </div>
+          <CodeField
+            current={current}
+            applied={applied}
+            member={member}
+            price={price}
+            duration={duration}
+            photography={photography}
+            service={service}
+            input={codeInput}
+            checking={checkingCode}
+            error={codeError}
+            onInput={setCodeInput}
+            onApply={() => void applyCode()}
+            onRemove={() => setApplied(null)}
+          />
 
           {summary}
           {actions(nextLabelFor("details"))}
@@ -1875,92 +1383,29 @@ addon.maxQuantity > 1 ? (
               <div className="spinner" />
             </div>
           ) : (
-            <>
-              {forms.questions.length > statements.length && (
-                <fieldset className="intake-form">
-                  <legend>A few questions</legend>
-                  {forms.questions.filter((question) => question.kind !== "initials").map((question) => (
-                    <IntakeField
-                      key={question.id}
-                      question={question}
-                      value={answers[question.id]}
-                      onChange={(value) => {
-                        setAnswers((current) => ({ ...current, [question.id]: value }));
-                        setError("");
-                      }}
-                    />
-                  ))}
-                </fieldset>
-              )}
-              <p className="text-muted" style={{ marginBottom: ".5rem" }}>
-                Please read the studio policies and booking terms to the end.
-              </p>
-              <div
-                className="policies-box"
-                ref={(box) => {
-                  policiesBox.current = box;
-                  noticeEnd(box);
-                }}
-                onScroll={(event: UIEvent<HTMLDivElement>) => noticeEnd(event.currentTarget)}
-                tabIndex={0}
-                role="region"
-                aria-label="Studio policies and booking terms"
-              >
-                {policies && <div className="rich-text" dangerouslySetInnerHTML={{ __html: policies.html }} />}
-                {forms.agreements.map((agreement) => (
-                  <section key={agreement.versionId} className="policies-agreement">
-                    <h4>{agreement.title}</h4>
-                    {agreement.body.split(/\n{2,}/).map((paragraph, index) => (
-                      <p key={index}>{paragraph}</p>
-                    ))}
-                  </section>
-                ))}
-              </div>
-              {statements.length > 0 && (
-                <fieldset className="initials-form">
-                  <legend>Please add your initials</legend>
-                  <p className="initials-hint">
-                    One click beside each statement adds your initials{initials && <>, <strong>{initials}</strong></>}, taken from the full name you gave.
-                  </p>
-                  {statements.map((statement) => {
-                    const done = isInitialed(statement);
-                    return (
-                      <label key={statement.id} className={`initials-item${done ? " initialed" : ""}`}>
-                        <input
-                          type="checkbox"
-                          checked={done}
-                          onChange={(event) => {
-                            setInitialed((current) => ({ ...current, [statement.id]: { initials: event.target.checked ? initials : "", words: statement.label } }));
-                            setError("");
-                          }}
-                        />
-                        {/* The box is the tick box as it looks: what it says is the box's own state. */}
-                        <span className="initials-box" aria-hidden="true">
-                          {done ? initials : "Initial"}
-                        </span>
-                        <span>
-                          {statement.label}
-                          {statement.help && <span className="intake-help">{statement.help}</span>}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              )}
-              <label className={`policies-agree${readToEnd ? "" : " policies-agree-locked"}`}>
-                <input
-                  type="checkbox"
-                  checked={terms}
-                  disabled={!readToEnd}
-                  onChange={(event) => {
-                    setTerms(event.target.checked);
-                    setError(""); // the usual reason an error is showing on this step
-                  }}
-                />
-                <span>I have read and agree to The Visuals Photo Studio&rsquo;s policies and booking terms.</span>
-              </label>
-              {!readToEnd && <p className="policies-hint">Scroll to the end of the policies to agree.</p>}
-            </>
+            <PoliciesForm
+              forms={forms}
+              policies={policies}
+              answers={answers}
+              statements={statements}
+              initials={initials}
+              isInitialed={isInitialed}
+              terms={terms}
+              readToEnd={readToEnd}
+              onAnswer={(questionId, value) => {
+                setAnswers((current) => ({ ...current, [questionId]: value }));
+                setError("");
+              }}
+              onInitial={(statement, on) => {
+                setInitialed((current) => ({ ...current, [statement.id]: { initials: on ? initials : "", words: statement.label } }));
+                setError("");
+              }}
+              onTerms={(agreed) => {
+                setTerms(agreed);
+                setError(""); // the usual reason an error is showing on this step
+              }}
+              onReadToEnd={() => setReadToEnd(true)}
+            />
           )}
           {actions(nextLabelFor("policies"))}
         </div>
@@ -1971,37 +1416,7 @@ addon.maxQuantity > 1 ? (
         <div className="wizard-panel active">
           <h3 tabIndex={-1} style={{ fontSize: "1.6rem", marginBottom: ".5rem" }}>Payment</h3>
           {summary}
-          {!needsCard && price && (
-            <div className="notice">Nothing to pay: your code covers this booking. No card is needed.</div>
-          )}
-          {needsCard && !cardForm.config && !cardForm.problem && <p>Loading payment form…</p>}
-          {needsCard && cardForm.config?.mode === "mock" && (
-            <div className="notice notice-warning">
-              <strong>Test mode.</strong> No card processor is connected, so no card will be charged. The booking
-              will be created as if payment succeeded.
-            </div>
-          )}
-          {needsCard && cardForm.config?.mode === "disabled" && (
-            <div className="notice notice-warning">
-              Online payment is not available right now. Please contact the studio to book.
-            </div>
-          )}
-          {needsCard && cardForm.config?.mode === "square" && (
-            <>
-              <span className="form-label" style={{ marginBottom: ".5rem" }}>
-                Card details
-              </span>
-              <div id="card-container" />
-              <p style={{ fontSize: ".75rem", marginTop: ".5rem" }}>
-                Secured by Square. Card details never reach our servers.
-              </p>
-            </>
-          )}
-          {needsCard && cardForm.problem && (
-            <div className="flash flash-error" role="alert">
-              {cardForm.problem}
-            </div>
-          )}
+          <CardPanel needsCard={needsCard} priced={price !== null} cardForm={cardForm} />
           <div className="wizard-actions">
             <button type="button" className="btn btn-outline" onClick={() => back(stepIndex - 1)} disabled={submitting}>
               ← Back
@@ -2037,65 +1452,4 @@ addon.maxQuantity > 1 ? (
       )}
     </div>
   );
-}
-
-/** One question of the intake form, as its kind asks it. */
-function IntakeField({ question, value, onChange }: { question: FormQuestion; value: string | boolean | undefined; onChange: (value: string | boolean) => void }) {
-  const id = `intake-${question.id}`;
-  const label = (
-    <>
-      {question.label}
-      {question.required && " *"}
-    </>
-  );
-  const help = question.help ? <span className="intake-help">{question.help}</span> : null;
-  if (question.kind === "checkbox") {
-    return (
-      <label className="intake-check">
-        <input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
-        <span>
-          {label}
-          {help}
-        </span>
-      </label>
-    );
-  }
-  if (question.kind === "choice") {
-    return (
-      <fieldset className="intake-choice">
-        <legend>{label}</legend>
-        {help}
-        {question.options.map((option) => (
-          <label key={option} className="intake-option">
-            <input type="radio" name={id} value={option} checked={value === option} onChange={() => onChange(option)} /> {option}
-          </label>
-        ))}
-      </fieldset>
-    );
-  }
-  return (
-    <div className="form-group">
-      <label className="form-label" htmlFor={id}>
-        {label}
-      </label>
-      {help}
-      {question.kind === "dropdown" ? (
-        <select id={id} className="form-control" value={typeof value === "string" ? value : ""} onChange={(event) => onChange(event.target.value)}>
-          <option value="">Choose…</option>
-          {question.options.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <textarea id={id} className="form-control" rows={2} maxLength={1000} value={typeof value === "string" ? value : ""} onChange={(event) => onChange(event.target.value)} />
-      )}
-    </div>
-  );
-}
-
-/** An add-on's picture beside its name (Props & Resources), small: the name and price stay the row's first words. */
-function AddonPicture({ picture }: { picture: NonNullable<Catalog["addons"][number]["picture"]> }) {
-  return <Image className="addon-picture" src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="64px" />;
 }

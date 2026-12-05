@@ -4,7 +4,7 @@ import type { Db, DbLike } from "@/db/client";
 import { formatCents } from "@/lib/domain/pricing";
 import { specsOf, type EquipmentCategory } from "@/lib/equipment";
 import { loadCatalog } from "./catalog";
-import { isBookingRef } from "./bookings";
+import { isBookingRef } from "@/lib/booking-ref";
 import { changeAddonsAs, type EditResult } from "./edit-booking";
 import { ownerEquipmentChangedNotice, queueEmail } from "./email";
 import { BY_CUSTOMER } from "./history";
@@ -12,6 +12,7 @@ import { mayAct, type Actor } from "./manage";
 import type { Picture } from "./media";
 import { owedCents } from "./money";
 import { propsFree } from "./props";
+import { withdrawClientLink, type PayLinkDeps } from "./pay-links";
 import type { OwnerNotice } from "./refund-owed";
 import { formatInstant } from "./tz";
 
@@ -128,9 +129,10 @@ export async function reserveClientEquipment(
   ref: string,
   actor: Actor,
   wanted: { addonId: string; quantity: number }[],
-  now: Date,
-  notice: OwnerNotice,
+  deps: PayLinkDeps,
 ): Promise<ClientEquipmentResult> {
+  const now = deps.now;
+  const notice: OwnerNotice = { ownerEmail: deps.ownerEmail ?? null, baseUrl: deps.baseUrl };
   const booking = await bookingFor(db, ref, actor);
   if (!booking) return { ok: false, message: "Booking not found." };
   const blocked = blockedText(booking, now);
@@ -159,6 +161,14 @@ export async function reserveClientEquipment(
   const moreCents = after.reduce((sum, item) => sum + Math.max(0, item.quantity - item.reserved) * item.priceCents, 0);
   if (lessCents > owed + moreCents) {
     return { ok: false, message: "Equipment you have paid for cannot be taken off here: please contact the studio, and we will see to it." };
+  }
+
+  // A link the client opened with "Pay now" asks for what the booking owed before: it is withdrawn before the price
+  // goes down, so that it cannot take more than the booking owes (the tester's pass of 2026-12-05).
+  if (lessCents > moreCents) {
+    const earlier = await withdrawClientLink(db, booking.id, deps);
+    if (earlier === "paid") return { ok: false, message: "Your payment was just received: please look at your booking again." };
+    if (earlier === "unanswered") return { ok: false, message: "Your booking's payment link could not be checked just now. Please try again later, or contact the studio." };
   }
 
   // Its add-ons as they are, but the equipment as chosen.

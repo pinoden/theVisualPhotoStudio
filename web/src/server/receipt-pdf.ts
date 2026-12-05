@@ -28,8 +28,31 @@ const LINE = rgb(0.85, 0.82, 0.78);
 
 /** The punctuation and letters of Windows-1252 that sit outside Latin-1. */
 const ALSO_KNOWN = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
-/** Letters that are not a plain letter with a mark, so nothing takes the mark off for us. */
-const PLAIN_LETTER: Record<string, string> = { Ł: "L", ł: "l", Đ: "D", đ: "d", ı: "i", Ħ: "H", ħ: "h", Ŧ: "T", ŧ: "t" };
+/**
+ * Letters that are not a plain letter with a mark, so nothing takes the mark off for us; and signs with a plain one that
+ * reads the same: the inch and foot signs of the equipment's names ("20″ Lantern Softbox" printed "20? Lantern Softbox"
+ * on a receipt: the tester's pass of 2026-12-05), the minus sign, the other hyphens and dashes, the fraction slash.
+ */
+const PLAIN_LETTER: Record<string, string> = {
+  Ł: "L",
+  ł: "l",
+  Đ: "D",
+  đ: "d",
+  ı: "i",
+  Ħ: "H",
+  ħ: "h",
+  Ŧ: "T",
+  ŧ: "t",
+  "′": "'",
+  "″": '"',
+  "‴": "'''",
+  "−": "-",
+  "‐": "-",
+  "‑": "-",
+  "‒": "-",
+  "―": "-",
+  "⁄": "/",
+};
 
 /** Text the built-in fonts can draw: an unknown letter keeps its base letter, anything else becomes "?". */
 export function pdfSafe(text: string): string {
