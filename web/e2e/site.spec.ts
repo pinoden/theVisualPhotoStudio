@@ -3431,7 +3431,9 @@ test("the owners list their equipment beside the paid add-ons, a client reserves
   const next = dateAhead(167);
   await page.goto(`/admin/calendar?view=day&date=${next}&studio=blanche`);
   await expect(page.getByRole("link", { name: /^New booking in / })).toHaveCount(0);
-  await page.getByRole("link", { name: "New booking", exact: true }).click();
+  // Followed to its end before the address is changed: WebKit cut the page's rest off when `goto` came at once (CI's
+  // webkit-production on eeedaa5, 2026-12-05: "interrupted by another navigation").
+  await followLink(page, page.getByRole("link", { name: "New booking", exact: true }));
   await expect(page).toHaveURL(new RegExp(`/admin/calendar/new\\?date=${next}&studio=`));
   await page.goto(`${page.url()}&start=660`);
   await expect(page.getByRole("heading", { name: "2. Time and client" })).toBeVisible();
