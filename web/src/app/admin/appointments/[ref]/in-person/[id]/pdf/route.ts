@@ -1,10 +1,7 @@
 import type { NextRequest } from "next/server";
-import { worksInAdmin } from "@/lib/abilities";
-import { getDb } from "@/db/client";
-import { getAppointment } from "@/server/appointments";
+import { appointmentOr, pdfResponse } from "@/server/downloads";
 import { signedInPerson } from "@/server/in-person";
 import { inPersonPdf } from "@/server/receipt-pdf";
-import { getCurrentUser } from "@/server/session";
 import { loadBusiness } from "@/server/website";
 
 /**
@@ -14,23 +11,10 @@ import { loadBusiness } from "@/server/website";
  */
 export async function GET(request: NextRequest, context: RouteContext<"/admin/appointments/[ref]/in-person/[id]/pdf">) {
   const { ref, id } = await context.params;
-  const user = await getCurrentUser();
-  if (!user) {
-    const signIn = new URL("/account/sign-in", request.url);
-    signIn.searchParams.set("next", /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/appointments/${ref}` : "/admin");
-    return Response.redirect(signIn, 303);
-  }
-  if (!worksInAdmin(user.role)) return new Response("Not found", { status: 404 });
-  const db = await getDb();
-  const appointment = await getAppointment(db, user, ref, new Date());
-  const record = appointment ? (await signedInPerson(db, appointment.ref)).find((signed) => signed.id === id) : undefined;
-  if (!appointment || !record) return new Response("Not found", { status: 404 });
-  const file = await inPersonPdf(record, appointment.ref, await loadBusiness(db));
-  return new Response(Buffer.from(file), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="signed-in-person-${appointment.ref}.pdf"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  const found = await appointmentOr(request, ref);
+  if (found instanceof Response) return found;
+  const { db, appointment } = found;
+  const record = (await signedInPerson(db, appointment.ref)).find((signed) => signed.id === id);
+  if (!record) return new Response("Not found", { status: 404 });
+  return pdfResponse(await inPersonPdf(record, appointment.ref, await loadBusiness(db)), `signed-in-person-${appointment.ref}.pdf`);
 }

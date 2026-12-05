@@ -1,9 +1,6 @@
 import type { NextRequest } from "next/server";
-import { worksInAdmin } from "@/lib/abilities";
-import { getDb } from "@/db/client";
-import { getAppointment } from "@/server/appointments";
+import { appointmentOr, pdfResponse } from "@/server/downloads";
 import { signedPdf } from "@/server/receipt-pdf";
-import { getCurrentUser } from "@/server/session";
 import { signedRecordOf } from "@/server/signed-record";
 import { loadBusiness } from "@/server/website";
 
@@ -15,24 +12,10 @@ import { loadBusiness } from "@/server/website";
  */
 export async function GET(request: NextRequest, context: RouteContext<"/admin/appointments/[ref]/agreements/pdf">) {
   const { ref } = await context.params;
-  const user = await getCurrentUser();
-  if (!user) {
-    const signIn = new URL("/account/sign-in", request.url);
-    signIn.searchParams.set("next", /^VS-[0-9A-Z]{6}$/.test(ref) ? `/admin/appointments/${ref}` : "/admin");
-    return Response.redirect(signIn, 303);
-  }
-  if (!worksInAdmin(user.role)) return new Response("Not found", { status: 404 });
-  const db = await getDb();
-  const now = new Date();
-  const appointment = await getAppointment(db, user, ref, now);
-  const record = appointment ? await signedRecordOf(db, appointment.ref, appointment.studios, now) : null;
+  const found = await appointmentOr(request, ref);
+  if (found instanceof Response) return found;
+  const { db, appointment, now } = found;
+  const record = await signedRecordOf(db, appointment.ref, appointment.studios, now);
   if (!record) return new Response("Not found", { status: 404 });
-  const file = await signedPdf(record, await loadBusiness(db));
-  return new Response(Buffer.from(file), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="signed-agreements-${record.ref}.pdf"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return pdfResponse(await signedPdf(record, await loadBusiness(db)), `signed-agreements-${record.ref}.pdf`);
 }
