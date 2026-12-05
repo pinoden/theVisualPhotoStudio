@@ -290,6 +290,8 @@ describe("receipts as PDF files", () => {
     // Western European letters are kept, a letter with an unknown mark keeps its letter, and the rest is marked.
     expect(pdfSafe("Zoë Łukasiewicz-Ñandú 李 Ольга “Bo” O’Neil")).toBe("Zoë Lukasiewicz-Ñandú ? ????? “Bo” O’Neil");
     expect(pdfSafe("10:00 AM – 12:00 PM × 2\nnext\tline")).toBe("10:00 AM – 12:00 PM × 2 next line");
+    // The equipment's inch and foot signs, and a minus sign: read the same in plain signs.
+    expect(pdfSafe("20″ Lantern Softbox, 9′ backdrop, −$5")).toBe("20\" Lantern Softbox, 9' backdrop, -$5");
   });
 
   it("always writes the cents", () => {

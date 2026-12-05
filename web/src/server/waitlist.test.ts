@@ -42,6 +42,9 @@ describe("Join Waitlist (the owner's brief of 2026-11-22, item 4)", () => {
   it("waits for a time that is taken, and emails the client once when it frees up, with a link to book it", async () => {
     const cancel = await bookThenCancel();
     const joined = expectOk(await join());
+    // Asked again for the same place: the one they hold, and one email when it opens.
+    expect(expectOk(await join({ email: "wren@example.com " })).id).toBe(joined.id);
+    expect(await world.db.select().from(waitlistEntries)).toHaveLength(1);
     expect(await notice()).toBe(0); // still taken
     await cancel();
     expect(await notice()).toBe(1);
@@ -90,8 +93,11 @@ describe("Join Waitlist (the owner's brief of 2026-11-22, item 4)", () => {
     expect(await refusal({ fromMinute: h(10), toMinute: h(11) })).toBe("The time range must be at least 2 hours long.");
     expect(await refusal({ firstName: " " })).toBe("Please enter your first and last name.");
     expect(await refusal({ email: "not an address" })).toBe("Please enter a valid email address.");
-    // Five places at once per address.
-    for (let i = 0; i < 5; i++) expectOk(await join());
-    expect(await join()).toMatchObject({ ok: false, code: "too_many" });
+    // Five places at once per address: each a time range of its own, none with a free start.
+    for (let i = 0; i < 5; i++) expectOk(await join({ fromMinute: h(10) - 15 * i }));
+    expect(await world.db.select().from(waitlistEntries)).toHaveLength(5);
+    expect(await join({ fromMinute: h(10) - 75 })).toMatchObject({ ok: false, code: "too_many" });
+    // One of the five again is still theirs.
+    expect(await join()).toMatchObject({ ok: true });
   });
 });
