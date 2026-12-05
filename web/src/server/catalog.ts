@@ -120,6 +120,38 @@ export interface Catalog {
 
 export type CatalogSetup = Pick<Setup, "id" | "slug" | "name" | "studioId" | "startsOn" | "endsOn" | "fixed">;
 
+/** The settings the booking screen reads: all that a visitor's browser is sent of them (`forScreen`). */
+const SCREEN_SETTINGS = [
+  "slotIncrementMinutes",
+  "minLeadHours",
+  "photoMinLeadHours",
+  "contentNoticeBusinessDays",
+  "maxAdvanceDays",
+  "multiStudioPercent",
+  "shownLengthsMinutes",
+  "twoStudioGuestLimit",
+  "threeStudioGuestLimit",
+  "photoRefundWindowHours",
+  "refundFeePercent",
+  "salesTaxBasisPoints",
+  "taxStudioTime",
+  "taxSessions",
+  "taxAddons",
+] as const satisfies readonly (keyof Settings)[];
+
+/** The catalog as the booking screen is handed it. */
+export type ScreenCatalog = Omit<Catalog, "settings"> & { settings: Pick<Settings, (typeof SCREEN_SETTINGS)[number]> };
+
+/**
+ * A catalog for the booking screen, which runs in the visitor's browser: with the settings the screen reads and no
+ * others. The rest is the studio's own (who may do what in the admin, how long records are kept, what the emails
+ * do), and went out with every booking page until the tester's pass of 2026-12-05. The screen's own type holds it to
+ * these: a setting it starts to read is added here, or the type check fails.
+ */
+export function forScreen(catalog: Catalog): ScreenCatalog {
+  return { ...catalog, settings: Object.fromEntries(SCREEN_SETTINGS.map((key) => [key, catalog.settings[key]])) as ScreenCatalog["settings"] };
+}
+
 export async function loadCatalog(db: DbLike): Promise<Catalog> {
   const [studioRows, hourRows, ruleRows, addonRows, specialRows, settings, access, packageRows, photographerRows, photos, planRows, planStudioRows, bundleRows, saleRows, setupRows] = await together(db, [
     () => db.select().from(studios).where(eq(studios.active, true)).orderBy(asc(studios.sortOrder), asc(studios.name)),

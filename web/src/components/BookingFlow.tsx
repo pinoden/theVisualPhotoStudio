@@ -53,7 +53,7 @@ import type { DayAvailability } from "@/server/availability";
 import { agreementKey, initialsKey, initialsOf, policiesKey } from "@/lib/booking-form-keys";
 import { bookingSale, listsOnSale, saleCodesWords, salesInForce, saleWords } from "@/lib/domain/sale";
 import { setupNote, setupsOn } from "@/lib/domain/setups";
-import type { Catalog } from "@/server/catalog";
+import type { ScreenCatalog } from "@/server/catalog";
 import type { OwnDetails } from "@/server/own-details";
 import { buyerVerification, useCardForm } from "./square-card";
 import { FAKE_PAYMENT_LABEL, FAKE_PAYMENT_NOTE, FAKE_PAYMENT_TOKEN } from "@/lib/fake-payment"; // FAKE PAYMENT
@@ -172,7 +172,7 @@ function useKeptBooking(storageKey: string): KeptBooking | null | undefined {
 }
 
 interface BookingFlowProps {
-  catalog: Catalog;
+  catalog: ScreenCatalog;
   /**
    * The studio policies of the policies step (the owner's brief of 2026-11-22, item 6), drawn by the booking page from
    * the website's Policies page. Null when the site has none published: the step then shows only the agreements.

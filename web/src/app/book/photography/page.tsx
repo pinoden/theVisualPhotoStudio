@@ -6,6 +6,7 @@ import { BookingFlow } from "@/components/BookingFlow";
 import { CodeBalanceCheck } from "@/components/CodeBalanceCheck";
 import { telHref } from "@/lib/site/frame";
 import { getCatalog } from "@/server/cached";
+import { forScreen } from "@/server/catalog";
 import { checkoutPolicies } from "../checkout-policies";
 import { isPreview, shareMetadata, siteFrame } from "@/server/site";
 
@@ -61,7 +62,7 @@ export default async function BookPhotographyPage() {
                 </div>
               }
             >
-              <BookingFlow catalog={catalog} photography service="photography" policies={policies} />
+              <BookingFlow catalog={forScreen(catalog)} photography service="photography" policies={policies} />
             </Suspense>
           </>
         )}

@@ -90,7 +90,7 @@ function PaymentState({ payments, ended, processorName, linkPossible, paidToward
         {payments.creditLeftCents > 0 && !ended ? (
           <>
             <strong>The client overpaid by {formatCents(payments.creditLeftCents)}.</strong> The price went
-            down after payment (rescheduled to a cheaper day, or a charge was removed). Refund it to the card below, or
+            down after payment (moved to a cheaper day, changed to cost less, or a charge was removed). Refund it to the card below, or
             in the studio and record it against the payment.
           </>
         ) : payments.dueCents > 0 ? (

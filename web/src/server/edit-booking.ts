@@ -321,7 +321,7 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
           duration: durationLabel(minutes),
           addons: priced.addonLines.map((line) => (line.quantity > 1 ? `${line.name} × ${line.quantity}` : line.name)).join(", ") || "None",
           before,
-          priceNote: changePriceText({ wasCents, nowCents, ...money, codeBack }),
+          priceNote: changePriceText({ wasCents, nowCents, ...money, codeBack, byClient: editor.mode === "client" }),
         }),
       );
       await noticeRefundOwed(tx, booking, { beforeCents: creditBeforeCents, afterCents: money.creditLeftCents }, `${editor.mode === "client" ? "The client" : editor.email} changed booking ${booking.ref} from ${before} to ${after}.`, notice);
@@ -359,12 +359,22 @@ async function moneyAfter(db: DbLike, booking: { id: string; status: string }, t
 }
 
 /** The email's note of the new price: the new total, and what follows from it. */
-function changePriceText(input: { wasCents: number; nowCents: number; owedCents: number; creditLeftCents: number; codeBack: { code: string; source: PromoSource; cents: number } | null }): string {
+function changePriceText(input: {
+  wasCents: number;
+  nowCents: number;
+  owedCents: number;
+  creditLeftCents: number;
+  codeBack: { code: string; source: PromoSource; cents: number } | null;
+  /** The client changed it themselves, from their booking's page, which offers "Pay now" by card: no link is emailed. */
+  byClient: boolean;
+}): string {
   if (input.wasCents === input.nowCents && !input.codeBack) return "Its price is the same.";
   return [
     `Its total is now ${formatCents(input.nowCents)} instead of ${formatCents(input.wasCents)}.`,
     ...(input.codeBack ? [`${formatCents(input.codeBack.cents)} of the ${creditName(input.codeBack.source)} it was paid with is back on that code: ${input.codeBack.code}.`] : []),
-    ...(input.owedCents > 0 ? [`Still to pay: ${formatCents(input.owedCents)}, at the studio or with a payment link we email you.`] : []),
+    ...(input.owedCents > 0
+      ? [`Still to pay: ${formatCents(input.owedCents)}, ${input.byClient ? "by card from your booking's page, or at the studio" : "at the studio or with a payment link we email you"}.`]
+      : []),
     ...(input.creditLeftCents > 0 ? [`You have paid ${formatCents(input.creditLeftCents)} more than that: we will refund it to you.`] : []),
   ].join("\n");
 }
