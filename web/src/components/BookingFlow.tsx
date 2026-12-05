@@ -15,6 +15,8 @@ import {
   type SlotOptions,
 } from "@/lib/domain/availability";
 import { bundleOffer, extraGuestsFor, multiStudioSaving, shownLengths, studioCombinationError } from "@/lib/catalog-view";
+import { AddonChoice } from "./booking/AddonChoice";
+import { PriceEstimate, PriceSummary } from "./booking/PriceSummary";
 import { MonthCalendar } from "./MonthCalendar";
 import { WaitlistJoin } from "./WaitlistJoin";
 import {
@@ -22,12 +24,9 @@ import {
   offeredLength,
   bundleList,
   findPrice,
-  studioPriceLines,
   unpriced,
   formatCents,
-  promoMisfitText,
   quote,
-  taxLabel,
   taxRuleFor,
   type Quote,
 } from "@/lib/domain/pricing";
@@ -85,9 +84,6 @@ function newRequestId(): string {
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
-
-/** "Studio Blanche or Studio Paris". */
-const orList = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`);
 
 /** Today's date is only known in the browser, on the studio's clock wherever the device is; the server renders without it. */
 const browserToday = () => studioToday();
@@ -542,7 +538,6 @@ function BookingWizard({
   const availableAddons = catalog.addons.filter((a) => a.studioId === null || studioIds.includes(a.studioId));
   // Extra guests these studios can take: each studio's own, and the owners' limit for studios booked together.
   const guestsAllowed = extraGuestsFor(catalog, studioIds);
-  /** The most of an add-on this booking can take. */
   /** The time the props' free counts were read for. */
   const propsKey = `${date}|${start}|${duration}`;
   /** How many of a prop are free at the chosen time; undefined for an add-on with no limit, or before they are read. */
@@ -551,78 +546,27 @@ function BookingWizard({
   const awayOf = (addonId: string) => propsFreeNow !== null && propsFreeNow.key === propsKey && propsFreeNow.away.includes(addonId);
   /** Why a prop cannot be taken, or fewer of it, at the chosen time. */
   const takenText = (addonId: string) => (awayOf(addonId) ? "Not available on this day." : "Already reserved at this time.");
+  /** The most of an add-on this booking can take. */
   const mostOf = (addon: (typeof catalog.addons)[number]) =>
     Math.min(addon.kind === "people" ? Math.min(addon.maxQuantity, guestsAllowed) : addon.maxQuantity, freeOf(addon.id) ?? Number.POSITIVE_INFINITY);
   // Equipment (questions 155 and 156): what comes with these studios, what can be reserved, and the add-ons as before.
   const includedHere = includedFor(catalog.equipment ?? [], studioIds);
   const equipmentHere = availableAddons.filter((addon) => addon.category !== null);
   const plainAddons = availableAddons.filter((addon) => addon.category === null);
-  const priceText = (addon: (typeof catalog.addons)[number], each: boolean) =>
-    addon.category === "complimentary" ? "Complimentary" : `${formatCents(addon.priceCents)}${each ? " each" : ""}`;
-  const addonRow = (addon: (typeof catalog.addons)[number]) =>
-addon.maxQuantity > 1 ? (
-                  // Taken in a quantity: how many, from none to what this booking can take.
-                  <div className="addon-row addon-quantity" key={addon.id}>
-                    <select
-                      id={`addon-${addon.id}`}
-                      className="form-control addon-count"
-                      value={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon))}
-                      disabled={mostOf(addon) === 0}
-                      aria-describedby={`addon-${addon.id}-limit`}
-                      onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: Number(event.target.value) }))}
-                    >
-                      {Array.from({ length: mostOf(addon) + 1 }, (_, n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                    {addon.picture ? <AddonPicture picture={addon.picture} /> : addon.category && <span className="addon-picture addon-picture-blank" aria-hidden="true" />}
-                    <span className="addon-text">
-                      <span className="addon-head">
-                        <label htmlFor={`addon-${addon.id}`}>
-                          <strong>{addon.name}</strong>
-                        </label>
-                        <span className="addon-price">{priceText(addon, true)}</span>
-                      </span>
-                      {specsOf(addon) && <span className="addon-description addon-specs">{specsOf(addon)}</span>}
-                    {addon.description && <span className="addon-description">{addon.description}</span>}
-                      <span className="addon-description" id={`addon-${addon.id}-limit`}>
-                        {freeOf(addon.id) !== undefined && freeOf(addon.id)! < addon.maxQuantity
-                          ? freeOf(addon.id) === 0
-                            ? takenText(addon.id)
-                            : `Up to ${freeOf(addon.id)}: the others are reserved at this time.`
-                          : addon.kind !== "people"
-                          ? `Up to ${addon.maxQuantity}.`
-                          : guestsAllowed > 0
-                            ? `Up to ${count(guestsAllowed, "extra guest")} with ${studioIds.length > 1 ? "these studios" : "this studio"}.`
-                            : studioIds.length > 1
-                              ? `No extra guests with these studios together: ${count(studioIds.length === 2 ? settings.twoStudioGuestLimit : settings.threeStudioGuestLimit, "guest")} at most in all, and their prices include that many.`
-                              : "No extra guests with this studio."}
-                      </span>
-                    </span>
-                  </div>
-                ) : (
-                <label className="addon-row" key={addon.id}>
-                  <input
-                    type="checkbox"
-                    checked={Math.min(addonCounts[addon.id] ?? 0, mostOf(addon)) > 0}
-                    disabled={mostOf(addon) === 0}
-                    onChange={(event) => setAddonCounts((current) => ({ ...current, [addon.id]: event.target.checked ? 1 : 0 }))}
-                  />
-                  {addon.picture ? <AddonPicture picture={addon.picture} /> : addon.category && <span className="addon-picture addon-picture-blank" aria-hidden="true" />}
-                  {/* The name and its price on one line, which puts the price under the name when both do not fit; the description below. */}
-                  <span className="addon-text">
-                    <span className="addon-head">
-                      <strong>{addon.name}</strong>
-                      <span className="addon-price">{priceText(addon, false)}</span>
-                    </span>
-                    {specsOf(addon) && <span className="addon-description addon-specs">{specsOf(addon)}</span>}
-                    {addon.description && <span className="addon-description">{addon.description}</span>}
-                    {freeOf(addon.id) === 0 && <span className="addon-description addon-taken">{takenText(addon.id)}</span>}
-                  </span>
-                </label>
-                );
+  const addonRow = (addon: (typeof catalog.addons)[number]) => (
+    <AddonChoice
+      key={addon.id}
+      addon={addon}
+      chosen={addonCounts[addon.id] ?? 0}
+      most={mostOf(addon)}
+      free={freeOf(addon.id)}
+      takenText={takenText(addon.id)}
+      guestsAllowed={guestsAllowed}
+      studioCount={studioIds.length}
+      settings={settings}
+      onCount={(many) => setAddonCounts((current) => ({ ...current, [addon.id]: many }))}
+    />
+  );
   const studioOffer = multiStudioSaving(catalog) || bundleOffer(catalog);
   const combinationError = studioCombinationError(catalog.studios, studioIds);
 
@@ -1186,125 +1130,23 @@ addon.maxQuantity > 1 ? (
 
   // ── Pieces of UI ───────────────────────────────────────────────────────────
 
-  // Studios with one price together are one line (`studioPriceLines`).
-  const studioLines = price ? studioPriceLines(price.studioLines.map((line) => ({ name: studioName(line.studioId), priceCents: line.priceCents })), price.multiStudioDiscountCents) : [];
-  // Under a sale, the same lines at the usual prices, to cross out beside them.
-  const usualLines = price?.usualStudioLines
-    ? studioPriceLines(price.usualStudioLines.map((line) => ({ name: studioName(line.studioId), priceCents: line.priceCents })), price.multiStudioDiscountCents)
-    : null;
-
-  /** The sales tax, where the owners charge one: a line of its own, as the prices leave it out. */
-  const taxLine = price && price.taxCents > 0 && (
-    <div className="price-row price-tax">
-      <span>{taxLabel(price.taxBasisPoints)}</span>
-      <span>{formatCents(price.taxCents)}</span>
-    </div>
-  );
-  const codeLine = price && promo && price.promoDiscountCents > 0 && (
-    <div className="price-row price-discount">
-      <span>
-        {promo.kind === "percent"
-          ? `Code ${promo.code} (${promo.value}% off ${photography ? "session" : "rental"})`
-          : promo.kind === "free_hour"
-            ? `Free hour, code ${promo.code}`
-            : promo.source === "reschedule" || promo.source === undefined
-              ? `Reschedule code ${promo.code}`
-              : `Studio credit, code ${promo.code}`}
-      </span>
-      <span>{formatCents(-price.promoDiscountCents)}</span>
-    </div>
-  );
-
   const summary = price && start !== null && (
-    <div className="price-summary">
-      <div className="price-row">
-        <span>When</span>
-        <span>
-          {longDateLabel(date)}, {minutesToLabel(start)} - {minutesToLabel(start + duration)}
-        </span>
-      </div>
-      {studioLines.map((line, index) => (
-        <div className="price-row" key={line.name}>
-          <span>
-            {session && `${words.Session}, `}
-            {line.name}, {durationLabel(duration)}
-            {session && (
-              <>
-                <br />
-                <small>Studio included. {session.includes}.</small>
-              </>
-            )}
-          </span>
-          <span>
-            <SalePrice cents={line.priceCents} usual={usualLines?.[index]?.priceCents} />
-          </span>
-        </div>
-      ))}
-      {price.saleCents !== undefined && ownSale && (
-        <div className="price-row price-sale-note">
-          <span>
-            {ownSale.name}: {formatCents(price.saleCents)} off the usual price
-          </span>
-        </div>
-      )}
-      {price.multiStudioDiscountCents > 0 && (
-        <div className="price-row price-discount">
-          <span>Multi-studio discount ({price.multiStudioPercent}%)</span>
-          <span>{formatCents(-price.multiStudioDiscountCents)}</span>
-        </div>
-      )}
-      {price.addonLines.map((line) => (
-        <div className="price-row" key={line.addonId}>
-          <span>
-            {line.name}
-            {line.quantity > 1 ? ` × ${line.quantity}` : ""}
-          </span>
-          <span>{line.totalCents === 0 ? "Complimentary" : formatCents(line.totalCents)}</span>
-        </div>
-      ))}
-      {/* A discount comes off before the tax. Credit is money paid before: it pays the total, tax included. */}
-      {promo?.kind !== "amount" && codeLine}
-      {member && price.membershipCents > 0 && (
-        <div className="price-row price-discount">
-          <span>
-            Membership hours, code {member.code} ({durationLabel(price.membershipMinutes)})
-          </span>
-          <span>{formatCents(-price.membershipCents)}</span>
-        </div>
-      )}
-      {taxLine}
-      {promo?.kind === "amount" && codeLine}
-      <div className="price-row total">
-        <span>{promo || member ? "To pay" : "Total"}</span>
-        <span>{formatCents(price.totalCents)}</span>
-      </div>
-      {session && (
-        <p style={{ fontSize: ".8rem", margin: ".75rem 0 0" }}>
-          A {words.session} is refunded when it is cancelled {hoursInWords(settings.photoRefundWindowHours)} or more
-          before it starts{settings.refundFeePercent > 0 ? `, less the ${settings.refundFeePercent}% payment processing fee` : ""}.
-        </p>
-      )}
-      {/* A sale and a discount code are not combined (the owner, 2026-11-28): the one that leaves less to pay is used. */}
-      {promo && price.saleSetAside && ownSale && (
-        <p className="price-sale-note" role="status" style={{ margin: ".75rem 0 0" }}>
-          Code {promo.code} takes more off than the {ownSale.name} price would, so the code is used and the usual prices are shown: a discount code is not used on top of a
-          sale&rsquo;s price.
-        </p>
-      )}
-      {promo && price.promoMisfit && (
-        <p className="field-error" role="status" style={{ margin: ".75rem 0 0" }}>
-          {promoMisfitText(price.promoMisfit, promo, date ? { date, special: date in catalog.specialDates } : null)} Code {promo.code} is not used on this booking and stays yours.
-        </p>
-      )}
-      {memberApplied && !member && (
-        <p className="field-error" role="status" style={{ margin: ".75rem 0 0" }}>
-          {photography
-            ? `Membership hours are for studio rentals: they cannot pay for a ${words.session}.`
-            : `The hours of membership ${memberApplied.code} are for ${orList(memberApplied.membership!.studioNames)}: they cannot pay for these studios.`}{" "}
-          They are not used on this booking and stay yours.
-        </p>
-      )}
-    </div>
+    <PriceSummary
+      price={price}
+      date={date}
+      start={start}
+      duration={duration}
+      studioName={studioName}
+      session={session}
+      words={words}
+      photography={photography}
+      ownSale={ownSale}
+      promo={promo}
+      member={member}
+      memberApplied={memberApplied}
+      settings={settings}
+      special={date in catalog.specialDates}
+    />
   );
 
   const actions = (nextLabel?: string) => (
@@ -1675,30 +1517,8 @@ addon.maxQuantity > 1 ? (
             </>
           )}
           {mode === "studio" && price && (
-            <div className="price-summary">
-              {studioLines.map((line) => (
-                <div className="price-row" key={line.name}>
-                  <span>
-                    {session && `${words.Session}, `}
-                    {line.name}, {durationLabel(duration)}
-                    {/* A bundle's own prices are the same on every day. */}
-                    {date && !session && together.length === 0 ? ` (${dayType})` : ""}
-                  </span>
-                  <span>{formatCents(line.priceCents)}</span>
-                </div>
-              ))}
-              {price.multiStudioDiscountCents > 0 && (
-                <div className="price-row price-discount">
-                  <span>Multi-studio discount ({price.multiStudioPercent}%)</span>
-                  <span>{formatCents(-price.multiStudioDiscountCents)}</span>
-                </div>
-              )}
-              {taxLine}
-              <div className="price-row total">
-                <span>Estimated total</span>
-                <span>{formatCents(price.totalCents)}</span>
-              </div>
-            </div>
+            // A bundle's own prices are the same on every day: the kind of day is said where the price depends on it.
+            <PriceEstimate price={price} duration={duration} studioName={studioName} session={session} words={words} dayType={date && together.length === 0 ? dayType : null} />
           )}
           {actions(nextLabelFor("when"))}
         </div>
@@ -2093,9 +1913,4 @@ function IntakeField({ question, value, onChange }: { question: FormQuestion; va
       )}
     </div>
   );
-}
-
-/** An add-on's picture beside its name (Props & Resources), small: the name and price stay the row's first words. */
-function AddonPicture({ picture }: { picture: NonNullable<Catalog["addons"][number]["picture"]> }) {
-  return <Image className="addon-picture" src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="64px" />;
 }
