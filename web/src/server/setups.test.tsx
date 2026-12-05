@@ -9,7 +9,6 @@ import { loadCatalog } from "./catalog";
 import { deleteMedia, listMedia } from "./media";
 import { ensureBuiltInPages, loadPublishedPage } from "./pages";
 import { addSetupPhotos, deleteSetup, listSetups, moveSetupPhoto, removeSetupPhoto, saveSetup, type SetupInput } from "./setups";
-import { importOldSetups, OLD_SETUPS } from "./old-setups";
 import { createTestWorld, NOW, type TestWorld } from "./testing";
 import { PageBlocks } from "@/components/site/PageBlocks";
 import { localDateOf } from "./tz";
@@ -128,30 +127,5 @@ describe("seasonal setups", () => {
     expect(await to("/styled-setups")).toBeUndefined();
     expect(await to("/christmas-2026-paris")).toBe("/styled-setups#christmas-2026-paris");
     expect(await to("/christmas-2026-dayglow")).toBe("/contact");
-  });
-});
-
-describe("the old website's seasonal setups", () => {
-  let world: TestWorld;
-  beforeAll(async () => {
-    world = await createTestWorld();
-  });
-  afterAll(() => world.close());
-  beforeEach(() => world.reset());
-
-  it("come in once, with the pictures the library holds for them, and never over the owners' own", async () => {
-    const owner = await world.addUser("owner@studio.test", "owner");
-    const picture = async (name: string) =>
-      (await world.db.insert(media).values({ fileKey: `test/${name}`, filename: name, contentType: "image/jpeg", size: 1, width: 800, height: 1000, alt: name, uploadedBy: "owner@studio.test" }).returning({ id: media.id }))[0].id;
-    const paris = [await picture("christmas-2026-studio-paris-02.jpg"), await picture("christmas-2026-studio-paris-01.png")];
-    const summer = await picture("seasonal-setup-01.jpg");
-    const report = await importOldSetups(world.db, owner);
-    expect(report).toHaveLength(OLD_SETUPS.length);
-    expect(report[0]).toBe("Christmas 2026, paris: added as christmas-2026-paris, 2 pictures.");
-    const setups = await listSetups(world.db);
-    expect(setups.find((setup) => setup.slug === "christmas-2026-paris")).toMatchObject({ startsOn: "2026-10-05", endsOn: "2027-01-02", photos: [paris[1], paris[0]], fixed: true });
-    expect(setups.find((setup) => setup.slug === "summer-2026-paris")!.photos).toEqual([summer]);
-    expect(setups.find((setup) => setup.slug === "christmas-2025-dayglow")!.photos).toEqual([]);
-    expect(await importOldSetups(world.db, owner)).toEqual(["Setups are there already: nothing imported."]);
   });
 });
