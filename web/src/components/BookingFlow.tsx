@@ -1,10 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { SERVICE_WORDS, sessionsOf, type Service } from "@/lib/domain/services";
 import { CATEGORY_HEADINGS, includedFor, specsOf } from "@/lib/equipment";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, type KeyboardEvent, type UIEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type UIEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   availabilityGrid,
   combinedStarts,
@@ -14,11 +13,13 @@ import {
   studiosFreeAt,
   type SlotOptions,
 } from "@/lib/domain/availability";
-import { bundleOffer, extraGuestsFor, multiStudioSaving, shownLengths, studioCombinationError } from "@/lib/catalog-view";
+import { bundleOffer, extraGuestsFor, multiStudioSaving, studioCombinationError } from "@/lib/catalog-view";
 import { AddonChoice } from "./booking/AddonChoice";
+import { LengthChoice } from "./booking/LengthChoice";
 import { PriceEstimate, PriceSummary } from "./booking/PriceSummary";
+import { StudioChoice } from "./booking/StudioChoice";
+import { TimesPanel } from "./booking/TimesPanel";
 import { MonthCalendar } from "./MonthCalendar";
-import { WaitlistJoin } from "./WaitlistJoin";
 import {
   bookableDurations,
   offeredLength,
@@ -50,7 +51,6 @@ import { bookingSale, listsOnSale, saleCodesWords, salesInForce, saleWords } fro
 import { setupNote, setupsOn } from "@/lib/domain/setups";
 import type { Catalog } from "@/server/catalog";
 import type { OwnDetails } from "@/server/own-details";
-import { SalePrice } from "./SalePrice";
 import { buyerVerification, useCardForm } from "./square-card";
 import { FAKE_PAYMENT_LABEL, FAKE_PAYMENT_NOTE, FAKE_PAYMENT_TOKEN } from "@/lib/fake-payment"; // FAKE PAYMENT
 
@@ -98,30 +98,6 @@ const serverToday = () => "";
  */
 function loadPage(url: string): void {
   window.location.assign(url);
-}
-
-/**
- * The times offered are one stop of the keyboard, as a group of choices is: the keyboard-only booking of 2026-11-21
- * pressed Tab up to 40 times from a chosen time to "Next". Tab reaches one time (`timeStop`), the arrow keys move to
- * the next or the one before, as in a group of radio buttons, Home and End to the first and the last, and Enter or
- * Space chooses, as a click does.
- */
-function moveAmongTimes(event: KeyboardEvent<HTMLDivElement>): void {
-  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
-  const at = buttons.indexOf(event.target as HTMLButtonElement);
-  if (at < 0) return;
-  const moves: Record<string, number> = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 };
-  if (!Object.hasOwn(moves, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
-  event.preventDefault();
-  buttons[Math.min(Math.max(moves[event.key], 0), buttons.length - 1)].focus();
-}
-
-/**
- * The part of the day a start time falls in, for the headings between the start times when a day has many: Morning
- * before noon, Afternoon to 5 PM, Evening after, as a phone's clock and calendar apps group times.
- */
-function partOfDay(minute: number): "Morning" | "Afternoon" | "Evening" {
-  return minute < 12 * 60 ? "Morning" : minute < 17 * 60 ? "Afternoon" : "Evening";
 }
 
 /** A question of the intake form, as the booking page asks it (`/api/checkout-forms`). */
@@ -289,8 +265,6 @@ function BookingWizard({
   const date = isIsoDate(dateInput) ? dateInput : "";
   const [durationChoice, setDuration] = useState(() => (kept ? kept.duration : Number(searchParams.get("duration")) || 0));
   const [start, setStart] = useState<number | null>(kept?.start ?? null);
-  /** The time the keyboard last reached: the times' one Tab stop (`moveAmongTimes`). */
-  const [timeFocus, setTimeFocus] = useState<number | null>(null);
   /** How many of each add-on: 1 for one ticked, more for one taken in a quantity (an extra guest). */
   const [addonCounts, setAddonCounts] = useState<Record<string, number>>(() =>
     // An add-on the owners took away since is not brought back.
@@ -460,17 +434,8 @@ function BookingWizard({
 
   /** The chosen studios' own price list together, when the owners gave them one: the same on every day. */
   const together = useMemo(() => (photography ? [] : bundleList(studioIds, bundlePrices)), [photography, studioIds, bundlePrices]);
-  /**
-   * The owners' first lengths as buttons, and the rest behind "More" (the owner, 2026-11-25: "remove 5 hours so 1, 2, 3,
-   * 4, 6 more"): `shownLengths`.
-   */
-  const firstShown = catalog.settings.shownLengthsMinutes;
-  const { shown: shownDurations, more: moreDurations } = useMemo(() => shownLengths(durations, firstShown), [durations, firstShown]);
   /** A chosen duration stops counting once the current selection no longer offers it. */
   const duration = durations.includes(durationChoice) ? durationChoice : 0;
-  /** A length chosen from behind "More" keeps them shown. */
-  const moreChosen = moreDurations.includes(duration);
-  const moreOpen = moreLengths || moreChosen;
   const shownDays = monthDays && monthDays.key === monthKeyOf(month, duration) ? monthDays.days : null;
   const session = photography ? (packages.find((p) => p.durationMinutes === duration) ?? null) : null;
 
@@ -526,9 +491,6 @@ function BookingWizard({
     const close = Math.min(...days.map((day) => day!.closeMinute!));
     return close - open >= duration ? { open, close } : null;
   })();
-  // The times' one Tab stop: the time the keyboard last reached, else the chosen one, else the first.
-  const timeStop =
-    timeFocus !== null && offeredTimes.includes(timeFocus) ? timeFocus : start !== null && offeredTimes.includes(start) ? start : (offeredTimes[0] ?? null);
 
   const freeAtStart = useMemo(
     () => (grid && start !== null ? studiosFreeAt(grid, start) : []),
@@ -914,8 +876,6 @@ function BookingWizard({
 
   function chooseStart(minute: number) {
     setStart(minute);
-    // The time chosen becomes the times' Tab stop: Safari gives a clicked button no focus of its own.
-    setTimeFocus(minute);
     if (mode === "time") setStudioIds([]);
   }
 
@@ -1189,155 +1149,47 @@ function BookingWizard({
       />
     </div>
   );
-  const lengthChoice = photography ? (
-    <div className="form-group">
-      <span className="form-label">Session</span>
-      <div className="package-list">
-        {packages.map((pack) => (
-          <button
-            type="button"
-            key={pack.id}
-            className={`package-btn${duration === pack.durationMinutes ? " selected" : ""}`}
-            aria-pressed={duration === pack.durationMinutes}
-            onClick={() => chooseDuration(pack.durationMinutes)}
-          >
-            <strong>
-              {durationLabel(pack.durationMinutes)} · {formatCents(pack.priceCents)}
-            </strong>
-            <span>Studio included. {pack.includes}.</span>
-          </button>
-        ))}
-        {packages.length === 0 && <p style={{ fontSize: ".85rem" }}>No sessions are offered in this studio.</p>}
-      </div>
-      {service === "photography" && (
-        <p style={{ fontSize: ".8rem", margin: ".75rem 0 0" }}>
-          Every session is shot on a professional camera by our in-house photographer. Your edited images are delivered
-          within 7 to 14 days.
-        </p>
-      )}
-    </div>
-  ) : (
-    <div className="form-group">
-      <span className="form-label">Duration</span>
-      <div className="duration-grid">
-        {/* With "More" open, every length in order, the shortest first: not the first ones and then the rest. */}
-        {(moreOpen ? durations : shownDurations).map((minutes) => (
-          <button
-            type="button"
-            key={minutes}
-            className={`duration-btn${duration === minutes ? " selected" : ""}`}
-            aria-pressed={duration === minutes}
-            onClick={() => chooseDuration(minutes)}
-          >
-            {durationLabel(minutes).replace(" hours", " hr").replace(" hour", " hr").replace(/ minutes?/, " min")}
-          </button>
-        ))}
-        {moreDurations.length > 0 && !moreChosen && (
-          <button type="button" className="duration-btn duration-more" aria-expanded={moreOpen} onClick={() => setMoreLengths(!moreOpen)}>
-            {moreOpen ? "Fewer" : "More"}
-          </button>
-        )}
-        {durations.length === 0 && <p style={{ fontSize: ".85rem" }}>No durations are offered for this selection.</p>}
-      </div>
-    </div>
+  const lengthChoice = (
+    <LengthChoice
+      photography={photography}
+      service={service}
+      packages={packages}
+      durations={durations}
+      firstShown={catalog.settings.shownLengthsMinutes}
+      open={moreLengths}
+      duration={duration}
+      onChoose={chooseDuration}
+      onMore={setMoreLengths}
+    />
   );
 
-  /**
-   * The start times of the day chosen, on the date step (the owner's brief of 2026-11-24, item 3): beside the calendar on
-   * a computer, below it on a phone; choosing another day shows its times here at once.
-   */
   // A seasonal decor setup in a studio chosen, on the day chosen (question 101): the client knows before choosing a time.
   const setupNotes = date
     ? setupsOn(catalog.setups ?? [], studioIds, date).map((setup) => setupNote(setup, catalog.studios.find((studio) => studio.id === setup.studioId)?.name ?? "the studio"))
     : [];
-  // Headings for the parts of the day only when the times are many and run over more than one part.
-  const timesInParts = offeredTimes.length > 8 && new Set(offeredTimes.map(partOfDay)).size > 1;
   const timesPanel = (
-    <section className="form-group when-times" aria-labelledby="when-times-title" aria-busy={loadingSlots || undefined}>
-      <span className="form-label" id="when-times-title">
-        {date ? `Start times, ${longDateLabel(date)}` : "Start times"}
-      </span>
-      {setupNotes.map((note) => (
-        <p key={note} className="notice setup-notice">
-          {note}
-        </p>
-      ))}
-      {!date ? (
-        <p className="month-cal-wait">{mode === "studio" ? "Choose a day to see its start times." : "Choose a date to see its start times."}</p>
-      ) : today && date < today ? (
-        <div className="notice">That date has already passed.</div>
-      ) : duration <= 0 ? (
-        <p className="month-cal-wait">Choose {photography ? "a session" : "a duration"} to see the start times.</p>
-      ) : (
-        <>
-          {loadingSlots && (
-            <div style={{ textAlign: "center", padding: "1.5rem" }}>
-              <div className="spinner" />
-              <p style={{ marginTop: "1rem", fontSize: ".9rem" }}>Checking availability…</p>
-            </div>
-          )}
-          {!loadingSlots && availability && (
-            <>
-              <div className="time-slots" role="group" aria-label="Start times" onKeyDown={moveAmongTimes}>
-                {offeredTimes.map((minute, at) => {
-                  const freeCount = mode === "time" && grid ? studiosFreeAt(grid, minute).length : 0;
-                  // A heading where a new part of the day begins, on a day long enough to need them.
-                  const part = partOfDay(minute);
-                  const heading = timesInParts && (at === 0 || partOfDay(offeredTimes[at - 1]) !== part);
-                  return (
-                    <Fragment key={minute}>
-                    {heading && <span className="time-part">{part}</span>}
-                    <button
-                      type="button"
-                      className={`time-slot-btn${start === minute ? " selected" : ""}`}
-                      aria-pressed={start === minute}
-                      tabIndex={minute === timeStop ? 0 : -1}
-                      onFocus={() => setTimeFocus(minute)}
-                      onClick={() => chooseStart(minute)}
-                    >
-                      {minutesToLabel(minute)}
-                      {mode === "time" && (
-                        <small>
-                          {freeCount} {freeCount === 1 ? "studio" : "studios"} free
-                        </small>
-                      )}
-                    </button>
-                    </Fragment>
-                  );
-                })}
-              </div>
-              {offeredTimes.length === 0 && (
-                <div className="notice" style={{ textAlign: "center" }}>
-                  {availability.problem === "past"
-                    ? "That date has already passed."
-                    : availability.problem === "too_far"
-                      ? `Bookings open ${count(settings.maxAdvanceDays, "day")} ahead.`
-                      : firstDate && date < firstDate
-                        ? `${photography ? `${words.Session}s` : "Bookings"} are made at least ${noticeWords} ahead. Please choose a later date.`
-                        : mode === "studio" && studioIds.length > 1
-                          ? "These studios are not free together on this date. Try another day, or fewer studios."
-                          : "No times are available on this date. Please try another day."}
-                </div>
-              )}
-            </>
-          )}
-          {/* Outside the times, which are read again while it stays: it keeps what it says when they reload. */}
-          {waitlistHours && (
-            <WaitlistJoin
-              key={`${studioIds.join(",")}|${date}|${duration}`}
-              studioIds={studioIds}
-              photography={photography}
-              service={service}
-              durationMinutes={duration}
-              date={date}
-              openMinute={waitlistHours.open}
-              closeMinute={waitlistHours.close}
-              onFreeNow={() => void fetchAvailability(date)}
-            />
-          )}
-        </>
-      )}
-    </section>
+    <TimesPanel
+      mode={mode}
+      photography={photography}
+      service={service}
+      words={words}
+      studioIds={studioIds}
+      date={date}
+      today={today}
+      duration={duration}
+      start={start}
+      setupNotes={setupNotes}
+      loading={loadingSlots}
+      availability={availability}
+      times={offeredTimes}
+      grid={grid}
+      firstDate={firstDate}
+      noticeWords={noticeWords}
+      maxAdvanceDays={settings.maxAdvanceDays}
+      waitlistHours={waitlistHours}
+      onChoose={chooseStart}
+      onFreeNow={() => void fetchAvailability(date)}
+    />
   );
 
   return (
@@ -1403,71 +1255,21 @@ function BookingWizard({
                 : "Choose one studio or a bundle for the same time."}
           </p>
           {mode === "time" && loadingSlots && <p>Checking availability…</p>}
-          <div className="studio-selector">
-            {catalog.studios.map((studio) => {
-              const sessions = photography ? sessionsOf(catalog.photoPackages, service).filter((p) => p.studioId === studio.id) : [];
-              const unavailable = photography ? sessions.length === 0 : mode === "time" && !freeAtStart.includes(studio.id);
-              const cents = photography
-                ? sessions.length > 0
-                  ? Math.min(...sessions.map((p) => p.priceCents))
-                  : null
-                : mode === "time"
-                  ? findPrice(studio.id, dayType, duration, saleRules)
-                  : findPrice(studio.id, "weekday", 60, saleRules);
-              // What it costs without the sale, to cross out.
-              const usual = photography ? null : mode === "time" ? findPrice(studio.id, dayType, duration, rules) : findPrice(studio.id, "weekday", 60, rules);
-              return (
-                <label className={`studio-option${unavailable ? " disabled" : ""}`} key={studio.id}>
-                  <input
-                    type={photography ? "radio" : "checkbox"}
-                    name={photography ? "session-studio" : undefined}
-                    checked={studioIds.includes(studio.id)}
-                    disabled={unavailable}
-                    onChange={() => toggleStudio(studio.id)}
-                  />
-                  <div className="studio-option-card">
-                    {studio.photos[0] && (
-                      // The studio's cover (the first of its photos), so that a client recognises it at a glance.
-                      <Image
-                        className="studio-option-picture"
-                        src={studio.photos[0].url}
-                        width={studio.photos[0].width}
-                        height={studio.photos[0].height}
-                        alt=""
-                        sizes="(min-width: 700px) 260px, 96px"
-                      />
-                    )}
-                    <div className="studio-option-text">
-                    <div className="studio-check-mark">✓</div>
-                    <h4>{studio.name}</h4>
-                    <p style={{ fontSize: ".82rem", margin: ".35rem 0 .6rem" }}>{studio.tagline}</p>
-                    <div className="studio-option-rate">
-                      {photography
-                        ? cents === null
-                          ? "No sessions in this studio"
-                          : `Sessions from ${formatCents(cents)}`
-                        : unavailable
-                          ? "Not available at this time"
-                          : cents === null
-                            ? mode === "time" && pricedStudioIds.includes(studio.id)
-                              ? `For ${durationLabel(duration)}, in a bundle only`
-                              : ""
-                            : mode === "time" ? (
-                              <>
-                                <SalePrice cents={cents} usual={usual} /> for {durationLabel(duration)}
-                              </>
-                            ) : (
-                              <>
-                                From <SalePrice cents={cents} usual={usual} /> / hour
-                              </>
-                            )}
-                    </div>
-                    </div>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
+          <StudioChoice
+            studios={catalog.studios}
+            packages={catalog.photoPackages}
+            photography={photography}
+            service={service}
+            mode={mode}
+            chosen={studioIds}
+            freeAtStart={freeAtStart}
+            pricedStudioIds={pricedStudioIds}
+            dayType={dayType}
+            duration={duration}
+            rules={rules}
+            saleRules={saleRules}
+            onToggle={toggleStudio}
+          />
           {!photography && together.length > 0 && price && mode === "time" ? (
             <p style={{ fontSize: ".85rem" }} role="status">
               {chosenNames} together: {formatCents(price.studiosSubtotalCents)} for {durationLabel(duration)}.
