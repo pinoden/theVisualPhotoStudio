@@ -188,6 +188,10 @@ describe("a booking paid for more than it costs is cancelled", () => {
     expect(result.message).toContain(`That is for the booking's own price: the ${formatCents(coded.beyondCents)} you paid beyond it is refunded to your card in full.`);
     expect(await refundsOf(coded.booked.ref)).toEqual([{ amountCents: coded.beyondCents, creditCents: coded.beyondCents }]);
     expect((await world.emails("booking_cancelled")).at(-1)?.body).toContain(`the ${formatCents(coded.beyondCents)} you paid beyond it is refunded to your card in full`);
+    // The terms speak of the price only, since the card does get the part beyond it (the test session of 2026-12-05).
+    expect(result.message).toContain("Nothing of the booking's price is refunded to your card, because the booking starts in less than 7 days.");
+    expect(result.message).not.toContain("Nothing is refunded to your card");
+    expect((await world.emails("booking_cancelled")).at(-1)?.body).not.toContain("Nothing is refunded to your card");
 
     // Ten hours ahead: nothing of the price, and the rest to the card all the same.
     const late = await halved(NEAR);

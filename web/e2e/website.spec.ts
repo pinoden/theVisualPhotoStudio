@@ -423,8 +423,11 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   await requestsSettled(page);
   await blanche.locator(".studio-photo-grid > li").nth(1).dragTo(blanche.locator(".studio-photo-grid > li").nth(0));
   await expect.poll(photoTexts).toEqual(["Studio Blanche: the window side", "Studio Blanche: the white cyclorama wall"]);
-  // The order shows before the rest of the move's answer has come in: the next page waits for it, or WebKit reports it
-  // cut off ("Load failed"; `webkit-production` on 2026-12-01, twice).
+  // The order shows before the move's answer has come in: the next page waits for it, or WebKit reports it cut off
+  // ("Load failed"; `webkit-production` on 2026-12-01, twice, and `webkit` on master's dad67b9, 2026-12-05). The
+  // notice comes with the answer. `requestsSettled` alone is not enough: it sees only requests that start after it is
+  // called, and the move's was already on its way.
+  await expect(byText(page, "Photos put in their new order. Customers see it now.")).toBeVisible();
   await requestsSettled(page);
 
   // A new file in a picture's place: nobody edits a page, and the page shows the new file.

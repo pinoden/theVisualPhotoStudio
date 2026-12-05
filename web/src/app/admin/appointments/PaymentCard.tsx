@@ -104,8 +104,8 @@ function PaymentState({ payments, ended, processorName, linkPossible, paidToward
                 : payments.cardLapsed
                   ? `The card hold expired before it was charged. Collect the balance in the studio${linkPossible ? " or with a payment link" : ""}.`
                   : paidTowardPrice > 0
-                    ? `The price went up after payment, when it was rescheduled to a more expensive day. Collect the difference in the studio${linkPossible ? " or with a payment link" : ""}.`
-                    : `A code or membership hours covered the original price. It went up when rescheduled to a more expensive day. Collect the difference in the studio${linkPossible ? " or with a payment link" : ""}.`}
+                    ? `The price went up after payment (moved to a more expensive day, or changed to cost more, such as equipment added). Collect the difference in the studio${linkPossible ? " or with a payment link" : ""}.`
+                    : `A code or membership hours covered the original price. It went up after (moved to a more expensive day, or changed to cost more). Collect the difference in the studio${linkPossible ? " or with a payment link" : ""}.`}
           </>
         ) : payments.held && payments.ended ? (
           <>

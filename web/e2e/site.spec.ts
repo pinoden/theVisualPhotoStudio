@@ -3234,7 +3234,7 @@ test("the studio moves a Saturday booking to a weekday, which costs less, and th
   await page.getByRole("button", { name: "Move booking" }).click();
   await expect(byText(page, /Moved to .* The client has been emailed\./)).toBeVisible();
   await expect(onScreen(page.locator(".payment-facts")).locator("div", { hasText: "Outstanding balance" })).toContainText("$4");
-  await expect(byText(page, /The price went up after payment, when it was rescheduled to a more expensive day\. Collect the difference in the studio/)).toBeVisible();
+  await expect(byText(page, /The price went up after payment \(moved to a more expensive day, or changed to cost more, such as equipment added\)\. Collect the difference in the studio/)).toBeVisible();
   expect((await latestEmail(page, "booking_moved", wes.email)).body).toContain("Still to pay: $4, at the studio or with a payment link we email you.");
 
   // The studio's moves cost the client nothing and used up nothing. Now he asks for another time himself: his free move,

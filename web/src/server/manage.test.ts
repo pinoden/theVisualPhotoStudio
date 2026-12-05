@@ -363,6 +363,20 @@ describe("when a refund cannot be sent", () => {
   });
 });
 
+describe("who sent a refund or a cancellation from the bookings list (the test session of 2026-12-05)", () => {
+  it("is named in the history, and the studio is named when nobody is given", async () => {
+    const booked = expectOk(await world.book({ date: FAR }));
+    const bookingId = (await bookingRow(booked.ref)).id;
+    const actors = async () => (await world.db.select().from(bookingEvents).where(eq(bookingEvents.bookingId, bookingId)).orderBy(bookingEvents.at)).map((event) => event.actor);
+    expectOk(await ownerRefund(world.db, booked.ref, { amountCents: 1000, reason: "", actor: "attendant@studio.test" }, world.manageDeps({ payments: null })));
+    expect((await actors()).at(-1)).toBe("attendant@studio.test");
+    expectOk(await ownerRefund(world.db, booked.ref, { amountCents: 1000, reason: "" }, world.manageDeps({ payments: null, now: hoursAfter(NOW, 1) })));
+    expect((await actors()).at(-1)).toBe("the studio");
+    expectOk(await ownerCancelBooking(world.db, booked.ref, { refundCents: 0, actor: OWNER_EMAIL }, world.manageDeps({ payments: null, now: hoursAfter(NOW, 2) })));
+    expect((await actors()).at(-1)).toBe(OWNER_EMAIL);
+  });
+});
+
 describe("a refund tried twice at once", () => {
   it("that fails is told once: one line in the history, one alert to the owner", async () => {
     const booked = expectOk(await world.book({ date: FAR }));
