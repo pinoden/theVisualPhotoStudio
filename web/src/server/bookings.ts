@@ -279,6 +279,41 @@ function lengthOffered(catalog: Catalog, input: { studioIds: string[]; date: Iso
 }
 
 /**
+ * The price of a selection: what the booking screen is told (`quoteSelection`) and what the booking is made at
+ * (`createBooking`), worked out in this one place so that the two cannot differ. With it come the tax rule and the sale
+ * it was worked out by, which stay with the booking. Throws a PricingError for a selection that has no price.
+ */
+function priceSelection(
+  catalog: Catalog,
+  input: Pick<Parameters<typeof quote>[0], "studioIds" | "durationMinutes" | "addons"> & { date: IsoDate },
+  using: { promo: UsablePromo | null; member: UsableMembership | null; session: CatalogPhotoPackage | null },
+  now: Date,
+) {
+  const taxRule = taxRuleFor(catalog.settings, using.session !== null);
+  // The sale the booking is made under: by the studio's day now, and the day of its studio time (sale.ts). One the
+  // studio makes for a client gets it like any other; a session is not sold under one.
+  const sale = using.session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays);
+  const price = quote({
+    studioIds: input.studioIds,
+    dayType: dayTypeFor(catalog, input.date),
+    durationMinutes: input.durationMinutes,
+    rules: catalog.rules,
+    bundlePrices: catalog.bundlePrices,
+    multiStudioPercent: catalog.settings.multiStudioPercent,
+    addons: input.addons,
+    addonCatalog: catalog.addons,
+    extraGuestsAllowed: extraGuestsFor(catalog, input.studioIds),
+    promo: using.promo,
+    bookingDay: { date: input.date, special: input.date in catalog.specialDates },
+    membership: using.member ? { minutesLeft: using.member.minutesLeft, weekendDifference: catalog.settings.memberWeekendDifference } : null,
+    photoPackage: using.session,
+    tax: taxRule,
+    sale,
+  });
+  return { price, taxRule, sale };
+}
+
+/**
  * The server's price for a selection, including a code. Used by the booking
  * screen to check a code before the customer pays. Changes nothing.
  */
@@ -318,24 +353,7 @@ export async function quoteSelection(db: DbLike, rawInput: unknown, now: Date, p
   if (input.photography && !session) return fail(422, "invalid_price", noSuchSession(input.service));
   if (!session && !lengthOffered(catalog, input)) return fail(422, "invalid_price", NOT_OFFERED);
   try {
-    const price = quote({
-      studioIds: input.studioIds,
-      dayType: dayTypeFor(catalog, input.date),
-      durationMinutes: input.durationMinutes,
-      rules: catalog.rules,
-      bundlePrices: catalog.bundlePrices,
-      multiStudioPercent: catalog.settings.multiStudioPercent,
-      addons: input.addons,
-      addonCatalog: catalog.addons,
-      extraGuestsAllowed: extraGuestsFor(catalog, input.studioIds),
-      promo,
-      bookingDay: { date: input.date, special: input.date in catalog.specialDates },
-      membership,
-      photoPackage: session,
-      tax: taxRuleFor(catalog.settings, session !== null),
-      // The sale on now, for that day's studio time: worked out here as the booking will be (`createBooking`).
-      sale: session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays),
-    });
+    const { price } = priceSelection(catalog, input, { promo, member, session }, now);
     // A code that exists but cannot be used on this selection is refused with the reason.
     if (price.promoMisfit) return fail(422, "invalid_code", promoMisfitText(price.promoMisfit, promo, { date: input.date, special: input.date in catalog.specialDates }));
     return {
@@ -440,33 +458,14 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
     if (behind !== null && behind !== moneyKind) return fail(422, "invalid_code", OTHER_MONEY_CODE[moneyKind]);
   }
 
-  const taxRule = taxRuleFor(catalog.settings, session !== null);
-  // The sale the booking is made under: by the studio's day now, and the day of its studio time (sale.ts). One the
-  // studio makes for a client gets it like any other.
-  const sale = session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays);
-  let price: Quote;
+  let priced: ReturnType<typeof priceSelection>;
   try {
-    price = quote({
-      studioIds: input.studioIds,
-      dayType: day.dayType,
-      durationMinutes: input.durationMinutes,
-      rules: catalog.rules,
-      bundlePrices: catalog.bundlePrices,
-      multiStudioPercent: catalog.settings.multiStudioPercent,
-      addons: input.addons,
-      addonCatalog: catalog.addons,
-      extraGuestsAllowed: extraGuestsFor(catalog, input.studioIds),
-      promo,
-      bookingDay: { date: input.date, special: input.date in catalog.specialDates },
-      membership: member ? { minutesLeft: member.minutesLeft, weekendDifference: catalog.settings.memberWeekendDifference } : null,
-      photoPackage: session,
-      tax: taxRule,
-      sale,
-    });
+    priced = priceSelection(catalog, input, { promo, member, session }, now);
   } catch (error) {
     if (error instanceof PricingError) return fail(422, "invalid_price", error.message);
     throw error;
   }
+  const { price, taxRule, sale } = priced;
   const spendsMinutes = member !== null && price.membershipMinutes > 0;
   // The booking screen leaves out a code that does not fit the selection. Anything else that
   // sends one is told why, instead of being charged the full price without a word.

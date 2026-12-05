@@ -473,6 +473,34 @@ export type CancelMembershipResult =
 const NO_SUCH_MEMBERSHIP: CancelMembershipResult = { ok: false, code: "not_found", message: "Membership not found." };
 
 /**
+ * Mark an active membership cancelled, to end on `endsOn`, and tell its member what is left on it: whether they
+ * cancelled it here or it was cancelled at Square itself. Does nothing to one that is no longer active: it was
+ * cancelled in the meantime, and its member told then.
+ */
+async function recordCancelled(db: Db, row: MembershipRow, endsOn: MembershipRow["endsOn"], deps: { now: Date; baseUrl: string }): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [cancelled] = await tx
+      .update(memberships)
+      .set({ status: "cancelled", cancelledAt: deps.now, endsOn })
+      .where(and(eq(memberships.id, row.id), eq(memberships.status, "active")))
+      .returning();
+    if (!cancelled) return;
+    await queueEmail(
+      tx,
+      membershipCancelledEmail({
+        to: row.email,
+        name: row.name,
+        planName: row.planName,
+        code: row.code,
+        endsOn: endsOn && endsOn > localDateOf(deps.now) ? endsOn : null,
+        minutesLeft: await minutesLeftOf(tx, row.id),
+        bookUrl: `${deps.baseUrl.replace(/\/$/, "")}/book`,
+      }),
+    );
+  });
+}
+
+/**
  * Cancel a membership, by its member in their account or by an owner: the processor bills it no more, and the month
  * paid for runs to its end. The minutes left stay usable for as long as there are any (the owner's answer of
  * 2026-11-18). Cancelling one already cancelled changes nothing.
@@ -503,26 +531,7 @@ export async function cancelMembership(
     const state = await deps.payments.memberships.subscriptionState(row.subscriptionId);
     if (state.state !== "unknown") await recordPaidMonths(db, { ...row, endsOn }, state, deps);
   }
-  await db.transaction(async (tx) => {
-    const [cancelled] = await tx
-      .update(memberships)
-      .set({ status: "cancelled", cancelledAt: deps.now, endsOn })
-      .where(and(eq(memberships.id, row.id), eq(memberships.status, "active")))
-      .returning();
-    if (!cancelled) return;
-    await queueEmail(
-      tx,
-      membershipCancelledEmail({
-        to: row.email,
-        name: row.name,
-        planName: row.planName,
-        code: row.code,
-        endsOn: endsOn && endsOn > localDateOf(deps.now) ? endsOn : null,
-        minutesLeft: await minutesLeftOf(tx, row.id),
-        bookUrl: `${deps.baseUrl.replace(/\/$/, "")}/book`,
-      }),
-    );
-  });
+  await recordCancelled(db, row, endsOn, deps);
   const [now] = await db.select().from(memberships).where(eq(memberships.id, row.id));
   return { ok: true, membership: await viewOf(db, now) };
 }
@@ -711,27 +720,7 @@ async function settleMonths(db: Db, payments: PaymentProvider, row: MembershipRo
   }
   // Cancelled at Square itself (in its dashboard): cancelled here too, and the member told as when they cancel.
   if (state.state === "cancelled" && now.status === "active") {
-    const endsOn = state.endsOn ?? now.paidThrough;
-    await db.transaction(async (tx) => {
-      const [cancelled] = await tx
-        .update(memberships)
-        .set({ status: "cancelled", cancelledAt: deps.now, endsOn })
-        .where(and(eq(memberships.id, row.id), eq(memberships.status, "active")))
-        .returning();
-      if (!cancelled) return;
-      await queueEmail(
-        tx,
-        membershipCancelledEmail({
-          to: row.email,
-          name: row.name,
-          planName: row.planName,
-          code: row.code,
-          endsOn: endsOn && endsOn > today ? endsOn : null,
-          minutesLeft: await minutesLeftOf(tx, row.id),
-          bookUrl: `${deps.baseUrl.replace(/\/$/, "")}/book`,
-        }),
-      );
-    });
+    await recordCancelled(db, row, state.endsOn ?? now.paidThrough, deps);
   }
   return { months, problems: 0 };
 }

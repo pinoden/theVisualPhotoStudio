@@ -68,13 +68,19 @@ function payPageUrl(baseUrl: string, linkId: string): string {
   return `${baseUrl.replace(/\/$/, "")}/pay/${linkId}`;
 }
 
-/** The link a booking has open, if any. */
-export async function openPayLinkOf(db: DbLike, bookingId: string): Promise<PayLinkView | null> {
+/** The link a booking has open, if any: a booking has one at most. */
+async function openLinkOf(db: DbLike, bookingId: string): Promise<LinkRow | undefined> {
   const [row] = await db
     .select()
     .from(paymentLinks)
     .where(and(eq(paymentLinks.bookingId, bookingId), eq(paymentLinks.status, "open")))
     .limit(1);
+  return row;
+}
+
+/** The link a booking has open, if any, as a page shows it. */
+export async function openPayLinkOf(db: DbLike, bookingId: string): Promise<PayLinkView | null> {
+  const row = await openLinkOf(db, bookingId);
   return row ? view(row) : null;
 }
 
@@ -295,6 +301,24 @@ async function lateRefundOf(db: DbLike, paymentId: string, ref: string): Promise
   return refund ? { made: refund.status === "succeeded" } : null;
 }
 
+/**
+ * Close an open link that was not paid, and say how in its booking's history: "Payment link for $50.00 <how>". Does
+ * nothing to a link that is no longer open: another request closed it, or recorded it as paid, in the meantime.
+ */
+async function closeUnpaid(db: Db, link: Pick<LinkRow, "id" | "bookingId" | "amountCents">, at: Date, actor: string, how: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const closed = await tx
+      .update(paymentLinks)
+      .set({ status: "cancelled", cancelledAt: at })
+      .where(and(eq(paymentLinks.id, link.id), eq(paymentLinks.status, "open")))
+      .returning({ id: paymentLinks.id });
+    if (closed.length === 0) return;
+    const [booking] = await tx.select().from(bookings).where(eq(bookings.id, link.bookingId)).limit(1);
+    const label = labelOf(booking);
+    await recordEvent(tx, { bookingId: booking.id, from: label, to: label, actor, at, note: `Payment link for ${formatCents(link.amountCents)} ${how}` });
+  });
+}
+
 async function settle(db: Db, link: LinkRow, paid: { paymentId: string; amountCents: number }, now: Date): Promise<{ settled: boolean; late?: LateRefund }> {
   return db.transaction(async (tx) => {
     const claimed = await tx
@@ -450,11 +474,7 @@ export async function withinSeconds<T>(seconds: number, work: Promise<T>): Promi
 export async function lookAtPayLink(db: Db, booking: { id: string; status: string }, deps: PayLinkDeps): Promise<LinkLook> {
   if (ACTIVE.includes(booking.status)) return noticePaidLink(db, booking.id, deps);
   try {
-    const [link] = await db
-      .select()
-      .from(paymentLinks)
-      .where(and(eq(paymentLinks.bookingId, booking.id), eq(paymentLinks.status, "open")))
-      .limit(1);
+    const link = await openLinkOf(db, booking.id);
     if (!link) return "none";
     const result = await withdraw(db, link, deps, BY_SYSTEM);
     return result.ok ? (result.outcome === "was_paid" ? "paid" : "cancelled") : "unanswered";
@@ -475,11 +495,7 @@ export async function lookAtPayLink(db: Db, booking: { id: string; status: strin
  */
 async function noticePaidLink(db: Db, bookingId: string, deps: PayLinkDeps): Promise<LinkLook> {
   try {
-    const [link] = await db
-      .select({ id: paymentLinks.id })
-      .from(paymentLinks)
-      .where(and(eq(paymentLinks.bookingId, bookingId), eq(paymentLinks.status, "open")))
-      .limit(1);
+    const link = await openLinkOf(db, bookingId);
     return link ? await checkPayLink(db, link.id, deps) : "none";
   } catch (error) {
     console.error("Could not ask whether the payment link of booking", bookingId, "was paid", error);
@@ -517,24 +533,7 @@ export async function checkPayLink(db: Db, linkId: string, deps: PayLinkDeps): P
   }
   if (state.state === "cancelled") {
     // Cancelled at the processor itself (an owner deleted it in Square): the history says so.
-    await db.transaction(async (tx) => {
-      const closed = await tx
-        .update(paymentLinks)
-        .set({ status: "cancelled", cancelledAt: deps.now })
-        .where(and(eq(paymentLinks.id, link.id), eq(paymentLinks.status, "open")))
-        .returning({ id: paymentLinks.id });
-      if (closed.length === 0) return;
-      const [booking] = await tx.select().from(bookings).where(eq(bookings.id, link.bookingId)).limit(1);
-      const label = labelOf(booking);
-      await recordEvent(tx, {
-        bookingId: booking.id,
-        from: label,
-        to: label,
-        actor: BY_SYSTEM,
-        at: deps.now,
-        note: `Payment link for ${formatCents(link.amountCents)} found cancelled at the card processor`,
-      });
-    });
+    await closeUnpaid(db, link, deps.now, BY_SYSTEM, "found cancelled at the card processor");
     return "cancelled";
   }
   return state.state === "unknown" ? "unanswered" : "open";
@@ -591,24 +590,7 @@ async function withdraw(db: Db, link: LinkRow, deps: PayLinkDeps, actor: string)
   const gone = await deps.payments.cancelPayLink(link.providerLinkId);
   if (!gone.ok) return { ok: false, message: `The link could not be cancelled: ${gone.message}` };
 
-  await db.transaction(async (tx) => {
-    const closed = await tx
-      .update(paymentLinks)
-      .set({ status: "cancelled", cancelledAt: deps.now })
-      .where(and(eq(paymentLinks.id, link.id), eq(paymentLinks.status, "open")))
-      .returning({ id: paymentLinks.id });
-    if (closed.length === 0) return;
-    const [booking] = await tx.select().from(bookings).where(eq(bookings.id, link.bookingId)).limit(1);
-    const label = labelOf(booking);
-    await recordEvent(tx, {
-      bookingId: booking.id,
-      from: label,
-      to: label,
-      actor,
-      at: deps.now,
-      note: `Payment link for ${formatCents(link.amountCents)} cancelled`,
-    });
-  });
+  await closeUnpaid(db, link, deps.now, actor, "cancelled");
   return { ok: true, outcome: "cancelled" };
 }
 
@@ -618,11 +600,7 @@ export async function cancelPayLink(db: Db, viewer: AuthUser, ref: string, deps:
   if (!can(viewer, "recordPayments", settings) || !isBookingRef(ref)) return { ok: false, message: "Booking not found." };
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!booking || !(await canViewDay(db, viewer, localDateOf(booking.startAt)))) return { ok: false, message: "Booking not found." };
-  const [link] = await db
-    .select()
-    .from(paymentLinks)
-    .where(and(eq(paymentLinks.bookingId, booking.id), eq(paymentLinks.status, "open")))
-    .limit(1);
+  const link = await openLinkOf(db, booking.id);
   if (!link) return { ok: false, message: "This booking has no open payment link." };
   return withdraw(db, link, deps, viewer.email);
 }
@@ -650,11 +628,7 @@ async function closeByHand(db: Db, viewer: AuthUser, ref: string, deps: PayLinkD
   if (viewer.role !== "owner" || !isBookingRef(ref)) return { ok: false, message: "Booking not found." };
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!booking) return { ok: false, message: "Booking not found." };
-  const [link] = await db
-    .select()
-    .from(paymentLinks)
-    .where(and(eq(paymentLinks.bookingId, booking.id), eq(paymentLinks.status, "open")))
-    .limit(1);
+  const link = await openLinkOf(db, booking.id);
   if (!link) return { ok: false, message: "This booking has no open payment link." };
   const seen = await checkPayLink(db, link.id, deps);
   if (seen === "paid") {
@@ -675,23 +649,7 @@ async function closeByHand(db: Db, viewer: AuthUser, ref: string, deps: PayLinkD
       console.error("Could not withdraw the payment link of booking", booking.ref, "at the processor", error);
     }
   }
-  await db.transaction(async (tx) => {
-    const closed = await tx
-      .update(paymentLinks)
-      .set({ status: "cancelled", cancelledAt: deps.now })
-      .where(and(eq(paymentLinks.id, link.id), eq(paymentLinks.status, "open")))
-      .returning({ id: paymentLinks.id });
-    if (closed.length === 0) return;
-    const label = labelOf(booking);
-    await recordEvent(tx, {
-      bookingId: booking.id,
-      from: label,
-      to: label,
-      actor: viewer.email,
-      at: deps.now,
-      note: `Payment link for ${formatCents(link.amountCents)} closed by hand: the card processor could not say whether it was paid, and the owner looked it up at the processor`,
-    });
-  });
+  await closeUnpaid(db, link, deps.now, viewer.email, "closed by hand: the card processor could not say whether it was paid, and the owner looked it up at the processor");
   return { ok: true, outcome: "cancelled" };
 }
 
@@ -736,11 +694,7 @@ export async function checkBookingPayLink(
  */
 export async function closePayLinkOf(db: Db, bookingId: string, deps: PayLinkDeps): Promise<void> {
   try {
-    const [link] = await db
-      .select()
-      .from(paymentLinks)
-      .where(and(eq(paymentLinks.bookingId, bookingId), eq(paymentLinks.status, "open")))
-      .limit(1);
+    const link = await openLinkOf(db, bookingId);
     if (link) await withdraw(db, link, deps, BY_SYSTEM);
   } catch (error) {
     console.error("Could not withdraw the payment link of booking", bookingId, error);
