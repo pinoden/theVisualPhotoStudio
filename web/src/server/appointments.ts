@@ -36,7 +36,7 @@ import { storedTerms, termsChangedSince, termsFor, type BookingTerms } from "./t
 import { bookingMovedEmail, queueEmail } from "./email";
 import { listEvents, recordEvent, withoutAmounts, type BookingEvent } from "./history";
 import { creditLeftCentsByBooking, owedCents } from "./money";
-import { openPayLinkOf, type PayLinkView } from "./pay-links";
+import { openLinkBlocks, openPayLinkOf, type PayLinkView } from "./pay-links";
 import type { Made, PaymentProvider } from "./payments";
 import { PET_CREDIT_BLOCK_TEXT, petCreditStanding, petFeeReturnedCents } from "./pet-fee";
 import { addBackToCode } from "./promos";
@@ -658,6 +658,9 @@ export async function moveBooking(
       const price = await priceOnNewDay(tx, booking, input.date, catalog);
       if (price.kind === "refused") return refuse("no_price", price.message);
       const repriced = price.kind === "new" ? price : null;
+      // The price does not go down under an open payment link, which would then take more than the booking owes.
+      const linkOpen = repriced && repriced.quote.totalCents < booking.totalCents ? await openLinkBlocks(tx, booking.id, "move the booking") : null;
+      if (linkOpen) return refuse("not_movable", linkOpen);
       // A move the client asked for after their free ones costs the fee of the booking's terms, unless an owner lets it go.
       const feeDueCents = clientMove ? moveFeeCents(booking.rescheduledCount, terms) : 0;
       const waived = feeDueCents > 0 && input.waiveFee === true && viewer.role === "owner";

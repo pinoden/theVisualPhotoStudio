@@ -18,6 +18,7 @@ import { hasVisitCharges } from "./charges";
 import { creditLeftCentsByBooking, owedCents } from "./money";
 import { addBackToCode, creditName, type PromoSource } from "./promos";
 import { propsProblem } from "./props";
+import { openLinkBlocks } from "./pay-links";
 import { noticeRefundOwed, type OwnerNotice } from "./refund-owed";
 import { totalBeforeCredit } from "./reprice";
 import { formatInstant, localDateOf, localMinuteOn, localToUtc } from "./tz";
@@ -245,6 +246,11 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
       if (again) throw new EditRefused(again);
       const propProblem = await propsProblem(tx, wanted, booking.startAt, endAt, booking.id);
       if (propProblem) throw new EditRefused(propProblem);
+      // A payment link asks for what the booking owed when it was made: the price does not go down under an open one,
+      // which would then take more than the booking owes (the tester's pass of 2026-12-05). The client's own link is
+      // withdrawn for them before this (client-equipment.ts): one met here was opened in the same moment.
+      const linkOpen = priced.totalCents < booking.totalCents ? await openLinkBlocks(tx, booking.id, "change the booking") : null;
+      if (linkOpen) throw new EditRefused(editor.mode === "client" ? "A payment for this booking was started a moment ago. Please look at your booking again." : linkOpen);
       const creditBeforeCents = (await creditLeftCentsByBooking(tx, [booking])).get(booking.id) ?? 0;
 
       await tx

@@ -10,7 +10,7 @@ import type { AuthUser } from "./auth";
 import { isBookingRef } from "@/lib/booking-ref";
 import { recordEvent } from "./history";
 import { chargesPaidOf, owedCents, STANDS } from "./money";
-import { openPayLinkOf } from "./pay-links";
+import { openLinkBlocks } from "./pay-links";
 import { loadSettings } from "./settings";
 import { canViewDay } from "./staff";
 import { localDateOf } from "./tz";
@@ -242,10 +242,8 @@ export async function voidCharge(db: Db, viewer: AuthUser, chargeId: string, rea
     if (!row) return { ok: false, message: "That charge was not found." };
     const { charge, booking } = row;
     if (charge.voidedAt) return { ok: false, message: "That charge was already taken back." };
-    const link = await openPayLinkOf(tx, booking.id);
-    if (link) {
-      return { ok: false, message: `A payment link for ${formatCents(link.amountCents)} is open for this booking. Cancel the link first, then remove the charge.` };
-    }
+    const linkOpen = await openLinkBlocks(tx, booking.id, "remove the charge");
+    if (linkOpen) return { ok: false, message: linkOpen };
     // Only while nothing was paid of it (question 36), read charge by charge as what the booking owes reads its money
     // (`chargesPaidOf`): the booking's whole balance against this one charge let a paid charge go, or one whose money was
     // given back, and the next charge then went unpaid (the tester's fourth pass of 2026-11-18).
