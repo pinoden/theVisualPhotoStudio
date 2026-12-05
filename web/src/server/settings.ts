@@ -184,7 +184,7 @@ export interface Settings {
   /** Whether staff can set the photographer's working hours and block their time. */
   staffSetsPhotographerTimes: boolean;
 
-  // ── Studio Managers: the switches of their own. What running the calendar needs, a manager can always do. ──
+  // ── Studio Attendants (the role `manager`): the switches of their own. What running the calendar needs, an attendant can always do. ──
   /** Whether managers see what bookings cost, and customers' payments and receipts. */
   managerSeesPrices: boolean;
   /** Whether managers can record a payment taken at the studio and email a payment link. */
