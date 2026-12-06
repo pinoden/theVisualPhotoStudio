@@ -373,8 +373,13 @@ export async function signIn(page: Page, email: string, next = "/account"): Prom
   const kept = signedIn.get(email);
   if (kept) {
     await page.context().addCookies(kept);
-    await page.goto(next);
-    if (new URL(page.url()).pathname === path) return;
+    // Whether the session still stands, asked of a route (not a page, which can send to sign-in only after it began to
+    // load): a file of the account answers a visitor not signed in with a redirect at once, and anyone else with 404.
+    const asked = await page.request.get("/account/receipts/year/1999/pdf", { maxRedirects: 0 });
+    if (asked.status() !== 303) {
+      await page.goto(next);
+      return;
+    }
     signedIn.delete(email);
   }
   await page.goto(`/account/sign-in?next=${encodeURIComponent(next)}`);
