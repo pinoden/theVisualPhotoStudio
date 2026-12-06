@@ -13,7 +13,7 @@ import {
   studiosFreeAt,
   type SlotOptions,
 } from "@/lib/domain/availability";
-import { bundleOffer, extraGuestsFor, multiStudioSaving, studioCombinationError } from "@/lib/catalog-view";
+import { bundleOffer, dayTypeFor, extraGuestsFor, multiStudioSaving, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
 import { AddonChoice } from "./booking/AddonChoice";
 import { CardPanel } from "./booking/CardPanel";
 import { CodeField } from "./booking/CodeField";
@@ -31,13 +31,10 @@ import {
   findPrice,
   unpriced,
   formatCents,
-  quote,
-  taxRuleFor,
   type Quote,
 } from "@/lib/domain/pricing";
 import {
   addDays,
-  defaultDayType,
   durationLabel,
   isIsoDate,
   longDateLabel,
@@ -375,7 +372,7 @@ function BookingWizard({
   /** The sale of the studios chosen, as the server works it out (`saleFor`): what the booking is priced under. */
   const ownSale = useMemo(() => bookingSale(salesNow, studioIds), [salesNow, studioIds]);
 
-  const dayType: DayType = date ? (catalog.specialDates[date] ?? defaultDayType(date)) : "weekday";
+  const dayType: DayType = date ? dayTypeFor(catalog, date) : "weekday";
   /**
    * How far ahead this kind of booking has to be made. A session with the photographer needs more notice; content
    * creation's is business days (question 69), from the start of its first day.
@@ -531,32 +528,26 @@ function BookingWizard({
     if (studioIds.length === 0 || duration <= 0 || combinationError) return null;
     if (photography && !session) return null;
     try {
-      return quote({
+      // Priced as the server will charge it: both build the price in `selectionQuote`.
+      return selectionQuote(catalog, {
         studioIds,
-        dayType,
+        date: date || null,
         durationMinutes: duration,
-        rules,
-        bundlePrices,
-        multiStudioPercent: settings.multiStudioPercent,
-        addonCatalog: catalog.addons,
-        extraGuestsAllowed: guestsAllowed,
         // A number chosen before the studios changed is kept within what the booking can now take.
         addons: availableAddons
           .map((addon) => ({ addonId: addon.id, quantity: Math.min(addonCounts[addon.id] ?? 0, mostOf(addon)) }))
           .filter((selection) => selection.quantity > 0),
         promo,
-        bookingDay: date ? { date, special: date in catalog.specialDates } : null,
         membership: member?.membership ?? null,
-        photoPackage: session ? { priceCents: session.priceCents, service: session.service } : null,
-        tax: taxRuleFor(settings, Boolean(session)),
-        sale: ownSale,
-      });
+        session: session ? { priceCents: session.priceCents, service: session.service } : null,
+        bookedOn: today,
+      }).price;
     } catch {
       return null;
     }
     // availableAddons, guestsAllowed and mostOf are derived from studioIds and the catalog.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studioIds, date, dayType, duration, rules, bundlePrices, ownSale, settings.multiStudioPercent, catalog.addons, addonCounts, promo, member, photography, session, combinationError]);
+  }, [catalog, studioIds, date, duration, addonCounts, promo, member, photography, session, combinationError, today]);
 
   const needsCard = price !== null && price.totalCents > 0;
   // The payment configuration and Square's card form, on the payment step of a booking that costs money.

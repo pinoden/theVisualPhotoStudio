@@ -29,7 +29,8 @@ import {
   type BookingView,
   type CreateBookingResult,
 } from "./bookings";
-import { dayTypeFor, loadCatalog } from "./catalog";
+import { dayTypeFor } from "@/lib/catalog-view";
+import { loadCatalog } from "./catalog";
 import { formatCents } from "@/lib/domain/pricing";
 import { addRescheduleFee, chargesOf, hasVisitCharges, hourlyRateOf, type ChargeLine } from "./charges";
 import { storedTerms, termsChangedSince, termsFor, type BookingTerms } from "./terms";

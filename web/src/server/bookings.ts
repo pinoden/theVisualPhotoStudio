@@ -14,17 +14,16 @@ import {
   type DbLike,
 } from "@/db/client";
 import { isBookingRef } from "@/lib/booking-ref";
-import { extraGuestsFor, studioCombinationError } from "@/lib/catalog-view";
+import { dayTypeFor, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
 import { businessDaysInWords, isStartFree, noticeHours } from "@/lib/domain/availability";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
-import { bookableDurations, formatCents, priceRows, PricingError, promoMisfitText, quote, taxRuleFor, type PromoKind, type Quote } from "@/lib/domain/pricing";
-import { saleFor } from "@/lib/domain/sale";
+import { bookableDurations, formatCents, priceRows, PricingError, promoMisfitText, type AddonSelection, type PromoKind, type Quote } from "@/lib/domain/pricing";
 import type { PromoDays } from "@/lib/domain/promo-days";
 import { count, hoursInWords } from "@/lib/words";
 import { durationLabel, isIsoDate, type IsoDate } from "@/lib/domain/time";
 import { loadDayAvailability, releaseExpiredHolds } from "./availability";
 import { conflictsAt, loadOverrideDay, overlapping, overrideRefusal, type Conflict } from "./override";
-import { dayTypeFor, loadCatalog, type Catalog, type CatalogPhotoPackage } from "./catalog";
+import { loadCatalog, type Catalog, type CatalogPhotoPackage } from "./catalog";
 import { bookingConfirmationEmail, queueEmail } from "./email";
 import { BY_CUSTOMER, recordEvent } from "./history";
 import { releaseHolds } from "./holds";
@@ -280,37 +279,22 @@ function lengthOffered(catalog: Catalog, input: { studioIds: string[]; date: Iso
 
 /**
  * The price of a selection: what the booking screen is told (`quoteSelection`) and what the booking is made at
- * (`createBooking`), worked out in this one place so that the two cannot differ. With it come the tax rule and the sale
- * it was worked out by, which stay with the booking. Throws a PricingError for a selection that has no price.
+ * (`createBooking`), worked out as the screen works it out (`selectionQuote`). Throws a PricingError for a selection
+ * that has no price.
  */
 function priceSelection(
   catalog: Catalog,
-  input: Pick<Parameters<typeof quote>[0], "studioIds" | "durationMinutes" | "addons"> & { date: IsoDate },
+  input: { studioIds: string[]; durationMinutes: number; addons: AddonSelection[]; date: IsoDate },
   using: { promo: UsablePromo | null; member: UsableMembership | null; session: CatalogPhotoPackage | null },
   now: Date,
 ) {
-  const taxRule = taxRuleFor(catalog.settings, using.session !== null);
-  // The sale the booking is made under: by the studio's day now, and the day of its studio time (sale.ts). One the
-  // studio makes for a client gets it like any other; a session is not sold under one.
-  const sale = using.session ? null : saleFor(catalog.sales, localDateOf(now), input.date, input.studioIds, catalog.holidays);
-  const price = quote({
-    studioIds: input.studioIds,
-    dayType: dayTypeFor(catalog, input.date),
-    durationMinutes: input.durationMinutes,
-    rules: catalog.rules,
-    bundlePrices: catalog.bundlePrices,
-    multiStudioPercent: catalog.settings.multiStudioPercent,
-    addons: input.addons,
-    addonCatalog: catalog.addons,
-    extraGuestsAllowed: extraGuestsFor(catalog, input.studioIds),
+  return selectionQuote(catalog, {
+    ...input,
     promo: using.promo,
-    bookingDay: { date: input.date, special: input.date in catalog.specialDates },
     membership: using.member ? { minutesLeft: using.member.minutesLeft, weekendDifference: catalog.settings.memberWeekendDifference } : null,
-    photoPackage: using.session,
-    tax: taxRule,
-    sale,
+    session: using.session,
+    bookedOn: localDateOf(now),
   });
-  return { price, taxRule, sale };
 }
 
 /**

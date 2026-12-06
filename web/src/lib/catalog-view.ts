@@ -1,8 +1,8 @@
 import { appointmentLook } from "@/lib/domain/appointment-look";
 import type { Catalog, CatalogStudio } from "@/server/catalog";
-import { extraGuestsAllowed, formatCents, multiStudioPercentFor } from "@/lib/domain/pricing";
-import { bookingSale, listsOnSale, saleShownFor, salesInForce, type Sale } from "@/lib/domain/sale";
-import { durationLabel, weekdayName, minutesToLabel, type DayType, type IsoDate } from "@/lib/domain/time";
+import { extraGuestsAllowed, formatCents, multiStudioPercentFor, quote, taxRuleFor, type AddonSelection, type PromoDef, type Quote, type TaxRule } from "@/lib/domain/pricing";
+import { bookingSale, listsOnSale, saleShownFor, salesInForce, type BookingSale, type Sale } from "@/lib/domain/sale";
+import { defaultDayType, durationLabel, weekdayName, minutesToLabel, type DayType, type IsoDate } from "@/lib/domain/time";
 
 /** Blanche and Dayglow can be reserved together as part of the three-studio bundle. */
 export function studioCombinationError(studios: readonly Pick<CatalogStudio, "id" | "slug">[], studioIds: readonly string[]): string | null {
@@ -308,4 +308,61 @@ export function openingHours(catalog: Pick<Catalog, "studios">): { studios: stri
     groups.set(lines.join("|"), group);
   }
   return [...groups.values()].map((group) => ({ studios: groups.size === 1 ? "" : group.names.join(", "), lines: group.lines }));
+}
+
+/** The kind of day a date is priced as: the owners' own (Holidays and special dates), else by its weekday. */
+export function dayTypeFor(catalog: Pick<Catalog, "specialDates">, date: IsoDate): DayType {
+  return catalog.specialDates[date] ?? defaultDayType(date);
+}
+
+/** What a choice on the booking screen is priced from. */
+export interface Selection {
+  studioIds: string[];
+  /** Null on the screen before a day is chosen: priced as a weekday, and a code's days are not checked. */
+  date: IsoDate | null;
+  durationMinutes: number;
+  addons: AddonSelection[];
+  promo: PromoDef | null;
+  membership: { minutesLeft: number; weekendDifference: boolean } | null;
+  /** A session's package (photography, content creation): its price includes the studio, and no sale lowers it. */
+  session: { priceCents: number; service: "photography" | "content" } | null;
+  /** The studio's day now: the sales in force are those on then. */
+  bookedOn: IsoDate;
+}
+
+type PricingCatalog = Pick<Catalog, "studios" | "rules" | "bundlePrices" | "addons" | "specialDates" | "sales" | "holidays"> & {
+  settings: Pick<
+    Catalog["settings"],
+    "multiStudioPercent" | "twoStudioGuestLimit" | "threeStudioGuestLimit" | "salesTaxBasisPoints" | "taxStudioTime" | "taxSessions" | "taxAddons"
+  >;
+};
+
+/**
+ * The price of a choice: what the booking screen shows and what the server charges (`priceSelection`, bookings.ts).
+ * Both build `quote`'s input here, so that the two cannot differ (the test audit of 2026-11-30, "Missing" 4). With it
+ * come the tax rule and the sale it was worked out by, which the server keeps with the booking. Throws a PricingError
+ * for a choice that has no price.
+ */
+export function selectionQuote(catalog: PricingCatalog, selection: Selection): { price: Quote; taxRule: TaxRule; sale: BookingSale | null } {
+  const { studioIds, date, session } = selection;
+  const taxRule = taxRuleFor(catalog.settings, session !== null);
+  const sale = session ? null : bookingSale(salesInForce(catalog.sales, selection.bookedOn, date, catalog.holidays), studioIds);
+  const price = quote({
+    studioIds,
+    dayType: date ? dayTypeFor(catalog, date) : "weekday",
+    durationMinutes: selection.durationMinutes,
+    rules: catalog.rules,
+    bundlePrices: catalog.bundlePrices,
+    multiStudioPercent: catalog.settings.multiStudioPercent,
+    addons: selection.addons,
+    addonCatalog: catalog.addons,
+    extraGuestsAllowed: extraGuestsFor(catalog, studioIds),
+    promo: selection.promo,
+    bookingDay: date ? { date, special: date in catalog.specialDates } : null,
+    membership: selection.membership,
+    photoPackage: session,
+    tax: taxRule,
+    sale,
+  });
+  return { price, taxRule, sale };
 }

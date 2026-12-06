@@ -167,14 +167,6 @@ export function listsOnSale(
 }
 
 /**
- * The sale a booking of these studios is made under, made on `bookedOn` for studio time on `date`: null for none.
- * The caller leaves a session out: it is never on sale.
- */
-export function saleFor(sales: readonly Sale[], bookedOn: IsoDate, date: IsoDate, studioIds: readonly string[], holidays: HolidayDays): BookingSale | null {
-  return bookingSale(salesInForce(sales, bookedOn, date, holidays), studioIds);
-}
-
-/**
  * What a sale says of itself, for a price list and the booking screen: "17% off every studio when you book by
  * Saturday, November 28, 2026", and the days of studio time when the owners limited them.
  */
