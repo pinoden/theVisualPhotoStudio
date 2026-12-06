@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { BookingSummary } from "@/components/BookingSummary";
-import { bookings, priceRules, promoCodes, settings, specialDates, staffShifts, studioHolds } from "@/db/schema";
+import { bookings, priceRules, promoCodes, settings, specialDates, studioHolds } from "@/db/schema";
 import { cardReceiptOf, createAdminBooking, getAppointment, moveBooking, moveOptions } from "./appointments";
 import { listRefundsOwed } from "./admin";
 import type { AuthUser } from "./auth";
@@ -110,11 +110,6 @@ describe("moving a booking to a day of the other kind", () => {
     const { ref } = expectOk(await world.book({ date: SATURDAY }));
     // An attendant who may move bookings and sees no prices moves it to a weekday, which costs $14 less.
     await world.db.insert(settings).values({ key: "staffMovesBookings", value: true });
-    await world.db.insert(staffShifts).values([
-      { userId: sam.id, day: SATURDAY },
-      { userId: sam.id, day: FAR },
-      { userId: sam.id, day: THURSDAY },
-    ]);
     const notice = { ownerEmail: OWNER_EMAIL, baseUrl: BASE_URL };
     expectOk(await moveBooking(world.db, sam, ref, to(FAR), NOW, notice));
     const [mail] = await world.emails("owner_refund_owed");

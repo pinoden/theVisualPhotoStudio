@@ -1,7 +1,7 @@
 import { notesByBooking } from "./booking-notes";
-import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Service } from "@/lib/domain/services";
-import { blocks, bookingAddons, bookings, photographers, staffShifts, studioHolds } from "@/db/schema";
+import { blocks, bookingAddons, bookings, photographers, studioHolds } from "@/db/schema";
 import { queryRows, type DbLike } from "@/db/client";
 import { can, worksInAdmin } from "@/lib/abilities";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
@@ -18,9 +18,7 @@ import { dayBoundsUtc, localDateOf, localMinuteOn, localMinuteOnFloor } from "./
  * time the owners blocked. One appointment appears once for each studio it
  * holds, because each studio has a calendar of its own.
  *
- * Staff get the days they may see: the ones assigned to them, or every day
- * when the owners have switched that on. Other days come back empty, and
- * `days` says which ones were looked at.
+ * Everyone who works in the admin sees every day; anyone else gets nothing.
  */
 export interface CalendarAppointment {
   ref: string;
@@ -57,7 +55,7 @@ export interface CalendarBlock {
 export interface CalendarData {
   appointments: CalendarAppointment[];
   blocks: CalendarBlock[];
-  /** The days of the span this viewer may see. */
+  /** The days of the span looked at: none for someone who does not work in the admin. */
   days: IsoDate[];
 }
 
@@ -67,35 +65,20 @@ export async function loadCalendar(
   catalog: Pick<Catalog, "studios">,
   span: { from: IsoDate; to: IsoDate },
 ): Promise<CalendarData> {
-  const all: IsoDate[] = [];
-  for (let day = span.from; day < span.to; day = addDays(day, 1)) all.push(day);
-
-  let days = all;
+  if (!worksInAdmin(viewer.role)) return { appointments: [], blocks: [], days: [] };
+  const days: IsoDate[] = [];
+  for (let day = span.from; day < span.to; day = addDays(day, 1)) days.push(day);
   const settings = await loadSettings(db);
-  if (viewer.role !== "owner") {
-    if (!worksInAdmin(viewer.role)) return { appointments: [], blocks: [], days: [] };
-    if (!can(viewer, "seeAllDays", settings)) {
-      const shifts = await db
-        .select({ day: staffShifts.day })
-        .from(staffShifts)
-        .where(and(eq(staffShifts.userId, viewer.id), gte(staffShifts.day, span.from), lt(staffShifts.day, span.to)));
-      const mine = new Set(shifts.map((shift) => shift.day));
-      days = all.filter((day) => mine.has(day));
-    }
-  }
-  if (days.length === 0) return { appointments: [], blocks: [], days };
-  const visible = new Set(days);
 
   const from = dayBoundsUtc(span.from).start;
   const to = dayBoundsUtc(addDays(span.to, -1)).end;
-  const rows = await db
+  const shown = await db
     .select()
     .from(bookings)
     .where(
       and(gte(bookings.startAt, from), lt(bookings.startAt, to), inArray(bookings.status, ["confirmed", "completed", "no_show"])),
     )
     .orderBy(asc(bookings.startAt));
-  const shown = rows.filter((row) => visible.has(localDateOf(row.startAt)));
 
   const known = new Set(catalog.studios.map((studio) => studio.id));
   const holds =

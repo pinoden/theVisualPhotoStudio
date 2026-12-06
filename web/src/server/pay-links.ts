@@ -4,7 +4,7 @@ import { bookings, paymentLinks, payments, refunds, studioHolds, studios } from 
 import { PG_UNIQUE_VIOLATION, pgErrorCode, type Db, type DbLike } from "@/db/client";
 import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
-import { can } from "@/lib/abilities";
+import { can, worksInAdmin } from "@/lib/abilities";
 import type { AuthUser } from "./auth";
 import { isBookingRef } from "@/lib/booking-ref";
 import { latePaymentEmail, payLinkEmail, paymentReceivedEmail, queueEmail, replaceQueuedEmail } from "./email";
@@ -12,9 +12,8 @@ import { BY_CUSTOMER, BY_SYSTEM, recordEvent } from "./history";
 import { chargesPaidOf, owedCents } from "./money";
 import type { PaymentProvider } from "./payments";
 import { loadSettings } from "./settings";
-import { canViewDay } from "./staff";
 import { OTHER_MONEY_LINK, payLinkPossible } from "./test-mode";
-import { formatInstant, localDateOf } from "./tz";
+import { formatInstant } from "./tz";
 import { FAKE_ID_PREFIX } from "@/lib/fake-payment"; // FAKE PAYMENT
 
 /**
@@ -154,7 +153,7 @@ export async function sendPayLink(db: Db, viewer: AuthUser, ref: string, deps: P
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   // Staff are told "forbidden" for an unknown reference too, so they cannot probe for bookings.
   if (!booking) return viewer.role === "owner" ? refuse("not_found", "Booking not found.") : refuse("forbidden", "You cannot send a payment link for that booking.");
-  if (!(await canViewDay(db, viewer, localDateOf(booking.startAt)))) return refuse("forbidden", "You cannot send a payment link for that booking.");
+  if (!worksInAdmin(viewer.role)) return refuse("forbidden", "You cannot send a payment link for that booking.");
   if (!["confirmed", "completed", "no_show"].includes(booking.status)) {
     return refuse("not_active", "A payment link can be sent for a booking that is confirmed or has taken place, not for a cancelled one.");
   }
@@ -630,7 +629,7 @@ export async function cancelPayLink(db: Db, viewer: AuthUser, ref: string, deps:
   const settings = await loadSettings(db);
   if (!can(viewer, "recordPayments", settings) || !isBookingRef(ref)) return { ok: false, message: "Booking not found." };
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
-  if (!booking || !(await canViewDay(db, viewer, localDateOf(booking.startAt)))) return { ok: false, message: "Booking not found." };
+  if (!booking || !worksInAdmin(viewer.role)) return { ok: false, message: "Booking not found." };
   const link = await openLinkOf(db, booking.id);
   if (!link) return { ok: false, message: "This booking has no open payment link." };
   return withdraw(db, link, deps, viewer.email);
@@ -699,7 +698,7 @@ export async function checkBookingPayLink(
   const settings = await loadSettings(db);
   if (!can(viewer, "recordPayments", settings) || !isBookingRef(ref)) return { ok: false, message: "Booking not found." };
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
-  if (!booking || !(await canViewDay(db, viewer, localDateOf(booking.startAt)))) return { ok: false, message: "Booking not found." };
+  if (!booking || !worksInAdmin(viewer.role)) return { ok: false, message: "Booking not found." };
   const open = await openPayLinkOf(db, booking.id);
   if (!open) return { ok: false, message: "This booking has no open payment link." };
   const status = await checkPayLink(db, open.id, deps);

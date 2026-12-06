@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { bookings, payments, promoCodes, refunds, settings, staffShifts } from "@/db/schema";
+import { bookings, payments, promoCodes, refunds, settings } from "@/db/schema";
 import { listBookings } from "./admin";
 import { createAdminBooking, getAppointment } from "./appointments";
 import type { AuthUser } from "./auth";
@@ -19,7 +19,7 @@ import { BASE_URL, createTestWorld, expectOk, FAR, h, hoursAfter, minutesAfter, 
  */
 let world: TestWorld;
 let owner: AuthUser;
-let sam: AuthUser; // staff, assigned to NEAR
+let sam: AuthUser; // a Studio Attendant
 let jane: AuthUser; // a customer
 
 beforeAll(async () => {
@@ -31,7 +31,6 @@ beforeEach(async () => {
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
   sam = await world.addUser("sam@studio.test", "manager", "Sam");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
-  await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
 });
 
 const row = async (ref: string) => (await world.db.select().from(bookings).where(eq(bookings.ref, ref)))[0];

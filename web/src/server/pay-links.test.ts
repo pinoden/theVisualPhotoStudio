@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BookingSummary } from "@/components/BookingSummary";
-import { bookingEvents, bookings, paymentLinks, payments, promoCodes, refunds, settings, staffShifts } from "@/db/schema";
+import { bookingEvents, bookings, paymentLinks, payments, promoCodes, refunds, settings } from "@/db/schema";
 import { createAdminBooking, getAppointment, moveBooking, setLabel } from "./appointments";
 import type { AuthUser } from "./auth";
 import {
@@ -47,7 +47,7 @@ import { formatInstant } from "./tz";
  */
 let world: TestWorld;
 let owner: AuthUser;
-let sam: AuthUser; // staff, assigned to NEAR
+let sam: AuthUser; // a Studio Attendant
 let square: PaymentProvider; // the test processor under Square's name
 
 beforeAll(async () => {
@@ -58,7 +58,6 @@ beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
   sam = await world.addUser("sam@studio.test", "manager", "Sam");
-  await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
   square = { ...world.provider, name: "square" };
 });
 

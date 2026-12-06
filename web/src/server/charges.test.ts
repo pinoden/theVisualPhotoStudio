@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BookingSummary } from "@/components/BookingSummary";
-import { bookingCharges, bookingEvents, bookings, emailTemplates, payments, priceRules, settings, specialDates, staffShifts } from "@/db/schema";
+import { bookingCharges, bookingEvents, bookings, emailTemplates, payments, priceRules, settings, specialDates } from "@/db/schema";
 import { EMAIL_TEMPLATES } from "@/lib/email-templates";
 import { MANUAL_PROVIDER } from "@/lib/payment-methods";
 import { CHARGES_BLOCK_MOVE, createAdminBooking, getAppointment, moveBooking } from "./appointments";
@@ -23,7 +23,7 @@ import { BASE_URL, createTestWorld, expectOk, h, minutesAfter, NEAR, NOW, OWNER_
  */
 let world: TestWorld;
 let owner: AuthUser;
-let sam: AuthUser; // staff, assigned to NEAR
+let sam: AuthUser; // a Studio Attendant
 
 beforeAll(async () => {
   world = await createTestWorld();
@@ -33,7 +33,6 @@ beforeEach(async () => {
   await world.reset();
   owner = await world.addUser("owner@studio.test", "owner", "Olivia");
   sam = await world.addUser("sam@studio.test", "manager", "Sam");
-  await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
 });
 
 /** Wednesday NEAR, 2 p.m. in Winter Park (EST): when the booking below starts, and two hours later, when it ends. */
