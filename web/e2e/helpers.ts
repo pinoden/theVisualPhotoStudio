@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Cookie, type Locator, type Page } from "@playwright/test";
 
 const STUDIO_TZ = "America/New_York";
 // The same folder name as outputDir in playwright.config.ts, so a second run keeps its own pictures.
@@ -360,7 +360,23 @@ export async function latestEmail(
 }
 
 /** Sign in with an emailed one-time code, the way a person would. */
+/**
+ * Each address's sign-in cookies once it has signed in during this run (one worker runs every file): signing in again
+ * puts them back instead of asking for a new code, 2 to 3 minutes a run (the test audit of 2026-11-30). A session that
+ * ended meanwhile (signed out, the address changed) sends the page to sign in, and the address signs in afresh.
+ */
+const signedIn = new Map<string, Cookie[]>();
+const SIGN_IN_COOKIES = new Set(["vs_session", "vs_signed_in"]);
+
 export async function signIn(page: Page, email: string, next = "/account"): Promise<void> {
+  const path = next.split("?")[0];
+  const kept = signedIn.get(email);
+  if (kept) {
+    await page.context().addCookies(kept);
+    await page.goto(next);
+    if (new URL(page.url()).pathname === path) return;
+    signedIn.delete(email);
+  }
   await page.goto(`/account/sign-in?next=${encodeURIComponent(next)}`);
   await byLabel(page, "Email address").fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
@@ -370,7 +386,8 @@ export async function signIn(page: Page, email: string, next = "/account"): Prom
   if (!code) throw new Error(`no code in "${mail.subject}"`);
   await byLabel(page, "6-digit code").fill(code);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.waitForURL((url) => url.pathname === next.split("?")[0]);
+  await page.waitForURL((url) => url.pathname === path);
+  signedIn.set(email, (await page.context().cookies()).filter((cookie) => SIGN_IN_COOKIES.has(cookie.name)));
 }
 
 export const next = (page: Page) => page.getByRole("button", { name: /^Next/ }).click();
