@@ -3,7 +3,6 @@ import { can, isAdminLevel, MANAGER_SWITCH_KEYS, roleTitle, switchFor, worksInAd
 
 const ALL: Ability[] = [
   "setLabels",
-  "seeAllDays",
   "seeContact",
   "seePrices",
   "moveBookings",
@@ -23,7 +22,7 @@ const ALL: Ability[] = [
 const STAFF_SWITCH_KEYS = MANAGER_SWITCH_KEYS.flatMap((key) => [key, switchFor("photographer", key)]);
 const every = (value: boolean) => Object.fromEntries(STAFF_SWITCH_KEYS.map((key) => [key, value])) as AbilitySettings;
 const allowed = (role: string, settings: AbilitySettings) => ALL.filter((ability) => can({ role }, ability, settings));
-const RUNS_THE_CALENDAR: Ability[] = ["setLabels", "seeAllDays", "seeContact", "moveBookings", "createBookings"];
+const RUNS_THE_CALENDAR: Ability[] = ["setLabels", "seeContact", "moveBookings", "createBookings"];
 
 /** The owner's levels (2026-12-01, question 141): owners, Photographers, Studio Attendants (stored as `manager`), customers. */
 describe("what each level of the admin may do", () => {

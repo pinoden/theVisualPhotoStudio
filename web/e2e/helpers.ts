@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Cookie, type Locator, type Page } from "@playwright/test";
 
 const STUDIO_TZ = "America/New_York";
 // The same folder name as outputDir in playwright.config.ts, so a second run keeps its own pictures.
@@ -9,15 +9,22 @@ function isoInStudio(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: STUDIO_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
-/** Today's date where the studio is. */
+/** Today's date where the studio is, now: for what the server compares with its own clock. */
 export const todayInStudio = () => isoInStudio(new Date());
 
-/** A studio-local date at least `minDays` ahead that is a weekday, or a Saturday. */
+/** The env variable that holds the studio's day when the run started (global-setup.ts). */
+export const RUN_DAY = "E2E_RUN_DAY";
+
+/**
+ * A studio-local date at least `minDays` after the day the run started that is a weekday, or a Saturday. Counted from
+ * that one day, every file picks its days from the same one, also in a run that goes on past midnight: until
+ * 2026-12-06 each counted from when it was loaded, and across midnight two tests took the same day (2026-11-28).
+ */
 export function dateAhead(minDays: number, kind: "weekday" | "saturday" = "weekday"): string {
+  const from = new Date(`${process.env[RUN_DAY] ?? todayInStudio()}T12:00:00Z`);
   for (let i = minDays; i < minDays + 14; i++) {
-    const iso = isoInStudio(new Date(Date.now() + i * 86_400_000));
-    const day = new Date(`${iso}T12:00:00Z`).getUTCDay();
-    if (kind === "weekday" ? day >= 1 && day <= 5 : day === 6) return iso;
+    const day = new Date(from.getTime() + i * 86_400_000);
+    if (kind === "weekday" ? day.getUTCDay() >= 1 && day.getUTCDay() <= 5 : day.getUTCDay() === 6) return day.toISOString().slice(0, 10);
   }
   throw new Error("no matching date");
 }
@@ -353,7 +360,28 @@ export async function latestEmail(
 }
 
 /** Sign in with an emailed one-time code, the way a person would. */
+/**
+ * Each address's sign-in cookies once it has signed in during this run (one worker runs every file): signing in again
+ * puts them back instead of asking for a new code, 2 to 3 minutes a run (the test audit of 2026-11-30). A session that
+ * ended meanwhile (signed out, the address changed) sends the page to sign in, and the address signs in afresh.
+ */
+const signedIn = new Map<string, Cookie[]>();
+const SIGN_IN_COOKIES = new Set(["vs_session", "vs_signed_in"]);
+
 export async function signIn(page: Page, email: string, next = "/account"): Promise<void> {
+  const path = next.split("?")[0];
+  const kept = signedIn.get(email);
+  if (kept) {
+    await page.context().addCookies(kept);
+    // Whether the session still stands, asked of a route (not a page, which can send to sign-in only after it began to
+    // load): a file of the account answers a visitor not signed in with a redirect at once, and anyone else with 404.
+    const asked = await page.request.get("/account/receipts/year/1999/pdf", { maxRedirects: 0 });
+    if (asked.status() !== 303) {
+      await page.goto(next);
+      return;
+    }
+    signedIn.delete(email);
+  }
   await page.goto(`/account/sign-in?next=${encodeURIComponent(next)}`);
   await byLabel(page, "Email address").fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
@@ -363,7 +391,8 @@ export async function signIn(page: Page, email: string, next = "/account"): Prom
   if (!code) throw new Error(`no code in "${mail.subject}"`);
   await byLabel(page, "6-digit code").fill(code);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.waitForURL((url) => url.pathname === next.split("?")[0]);
+  await page.waitForURL((url) => url.pathname === path);
+  signedIn.set(email, (await page.context().cookies()).filter((cookie) => SIGN_IN_COOKIES.has(cookie.name)));
 }
 
 export const next = (page: Page) => page.getByRole("button", { name: /^Next/ }).click();

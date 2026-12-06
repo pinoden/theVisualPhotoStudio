@@ -255,10 +255,6 @@ async function Calendar({ searchParams }: Pick<PageProps<"/admin/calendar">, "se
         )}
       </div>
 
-      {data.days.length === 0 && (
-        <div className="notice">You don&rsquo;t have access to these days.</div>
-      )}
-
       {view === "month" && <Month date={date} today={today} entries={entries} visible={visible} dayHref={(day) => href({ view: "day", date: day })} />}
       {view === "week" && (
         <Week

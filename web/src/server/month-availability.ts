@@ -1,11 +1,11 @@
 import type { DbLike } from "@/db/client";
 import { sessionsOf, type Service } from "@/lib/domain/services";
-import { studioCombinationError } from "@/lib/catalog-view";
+import { dayTypeFor, studioCombinationError } from "@/lib/catalog-view";
 import { combinedStarts, type StudioDay } from "@/lib/domain/availability";
 import { unpriced } from "@/lib/domain/pricing";
 import { isIsoDate, type IsoDate } from "@/lib/domain/time";
 import { loadDaysAvailability, type DayAvailability } from "./availability";
-import { dayTypeFor, type Catalog } from "./catalog";
+import { type Catalog } from "./catalog";
 
 /**
  * Which days of a month a booking of these studios and this length fits on (the owner's brief of 2026-11-22, item 3):

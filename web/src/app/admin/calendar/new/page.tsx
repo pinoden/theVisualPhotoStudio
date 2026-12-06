@@ -4,14 +4,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db/client";
-import { bookableDurations, formatCents, PricingError, quote, taxLabel, taxRuleFor } from "@/lib/domain/pricing";
-import { saleFor } from "@/lib/domain/sale";
+import { bookableDurations, formatCents, PricingError, taxLabel } from "@/lib/domain/pricing";
 import { durationLabel, isIsoDate, longDateLabel, minutesToLabel } from "@/lib/domain/time";
 import { can } from "@/lib/abilities";
-import { extraGuestsFor, studioCombinationError } from "@/lib/catalog-view";
+import { dayTypeFor, extraGuestsFor, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
 import { EMAIL_FIELD, PHONE_FIELD } from "@/lib/parse";
 import { freeStartsFor } from "@/server/appointments";
-import { dayTypeFor, loadCatalog } from "@/server/catalog";
+import { loadCatalog } from "@/server/catalog";
 import { requireStaff } from "@/server/session";
 import { localDateOf } from "@/server/tz";
 import { OverrideSubmit } from "@/components/OverrideSubmit";
@@ -91,17 +90,17 @@ async function NewBooking({ searchParams }: Pick<PageProps<"/admin/calendar/new"
   let price: number | null = null;
   if (ready) {
     try {
-      price = quote({
+      // Priced as the booking will be made (`createBooking`): a sale on today is the client's, whoever types it in.
+      price = selectionQuote(catalog, {
         studioIds,
-        dayType,
+        date,
         durationMinutes: duration,
-        rules: catalog.rules,
-        bundlePrices: catalog.bundlePrices,
-        multiStudioPercent: catalog.settings.multiStudioPercent,
-        tax: taxRuleFor(catalog.settings, false),
-        // A sale on today is the client's, whoever types the booking in (`createBooking`).
-        sale: saleFor(catalog.sales, localDateOf(new Date()), date, studioIds, catalog.holidays),
-      }).totalCents;
+        addons: [],
+        promo: null,
+        membership: null,
+        session: null,
+        bookedOn: localDateOf(now),
+      }).price.totalCents;
     } catch (error) {
       if (!(error instanceof PricingError)) throw error;
     }

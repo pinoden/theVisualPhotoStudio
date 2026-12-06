@@ -16,7 +16,7 @@ import {
   type SettableLabel,
 } from "@/lib/domain/labels";
 import { durationLabel, isIsoDate, type DayType } from "@/lib/domain/time";
-import { can, type Ability } from "@/lib/abilities";
+import { can, worksInAdmin, type Ability } from "@/lib/abilities";
 import { isBookingRef } from "@/lib/booking-ref";
 import type { AuthUser } from "./auth";
 import { loadDayAvailability, serviceAsked, sessionServiceOf } from "./availability";
@@ -29,7 +29,8 @@ import {
   type BookingView,
   type CreateBookingResult,
 } from "./bookings";
-import { dayTypeFor, loadCatalog } from "./catalog";
+import { dayTypeFor } from "@/lib/catalog-view";
+import { loadCatalog } from "./catalog";
 import { formatCents } from "@/lib/domain/pricing";
 import { addRescheduleFee, chargesOf, hasVisitCharges, hourlyRateOf, type ChargeLine } from "./charges";
 import { storedTerms, termsChangedSince, termsFor, type BookingTerms } from "./terms";
@@ -43,10 +44,9 @@ import { addBackToCode } from "./promos";
 import { noticeRefundOwed, type OwnerNotice } from "./refund-owed";
 import { movePriceText, priceOnNewDay, repriceNote, totalBeforeCredit } from "./reprice";
 import { loadSettings, type Settings } from "./settings";
-import { canViewDay } from "./staff";
 import { moneyOf, type BookingMoney } from "./studio-payments";
 import { notesOf, type BookingNote } from "./booking-notes";
-import { formatInstant, localDateOf, localToUtc } from "./tz";
+import { formatInstant, localToUtc } from "./tz";
 
 /**
  * One appointment as the admin sees it, for both of its levels: the owners,
@@ -167,11 +167,6 @@ export function moveFeeCents(clientMoves: number, terms: Pick<Settings, "maxResc
 export const CHARGES_BLOCK_MOVE =
   "This booking has extra charges, added once its visit had started, so it cannot be moved. Book the rest of the shoot as a new booking (Calendar, New booking), or first take back a charge added by mistake.";
 
-/** The viewer may see this booking: owners always, staff on the days they may see. */
-async function maySee(db: DbLike, viewer: AuthUser, startAt: Date): Promise<boolean> {
-  return canViewDay(db, viewer, localDateOf(startAt));
-}
-
 /** What changing an appointment's add-ons offers, or null when they cannot be changed (`changeAddons`, edit-booking.ts). */
 async function addonChangeOf(db: DbLike, booking: typeof bookings.$inferSelect, now: Date): Promise<Appointment["addonChange"]> {
   if (booking.status !== "confirmed" || now.getTime() >= booking.endAt.getTime() || booking.photographerId !== null || booking.membershipMinutes > 0) return null;
@@ -238,7 +233,7 @@ export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, 
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   // An abandoned checkout is not an appointment.
   if (!booking || booking.status === "pending_payment" || booking.status === "expired") return null;
-  if (!(await maySee(db, viewer, booking.startAt))) return null;
+  if (!worksInAdmin(viewer.role)) return null;
 
   const settings = await loadSettings(db);
   const may = (ability: Ability) => can(viewer, ability, settings);
@@ -375,7 +370,7 @@ export async function setLabel(db: Db, viewer: AuthUser, ref: string, target: Se
     const [booking] = await tx.select().from(bookings).where(eq(bookings.ref, ref)).for("update").limit(1);
     // Staff are told "forbidden" for an unknown reference too, so they cannot probe for bookings.
     if (!booking) return { ok: false, reason: viewer.role === "owner" ? "not_found" : "forbidden" };
-    if (!(await maySee(tx, viewer, booking.startAt))) return { ok: false, reason: "forbidden" };
+    if (!worksInAdmin(viewer.role)) return { ok: false, reason: "forbidden" };
 
     // Owners and managers set any label at any time (item 22 of the Website Fixes of 2026-11-30); attendants as before.
     const change = labelChange(booking, target, now, viewer.role !== "staff");
@@ -492,7 +487,7 @@ export async function moveOptions(
   const settings = await loadSettings(db);
   if (!isBookingRef(ref) || !can(viewer, "moveBookings", settings)) return { ok: false, message: "Booking not found." };
   const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
-  if (!booking || !(await maySee(db, viewer, booking.startAt))) return { ok: false, message: "Booking not found." };
+  if (!booking || !worksInAdmin(viewer.role)) return { ok: false, message: "Booking not found." };
   if (await hasVisitCharges(db, booking.id)) return { ok: false, message: CHARGES_BLOCK_MOVE };
   const free = await freeStartsFor(
     db,
@@ -581,7 +576,7 @@ export async function moveBooking(
 
   const [found] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!found) return viewer.role === "owner" ? refuse("not_found", "Booking not found.") : refuse("forbidden", "You cannot move that booking.");
-  if (!(await maySee(db, viewer, found.startAt))) return refuse("forbidden", "You cannot move that booking.");
+  if (!worksInAdmin(viewer.role)) return refuse("forbidden", "You cannot move that booking.");
   if (found.status !== "confirmed" || now.getTime() >= found.endAt.getTime()) {
     return refuse("not_movable", "Only a booking that is still to come can be moved.");
   }

@@ -1,4 +1,5 @@
 import type { FullConfig } from "@playwright/test";
+import { RUN_DAY, todayInStudio } from "./helpers";
 
 /**
  * The dev server compiles each page the first time it is requested, which is
@@ -73,6 +74,8 @@ const PATHS = [
 ];
 
 export default async function globalSetup(config: FullConfig): Promise<void> {
+  // The day the tests count their days from (`dateAhead`), once for the whole run: the workers inherit it.
+  process.env[RUN_DAY] ??= todayInStudio();
   // A production build (E2E_BUILD=1) has compiled every page already.
   if (process.env.E2E_BUILD === "1") return;
   const baseURL = config.projects[0].use.baseURL;

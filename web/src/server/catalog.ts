@@ -8,7 +8,7 @@ import { bundlePricesWithBetween, rulesWithBetween, type AddonDef, type BundlePr
 import { holidayDays } from "@/lib/domain/holidays";
 import type { HolidayDays, Sale } from "@/lib/domain/sale";
 import type { Setup } from "@/lib/domain/setups";
-import { addDays, defaultDayType, studioToday, type DayType, type IsoDate } from "@/lib/domain/time";
+import { addDays, studioToday, type DayType, type IsoDate } from "@/lib/domain/time";
 import { parseStudioFacts, type StudioFacts } from "@/lib/studio-facts";
 import { loadPictures, type Picture } from "./media";
 import { listSales } from "./sales";
@@ -284,6 +284,3 @@ export function salesAround<T extends Pick<Catalog, "sales">>(catalog: T, today:
   return { ...catalog, sales: catalog.sales.filter((sale) => sale.bookFrom <= addDays(today, 1) && sale.bookUntil >= addDays(today, -1)) };
 }
 
-export function dayTypeFor(catalog: Pick<Catalog, "specialDates">, date: IsoDate): DayType {
-  return catalog.specialDates[date] ?? defaultDayType(date);
-}

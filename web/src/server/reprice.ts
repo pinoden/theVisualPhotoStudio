@@ -3,7 +3,8 @@ import { bookingAddons, bookings, promoCodes, studioHolds } from "@/db/schema";
 import { together, type DbLike } from "@/db/client";
 import { durationLabel, type DayType, type IsoDate } from "@/lib/domain/time";
 import { formatCents, PricingError, quote, taxRuleOf, unpriced, type PromoDef, type Quote } from "@/lib/domain/pricing";
-import { dayTypeFor, type Catalog } from "./catalog";
+import { dayTypeFor } from "@/lib/catalog-view";
+import { type Catalog } from "./catalog";
 import { creditName, type PromoSource } from "./promos";
 import { localDateOf } from "./tz";
 

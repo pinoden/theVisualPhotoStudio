@@ -1,15 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { settings, staffShifts } from "@/db/schema";
+import { settings } from "@/db/schema";
 import type { AuthUser } from "./auth";
 import { loadCatalog } from "./catalog";
 import { cancelBooking } from "./manage";
-import { canViewDay, getDaySheet, listShiftDays } from "./staff";
+import { getDaySheet } from "./staff";
 import { asAmount, createTestWorld, expectOk, h, NEAR, type TestWorld } from "./testing";
 
 let world: TestWorld;
 let owner: AuthUser;
-let sam: AuthUser; // staff, assigned to NEAR
-let riley: AuthUser; // staff, assigned to nothing
+let sam: AuthUser; // a Studio Attendant
+let riley: AuthUser; // a photographer
 let jane: AuthUser; // customer
 let morningRef: string;
 let afternoonRef: string;
@@ -28,7 +28,6 @@ beforeEach(async () => {
   sam = await world.addUser("sam@studio.test", "manager", "Sam");
   riley = await world.addUser("riley@studio.test", "photographer", "Riley");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
-  await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
 
   const people = (await loadCatalog(world.db)).addons.find((a) => a.slug === "extra-guest")!;
   // Blanche and Paris include 10 guests, the owners' limit for two studios: 12 leaves room for two extra.
@@ -57,7 +56,7 @@ beforeEach(async () => {
 });
 
 describe("the day sheet", () => {
-  it("shows a staff member the bookings of a day they are assigned to, in time order", async () => {
+  it("shows a staff member the bookings of a day, in time order", async () => {
     const sheet = expectOk(await getDaySheet(world.db, sam, NEAR));
     expect(sheet.entries.map((e) => e.ref)).toEqual([morningRef, afternoonRef]);
     expect(sheet.entries[0]).toMatchObject({ time: "9:00 AM - 10:00 AM", studios: ["Studio Dayglow"], customerName: "Bob Brown", status: "confirmed" });
@@ -90,8 +89,6 @@ describe("the day sheet", () => {
     expect(await getDaySheet(world.db, jane, NEAR)).toEqual({ ok: false, reason: "forbidden" });
     expect(await getDaySheet(world.db, sam, "2026-02-30")).toEqual({ ok: false, reason: "invalid_date" });
     expect(await getDaySheet(world.db, sam, "'; drop table bookings; --")).toEqual({ ok: false, reason: "invalid_date" });
-    expect(await canViewDay(world.db, sam, NEXT_DAY)).toBe(true);
-    expect(await canViewDay(world.db, jane, NEAR)).toBe(false);
   });
 
   it("shows the owner any day, with contact details", async () => {
@@ -109,21 +106,8 @@ describe("the day sheet", () => {
   it("puts an early-morning booking on its own local day", async () => {
     // Saturday 8:00 local is 13:00 UTC; it must not leak onto Friday's sheet.
     const saturday = expectOk(await world.book({ date: "2026-11-21", startMinute: h(8), durationMinutes: 60 }));
-    await world.db.insert(staffShifts).values([
-      { userId: sam.id, day: "2026-11-20" },
-      { userId: sam.id, day: "2026-11-21" },
-    ]);
     expect(expectOk(await getDaySheet(world.db, sam, "2026-11-20")).entries).toEqual([]);
     expect(expectOk(await getDaySheet(world.db, sam, "2026-11-21")).entries.map((e) => e.ref)).toEqual([saturday.ref]);
-  });
-
-  it("lists a staff member's coming shifts", async () => {
-    await world.db.insert(staffShifts).values([
-      { userId: sam.id, day: "2026-11-25" },
-      { userId: sam.id, day: "2026-11-10" }, // in the past
-    ]);
-    expect(await listShiftDays(world.db, sam.id, "2026-11-14")).toEqual([NEAR, "2026-11-25"]);
-    expect(await listShiftDays(world.db, riley.id, "2026-11-14")).toEqual([]);
   });
 });
 

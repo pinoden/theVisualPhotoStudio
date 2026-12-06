@@ -48,7 +48,6 @@ export function switchFor(level: AdminLevel, key: ManagerSwitch): StaffSwitch {
 /** Something a person in the admin may or may not do. */
 export type Ability =
   | "setLabels"
-  | "seeAllDays"
   | "seeContact"
   | "seePrices"
   | "moveBookings"
@@ -72,7 +71,6 @@ export type Ability =
  * (the attendant's name; a photographer's is read through `switchFor`). */
 const RULE: Record<Ability, ManagerSwitch | boolean> = {
   setLabels: true,
-  seeAllDays: true,
   seeContact: true,
   seePrices: "managerSeesPrices",
   moveBookings: true,

@@ -1,10 +1,9 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { bookingNotes, bookings } from "@/db/schema";
 import type { DbLike } from "@/db/client";
+import { worksInAdmin } from "@/lib/abilities";
 import { isBookingRef } from "@/lib/booking-ref";
 import type { AuthUser } from "./auth";
-import { canViewDay } from "./staff";
-import { localDateOf } from "./tz";
 
 /**
  * The team's internal notes on an appointment (the owners' Website Fixes of 2026-11-30, item 8): "Only authorized
@@ -47,7 +46,7 @@ function cleanBody(body: string): string | NoteResult {
 async function bookingFor(db: DbLike, viewer: AuthUser, ref: string): Promise<{ id: string } | null> {
   if (!isBookingRef(ref)) return null;
   const [booking] = await db.select({ id: bookings.id, startAt: bookings.startAt }).from(bookings).where(eq(bookings.ref, ref)).limit(1);
-  if (!booking || !(await canViewDay(db, viewer, localDateOf(booking.startAt)))) return null;
+  if (!booking || !worksInAdmin(viewer.role)) return null;
   return booking;
 }
 

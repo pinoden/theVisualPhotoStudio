@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { addons, bookingAddons, bookings, settings, staffShifts, studioHolds } from "@/db/schema";
+import { addons, bookingAddons, bookings, settings, studioHolds } from "@/db/schema";
 import { createAdminBooking, getAppointment, moveBooking, moveOptions, setLabel } from "./appointments";
 import { addRescheduleFee, voidCharge } from "./charges";
 import type { AuthUser } from "./auth";
@@ -16,8 +16,8 @@ import { asAmount, BASE_URL, createTestWorld, expectOk, h, hoursAfter, NEAR, NOW
 
 let world: TestWorld;
 let owner: AuthUser;
-let sam: AuthUser; // staff, assigned to NEAR
-let riley: AuthUser; // staff, assigned to nothing
+let sam: AuthUser; // a Studio Attendant
+let riley: AuthUser; // a photographer
 let jane: AuthUser; // a customer
 let morningRef: string; // Bob, Dayglow, 9:00 to 10:00 on NEAR
 let nextDayRef: string; // Jane, Blanche, 10:00 to 12:00 the day after
@@ -40,7 +40,6 @@ beforeEach(async () => {
   sam = await world.addUser("sam@studio.test", "manager", "Sam");
   riley = await world.addUser("riley@studio.test", "photographer", "Riley");
   jane = await world.addUser("jane@example.com", "customer", "Jane");
-  await world.db.insert(staffShifts).values({ userId: sam.id, day: NEAR });
   morningRef = expectOk(
     await world.book({
       studioIds: [world.ids.dayglow],

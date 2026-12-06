@@ -9,7 +9,7 @@ import { getCustomer, listCustomers } from "./customers";
 import { sendPayLink } from "./pay-links";
 import { givePetFeeCredit } from "./pet-fee";
 import { blockPhotographer, savePhotoPackage, listPhotoPackages } from "./photography";
-import { canViewDay, getDaySheet } from "./staff";
+import { getDaySheet } from "./staff";
 import { recordStudioPayment, voidStudioPayment } from "./studio-payments";
 import { asAmount, BASE_URL, createTestWorld, expectOk, FAR, h, NEAR, NOW, type TestWorld } from "./testing";
 
@@ -60,9 +60,8 @@ const adminBooking = (viewer: AuthUser, startMinute = h(14)) =>
 
 describe("what a studio attendant and a photographer can always do", () => {
   it("sees every day and its contact details, with no day assigned", async () => {
-    expect(await canViewDay(world.db, mia, NEAR)).toBe(true);
-    expect(await canViewDay(world.db, mia, FAR)).toBe(true);
-    expect(await canViewDay(world.db, sam, NEAR)).toBe(true);
+    expect(await getDaySheet(world.db, mia, FAR)).toMatchObject({ ok: true });
+    expect(await getDaySheet(world.db, sam, NEAR)).toMatchObject({ ok: true });
 
     const sheet = expectOk(await getDaySheet(world.db, mia, NEAR));
     expect(sheet.entries[0]).toMatchObject({ customerName: "Bob Brown", customerPhone: "407-555-0111", customerEmail: "bob@example.com" });

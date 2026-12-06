@@ -1,8 +1,8 @@
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Service } from "@/lib/domain/services";
-import { bookingAddons, bookings, photographers, staffShifts, studioHolds, studios } from "@/db/schema";
+import { bookingAddons, bookings, photographers, studioHolds, studios } from "@/db/schema";
 import type { DbLike } from "@/db/client";
-import { can } from "@/lib/abilities";
+import { can, worksInAdmin } from "@/lib/abilities";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
 import { durationLabel, isIsoDate, type IsoDate } from "@/lib/domain/time";
 import { notesByBooking, type BookingNote } from "./booking-notes";
@@ -11,9 +11,7 @@ import { loadSettings } from "./settings";
 import { dayBoundsUtc, formatRange } from "./tz";
 
 /**
- * What staff may see: the bookings of the days the owner assigned to them,
- * or of every day when the owner has switched that on. No revenue and no
- * customer list. These functions are the only way the day sheet reads
+ * What staff may see: the bookings of any day. No revenue and no customer list. These functions are the only way the day sheet reads
  * bookings, and each one checks the viewer itself. What staff may do with an
  * appointment is in `appointments.ts`.
  */
@@ -40,30 +38,6 @@ export interface DaySheetEntry {
   photography: false | Service;
 }
 
-/** Dates from `from` on that a staff member is assigned to. */
-export async function listShiftDays(db: DbLike, userId: string, from: IsoDate): Promise<IsoDate[]> {
-  const rows = await db
-    .select({ day: staffShifts.day })
-    .from(staffShifts)
-    .where(and(eq(staffShifts.userId, userId), gte(staffShifts.day, from)))
-    .orderBy(asc(staffShifts.day));
-  return rows.map((r) => r.day);
-}
-
-export async function canViewDay(db: DbLike, viewer: AuthUser, date: string): Promise<boolean> {
-  if (!isIsoDate(date)) return false;
-  if (viewer.role === "owner") return true;
-  // A manager sees every day, and so does an attendant once the owners allow it. Otherwise: their assigned days.
-  if (can(viewer, "seeAllDays", await loadSettings(db))) return true;
-  if (viewer.role !== "staff") return false;
-  const rows = await db
-    .select({ day: staffShifts.day })
-    .from(staffShifts)
-    .where(and(eq(staffShifts.userId, viewer.id), eq(staffShifts.day, date)))
-    .limit(1);
-  return rows.length > 0;
-}
-
 export type DaySheetResult =
   | { ok: true; date: IsoDate; entries: DaySheetEntry[] }
   | { ok: false; reason: "forbidden" | "invalid_date" };
@@ -71,7 +45,7 @@ export type DaySheetResult =
 /** The bookings of one studio-local day, for someone allowed to see that day. */
 export async function getDaySheet(db: DbLike, viewer: AuthUser, date: string): Promise<DaySheetResult> {
   if (!isIsoDate(date)) return { ok: false, reason: "invalid_date" };
-  if (!(await canViewDay(db, viewer, date))) return { ok: false, reason: "forbidden" };
+  if (!worksInAdmin(viewer.role)) return { ok: false, reason: "forbidden" };
 
   const settings = await loadSettings(db);
   const showContact = can(viewer, "seeContact", settings);

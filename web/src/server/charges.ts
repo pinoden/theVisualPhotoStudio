@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { bookingCharges, bookings, priceRules, specialDates, studioHolds, studios } from "@/db/schema";
 import type { Db, DbLike } from "@/db/client";
-import { can } from "@/lib/abilities";
+import { can, worksInAdmin } from "@/lib/abilities";
 import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
 import { chargeLabel, type ChargeKind } from "@/lib/charge-label";
@@ -12,7 +12,6 @@ import { recordEvent } from "./history";
 import { chargesPaidOf, owedCents, STANDS } from "./money";
 import { openLinkBlocks } from "./pay-links";
 import { loadSettings } from "./settings";
-import { canViewDay } from "./staff";
 import { localDateOf } from "./tz";
 
 /**
@@ -170,7 +169,7 @@ export async function addCharge(db: Db, viewer: AuthUser, ref: string, input: Ad
     // Locked, so that a payment recorded at the same moment counts this charge or comes after it.
     const [booking] = await tx.select().from(bookings).where(eq(bookings.ref, ref)).for("update").limit(1);
     if (!booking) return { ok: false, message: viewer.role === "owner" ? "Booking not found." : NOT_YOURS };
-    if (!(await canViewDay(tx, viewer, localDateOf(booking.startAt)))) return { ok: false, message: NOT_YOURS };
+    if (!worksInAdmin(viewer.role)) return { ok: false, message: NOT_YOURS };
     if (!STANDS.includes(booking.status)) return { ok: false, message: "A charge can be added to a booking that is confirmed or has taken place, not to a cancelled one." };
     if (now.getTime() < booking.startAt.getTime()) return { ok: false, message: "A charge can be added once the appointment has started." };
 

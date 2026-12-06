@@ -10,7 +10,7 @@ import { isIsoDate, longDateLabel } from "@/lib/domain/time";
 import { can } from "@/lib/abilities";
 import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
-import { getDaySheet, listShiftDays } from "@/server/staff";
+import { getDaySheet } from "@/server/staff";
 import { localDateOf } from "@/server/tz";
 import { setLabelAction } from "../admin/appointments/actions";
 
@@ -42,49 +42,24 @@ async function DaySheet({ searchParams }: Pick<PageProps<"/staff">, "searchParam
   const now = new Date();
   const today = localDateOf(now);
   const settings = await loadSettings(db);
-  // The owners open any day. Staff open the days assigned to them, or any day when the owners allow it.
-  const anyDay = can(viewer, "seeAllDays", settings);
   const mayLabel = can(viewer, "setLabels", settings);
-
-  const shiftDays = anyDay ? [] : await listShiftDays(db, viewer.id, today);
-  const requested = typeof query.date === "string" && isIsoDate(query.date) ? query.date : null;
-  const date = requested ?? (anyDay || shiftDays.includes(today) ? today : (shiftDays[0] ?? null));
+  const date = typeof query.date === "string" && isIsoDate(query.date) ? query.date : today;
   const error = typeof query.error === "string" ? query.error : "";
   const notice = typeof query.notice === "string" ? query.notice : "";
 
-  const dayPicker = anyDay ? (
+  const dayPicker = (
     <form method="get" className="admin-form-row">
       <div className="form-group">
         <label className="form-label" htmlFor="staff-date">
           Date
         </label>
-        <input id="staff-date" type="date" name="date" className="form-control" defaultValue={date ?? today} />
+        <input id="staff-date" type="date" name="date" className="form-control" defaultValue={date} />
       </div>
       <button type="submit" className="btn btn-dark btn-small">
         Show
       </button>
     </form>
-  ) : (
-    <p>
-      Your days:{" "}
-      {shiftDays.length === 0
-        ? "none assigned yet."
-        : shiftDays.map((day) => (
-            <Link key={day} href={`/staff?date=${day}`} className="chip" style={day === date ? { borderColor: "var(--color-rose)" } : undefined}>
-              {day === today ? "Today" : longDateLabel(day)}
-            </Link>
-          ))}
-    </p>
   );
-
-  if (!date) {
-    return (
-      <>
-        {dayPicker}
-        <div className="notice">No days are assigned to you yet. The owner assigns the days you can see.</div>
-      </>
-    );
-  }
 
   const sheet = await getDaySheet(db, viewer, date);
   if (!sheet.ok) {
@@ -92,7 +67,7 @@ async function DaySheet({ searchParams }: Pick<PageProps<"/staff">, "searchParam
       <>
         {dayPicker}
         <div className="flash flash-error" role="alert">
-          {sheet.reason === "forbidden" ? `${longDateLabel(date)} is not assigned to you.` : "That date is not valid."}
+          {sheet.reason === "forbidden" ? "The day sheet is for the studio's team." : "That date is not valid."}
         </div>
       </>
     );

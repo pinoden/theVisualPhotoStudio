@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quote, type BundlePrice, type PriceRule } from "./pricing";
-import { bookingSale, bundlePercent, listsOnSale, onSaleDay, saleCodesWords, saleFor, salePriceCents, saleShownFor, salesInForce, saleWords, type Sale } from "./sale";
+import { bookingSale, bundlePercent, listsOnSale, onSaleDay, saleCodesWords, salePriceCents, saleShownFor, salesInForce, saleWords, type Sale } from "./sale";
 
 const sale = (overrides: Partial<Sale>): Sale => ({
   id: "s1",
@@ -209,8 +209,8 @@ describe("a sale on some kinds of day (the owner, 2026-11-29: \"weekends only\",
     expect(onSaleDay("weekends_holidays", thursday, {})).toBe(false);
     // Before a day is chosen, it is in force: a price list shows it in the column of its days.
     expect(salesInForce([sale({ days: "weekends" })], "2026-11-27")).toHaveLength(1);
-    expect(saleFor([sale({ days: "weekends" })], "2026-11-27", friday, ["paris"], holidays)).toBeNull();
-    expect(saleFor([sale({ days: "weekends" })], "2026-11-27", saturday, ["paris"], holidays)).toEqual({ name: "Black Friday", percents: { paris: 17 } });
+    expect(bookingSale(salesInForce([sale({ days: "weekends" })], "2026-11-27", friday, holidays), ["paris"])).toBeNull();
+    expect(bookingSale(salesInForce([sale({ days: "weekends" })], "2026-11-27", saturday, holidays), ["paris"])).toEqual({ name: "Black Friday", percents: { paris: 17 } });
   });
 
   it("lowers the price list's column of its days, and a bundle's list only when it is for every day", () => {
