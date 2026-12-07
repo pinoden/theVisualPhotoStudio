@@ -26,9 +26,6 @@ export function MenuGroup({ group, initiallyFolded, children }: { group: string;
       <p className="admin-nav-heading">
         <button type="button" aria-expanded={!folded} aria-controls={id} onClick={toggle}>
           {group}
-          <span className="admin-nav-sign" aria-hidden="true">
-            {folded ? "▸" : "▾"}
-          </span>
         </button>
       </p>
       <div id={id} className="admin-nav-links">

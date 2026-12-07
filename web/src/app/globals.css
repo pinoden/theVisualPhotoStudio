@@ -1181,7 +1181,9 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 }
 .admin-nav-heading button:hover { color: #fff; }
 .admin-nav-heading button:focus-visible { outline: 2px solid var(--color-rose); outline-offset: -2px; }
-.admin-nav-sign { flex: none; font-size: 1.1rem; line-height: 1; letter-spacing: 0; }
+/* The sign drawn here, not written: the menu's text stays its names, for a screen reader and the tests. */
+.admin-nav-heading button::after { content: "▾"; content: "▾" / ""; flex: none; font-size: 1.1rem; line-height: 1; letter-spacing: 0; }
+.admin-nav-heading button[aria-expanded="false"]::after { content: "▸"; content: "▸" / ""; }
 .admin-nav-links { display: contents; }
 .admin-nav-folded a:not(.active) { display: none; }
 /* The menu's search: what it finds takes the menu's place while it holds words. */
