@@ -1159,7 +1159,7 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   border-left-color: var(--color-rose);
 }
 /* The menu's groups (question 111): a quiet heading over each, which folds the group away and back (the owner,
-   2026-12-06). A folded group still shows the page that is open. */
+   2026-12-06). They start folded; a folded group still shows the page that is open. */
 .admin-nav-group { padding-bottom: .35rem; }
 .admin-nav-heading { margin: 0; }
 .admin-nav-heading button {
@@ -1708,6 +1708,12 @@ button { font-family: inherit; }
   .admin-nav { display: flex; overflow-x: auto; padding-bottom: 0; scrollbar-width: thin; }
   .admin-nav a { flex: 0 0 auto; white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
   .admin-nav a.active { border-bottom-color: var(--color-rose); }
+}
+/* By touch, a phone or an iPad (the owner, 2026-12-06: "a bit larger on phone ... so it's easier to hit with a finger"):
+   each heading a row 48 pixels high, its sign larger. */
+@media (pointer: coarse) {
+  .admin-nav-heading button { min-height: 48px; padding-top: .5rem; padding-bottom: .5rem; font-size: .78rem; }
+  .admin-nav-heading button::after { min-width: 2rem; font-size: 1.6rem; text-align: center; }
 }
 .data-table-wrap { overflow-x: auto; }
 

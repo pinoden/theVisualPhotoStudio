@@ -252,6 +252,17 @@ export const onScreen = (locator: Locator) => locator.filter({ visible: true });
 export const byLabel = (scope: Scope, label: string) => onScreen(scope.getByLabel(label, { exact: true }));
 export const byText = (scope: Scope, text: string | RegExp) => onScreen(scope.getByText(text));
 
+/** A link of the admin's menu, its group unfolded first: the groups start folded (question 166). */
+export async function menuLink(page: Page, name: string): Promise<Locator> {
+  // A link of a folded group is hidden, which a role is not found by unless asked.
+  const link = page.getByRole("link", { name, exact: true, includeHidden: true });
+  const group = onScreen(page.locator(".admin-nav-group").filter({ has: link }));
+  const heading = group.locator(".admin-nav-heading button");
+  if ((await heading.getAttribute("aria-expanded")) === "false") await heading.click();
+  await expect(heading).toHaveAttribute("aria-expanded", "true");
+  return group.getByRole("link", { name, exact: true });
+}
+
 /**
  * What axe-core finds wrong on the page as it is now, against WCAG 2.1 A and
  * AA, one line for each kind of problem, naming up to three places. `exclude`

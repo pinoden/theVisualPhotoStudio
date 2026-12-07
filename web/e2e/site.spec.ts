@@ -7,6 +7,7 @@ import {
   bookStudioFirstToPayment,
   byLabel,
   byText,
+  menuLink,
   confirmAndGetRef,
   dateAhead,
   fillDetails,
@@ -807,7 +808,7 @@ test("the owner adds a staff member, a Studio Attendant at first", async ({ page
   await expect(byText(page, /Card payments are in test mode/)).toBeVisible();
   await shot(page, "13-admin-overview");
 
-  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await (await menuLink(page, "Staff")).click();
   await expect(page.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
   await byLabel(page, "Email").fill(STAFF);
   await byLabel(page, "Name").fill("Sam");
@@ -821,7 +822,7 @@ test("the owner adds a staff member, a Studio Attendant at first", async ({ page
   await shot(page, "14-admin-staff");
 
   // The owner's bookings list shows money; staff will not see any of it.
-  await page.getByRole("link", { name: "Bookings", exact: true }).click();
+  await (await menuLink(page, "Bookings")).click();
   await expect(page.getByRole("row", { name: /Bob Brown/ }).first()).toContainText("$88");
   await shot(page, "15-admin-bookings");
 });
@@ -920,14 +921,14 @@ test("a customer cannot open the staff or owner areas", async ({ page }) => {
 test("the owners switch on what staff can do, and it applies at once", async ({ page, browser }) => {
   await signIn(page, THIRD_OWNER, "/admin/staff");
   // What staff did is in the booking's history, with their address.
-  await page.getByRole("link", { name: "Bookings", exact: true }).click();
+  await (await menuLink(page, "Bookings")).click();
   await page.getByRole("link", { name: "Bob Brown" }).first().click();
   await expect(page.getByRole("row", { name: /Confirmed → Reschedule Pending/ })).toContainText(STAFF);
   await expect(onScreen(page.locator(".admin-main"))).toContainText("$88");
   await expect(onScreen(page.locator(".admin-main"))).toContainText(bob.email);
 
   // One switch: prices on. It is off by default. Attendants and photographers have a set each (question 153).
-  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await (await menuLink(page, "Staff")).click();
   const prices = attendants(page).getByRole("checkbox", { name: "See booking prices, payments and receipts" });
   await expect(prices).not.toBeChecked();
   await prices.check();
@@ -2029,7 +2030,7 @@ test("the owner cancels a booking with a full refund and blocks a morning", asyn
   await row.getByRole("button", { name: "Cancel booking" }).click();
   await expect(byText(page, "Booking cancelled. $88 refunded to the card.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Availability & Blocked Time" }).click();
+  await (await menuLink(page, "Availability & Blocked Time")).click();
   await expect(page.getByRole("heading", { name: "Availability & Blocked Time", level: 1 })).toBeVisible();
   await byLabel(page, "Studio Paris").check();
   await byLabel(page, "First day").fill(NEAR);
@@ -2821,7 +2822,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await expect(page.locator("#access-log")).toHaveCount(0);
 
   // She can block time in a studio, and cannot touch opening hours.
-  await page.getByRole("link", { name: "Availability & Blocked Time" }).click();
+  await (await menuLink(page, "Availability & Blocked Time")).click();
   await expect(page.getByRole("heading", { name: "Availability & Blocked Time", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Block", exact: true })).toBeVisible();
   await expect(byText(page, /opening hours/)).toHaveCount(0);
@@ -2844,7 +2845,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   const pat = await photographerContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/calendar");
   await expect(onScreen(pat.locator(".admin-nav"))).toHaveText("TodayCalendarDay sheetBookings & clientsWaitlistLoyaltyCustomersScheduleAvailability & Blocked TimeStaff ScheduleEquipment calendarWhat you offerPhotography");
-  await pat.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Photography", exact: true }).click();
+  await (await menuLink(pat, "Photography")).click();
   await expect(pat.getByRole("heading", { name: "Working hours" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Blocked time" })).toBeVisible();
   await expect(pat.getByRole("heading", { name: "Sessions offered" })).toHaveCount(0);
