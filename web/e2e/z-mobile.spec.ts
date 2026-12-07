@@ -266,6 +266,24 @@ test("the admin's menu is hidden and shown again on an iPad, and stays as it was
   await expect(menu).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide menu" })).toHaveAttribute("aria-expanded", "true");
 
+  // Each group folds away from its heading (the owner, 2026-12-06: "to be able to hide content of the chapters"), and
+  // stays folded from page to page; a folded group still shows the page that is open.
+  const offer = menu.getByRole("button", { name: "What you offer" });
+  await offer.click();
+  await expect(offer).toHaveAttribute("aria-expanded", "false");
+  await expect(menu.getByRole("link", { name: "Prices" })).toBeHidden();
+  await expect(menu.getByRole("link", { name: "Bookings", exact: true })).toBeVisible();
+  await page.goto("/admin/prices");
+  await expect(offer).toHaveAttribute("aria-expanded", "false");
+  await expect(menu.getByRole("link", { name: "Prices" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Photography" })).toBeHidden();
+  await shot(page, "menu-group-folded");
+  await offer.click();
+  await expect(offer).toHaveAttribute("aria-expanded", "true");
+  await expect(menu.getByRole("link", { name: "Photography" })).toBeVisible();
+  await page.goto("/admin/bookings");
+  await expect(menu.getByRole("link", { name: "Photography" })).toBeVisible();
+
   // On a phone (the owner, 2026-11-29: "Admin menu on the phone looks off, arrange it"): the menu folded into one bar
   // above the page, which starts on the first screen; opened, its links in two even columns, each tall enough to press.
   await page.setViewportSize({ width: 390, height: 844 });
