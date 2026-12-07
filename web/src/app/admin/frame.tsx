@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { can, type AbilitySettings } from "@/lib/abilities";
 import { cookies } from "next/headers";
-import { FOLDED_COOKIE, foldedGroups, MENU_COOKIE } from "./menu-cookie";
+import { groupsIn, MENU_COOKIE, OPENED_COOKIE } from "./menu-cookie";
 import { ADMIN_GROUPS, ADMIN_PAGES, pageOf } from "./admin-pages";
 import { AdminSearch, type SearchEntry } from "./AdminSearch";
 import { MenuGroup } from "./MenuGroup";
@@ -78,8 +78,8 @@ export async function AdminFrame({
   // The menu hidden on this device (`MenuToggle`). The page editor's wide layout folds it away by itself.
   const jar = await cookies();
   const menuHidden = !wide && jar.get(MENU_COOKIE)?.value === "hidden";
-  // The menu's groups folded on this device (`MenuGroup`).
-  const folded = foldedGroups(jar.get(FOLDED_COOKIE)?.value);
+  // The menu's groups opened on this device (`MenuGroup`); the others are folded.
+  const opened = groupsIn(jar.get(OPENED_COOKIE)?.value);
   return (
     <div id="admin-layout" className={`admin-layout${wide ? " admin-layout-wide" : ""}${menuHidden ? " admin-menu-hidden" : ""}`}>
       <aside className="admin-sidebar" id="admin-sidebar">
@@ -93,7 +93,7 @@ export async function AdminFrame({
             const inGroup = links.filter((link) => link.group === group);
             if (inGroup.length === 0) return null;
             return (
-              <MenuGroup group={group} initiallyFolded={folded.has(group)} key={group}>
+              <MenuGroup group={group} initiallyFolded={!opened.has(group)} key={group}>
                 {inGroup.map((link) => (
                   <Link key={link.href} href={link.href} className={link.href === active ? "active" : undefined}>
                     {link.label}
