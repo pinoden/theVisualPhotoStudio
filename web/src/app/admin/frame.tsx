@@ -4,9 +4,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { can, type AbilitySettings } from "@/lib/abilities";
 import { cookies } from "next/headers";
-import { MENU_COOKIE } from "./menu-cookie";
+import { FOLDED_COOKIE, foldedGroups, MENU_COOKIE } from "./menu-cookie";
 import { ADMIN_GROUPS, ADMIN_PAGES, pageOf } from "./admin-pages";
 import { AdminSearch, type SearchEntry } from "./AdminSearch";
+import { MenuGroup } from "./MenuGroup";
 import { MenuOpener, MenuToggle } from "./MenuToggle";
 import { PageHelp } from "./PageHelp";
 
@@ -75,7 +76,10 @@ export async function AdminFrame({
   // What the page's "i" explains: the menu's page it belongs to.
   const help = links.length > 0 ? pageOf(active) : undefined;
   // The menu hidden on this device (`MenuToggle`). The page editor's wide layout folds it away by itself.
-  const menuHidden = !wide && (await cookies()).get(MENU_COOKIE)?.value === "hidden";
+  const jar = await cookies();
+  const menuHidden = !wide && jar.get(MENU_COOKIE)?.value === "hidden";
+  // The menu's groups folded on this device (`MenuGroup`).
+  const folded = foldedGroups(jar.get(FOLDED_COOKIE)?.value);
   return (
     <div id="admin-layout" className={`admin-layout${wide ? " admin-layout-wide" : ""}${menuHidden ? " admin-menu-hidden" : ""}`}>
       <aside className="admin-sidebar" id="admin-sidebar">
@@ -89,14 +93,13 @@ export async function AdminFrame({
             const inGroup = links.filter((link) => link.group === group);
             if (inGroup.length === 0) return null;
             return (
-              <div className="admin-nav-group" key={group}>
-                <p className="admin-nav-heading">{group}</p>
+              <MenuGroup group={group} initiallyFolded={folded.has(group)} key={group}>
                 {inGroup.map((link) => (
                   <Link key={link.href} href={link.href} className={link.href === active ? "active" : undefined}>
                     {link.label}
                   </Link>
                 ))}
-              </div>
+              </MenuGroup>
             );
           })}
         </nav>

@@ -1158,16 +1158,34 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
   background: rgba(255,255,255,.06);
   border-left-color: var(--color-rose);
 }
-/* The menu's groups (question 111): a quiet heading over each, not a submenu to open. */
+/* The menu's groups (question 111): a quiet heading over each, which folds the group away and back (the owner,
+   2026-12-06). A folded group still shows the page that is open. */
 .admin-nav-group { padding-bottom: .35rem; }
-.admin-nav-heading {
-  margin: 0;
+.admin-nav-heading { margin: 0; }
+.admin-nav-heading button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
   padding: .9rem 1.5rem .3rem;
+  border: 0;
+  background: none;
   color: rgba(255,255,255,.62);
+  font: inherit;
   font-size: .72rem;
   letter-spacing: .12em;
+  text-align: left;
   text-transform: uppercase;
+  cursor: pointer;
 }
+.admin-nav-heading button:hover { color: #fff; }
+.admin-nav-heading button:focus-visible { outline: 2px solid var(--color-rose); outline-offset: -2px; }
+/* The sign drawn here, not written: the menu's text stays its names, for a screen reader and the tests. */
+.admin-nav-heading button::after { content: "▾"; content: "▾" / ""; flex: none; font-size: 1.1rem; line-height: 1; letter-spacing: 0; }
+.admin-nav-heading button[aria-expanded="false"]::after { content: "▸"; content: "▸" / ""; }
+.admin-nav-links { display: contents; }
+.admin-nav-folded a:not(.active) { display: none; }
 /* The menu's search: what it finds takes the menu's place while it holds words. */
 .admin-search { padding: .75rem 1rem .25rem; }
 .admin-search-input {
@@ -1649,7 +1667,8 @@ button { font-family: inherit; }
     gap: 1px;
     padding-bottom: 0;
   }
-  .admin-nav-heading { grid-column: 1 / -1; padding: .6rem .85rem .2rem; }
+  .admin-nav-heading { grid-column: 1 / -1; }
+  .admin-nav-heading button { min-height: 44px; padding: .6rem .85rem .2rem; }
   .admin-search { padding: .5rem .85rem 0; }
   .admin-nav a { min-height: 44px; padding: .5rem .85rem; font-size: .82rem; line-height: 1.25; }
 }
@@ -1685,6 +1704,7 @@ button { font-family: inherit; }
 @media (max-height: 500px) and (orientation: landscape) {
   .admin-sidebar-logo, .admin-search, .admin-nav-heading { display: none; }
   .admin-nav-group { display: contents; }
+  .admin-nav-folded a:not(.active) { display: flex; }
   .admin-nav { display: flex; overflow-x: auto; padding-bottom: 0; scrollbar-width: thin; }
   .admin-nav a { flex: 0 0 auto; white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
   .admin-nav a.active { border-bottom-color: var(--color-rose); }
