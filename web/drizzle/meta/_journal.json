@@ -771,6 +771,13 @@
       "when": 1796761929049,
       "tag": "0109_picture_fit",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796762218889,
+      "tag": "0110_equipment_page_simpler",
+      "breakpoints": true
     }
   ]
 }

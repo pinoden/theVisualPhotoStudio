@@ -501,49 +501,58 @@ export const EquipmentList = defineBlock({
       label: "Words under the equipment",
       max: 600,
       lines: true,
+      // The owners' words of 2026-12-08 (NEW 4).
       start:
-        "All our continuous lights and lighting modifiers feature a standard Bowens mount, making it easy to mix and match equipment based on your creative needs. Additional equipment must be reserved when you book and is subject to availability. All equipment prices are per appointment, not per hour.",
+        "All our continuous lights feature a standard Bowens mount and are compatible with our lighting modifiers. Additional equipment can be reserved when booking or added to an existing appointment, subject to availability. All equipment prices are per appointment, not per hour.",
     },
+    bookLabel: { kind: "text", label: "Words on the booking button under it (empty: no button)", max: 30, start: "Book Now" },
   },
-  render: ({ noneText, note, site, editing }) => {
+  render: ({ noneText, note, bookLabel, site, editing }) => {
     const catalog = site.catalog;
     if (!catalog) return <EditorNote editing={editing}>{MISSING}</EditorNote>;
     const items = catalog.equipment ?? [];
     if (items.length === 0) return <p className="blk equipment-none">{noneText}</p>;
     const studioName = (id: string) => catalog.studios.find((studio) => studio.id === id)?.name;
+    // What comes with a rental first, then the rest by their headings, free and paid together under one heading (the
+    // owners, 2026-12-08, NEW 4: Premium Lighting, Lighting Modifiers, Creative Props & Equipment), in the owners' order.
+    const included = items.filter((item) => item.category === "included");
+    const reserved = items.filter((item) => item.category !== "included");
+    const sections = [
+      ...byGroup(included).map((group) => ({ ...group, name: group.name || CATEGORY_HEADINGS.included })),
+      ...byGroup(reserved).map((group) => ({ ...group, name: group.name || CATEGORY_HEADINGS[group.items[0].category ?? "premium"] })),
+    ];
     return (
       <div className="blk equipment-inventory">
-        {(["included", "complimentary", "premium"] as const).map((category) => {
-          const mine = items.filter((item) => item.category === category);
-          if (mine.length === 0) return null;
-          return byGroup(mine).map((group) => (
-            <section key={`${category}-${group.name}`} className="equipment-section">
-              <h3 className="equipment-section-title">{group.name || CATEGORY_HEADINGS[category]}</h3>
-              <ul className="equipment-grid">
-                {group.items.map((item) => {
-                  const only = item.studioId ? studioName(item.studioId) : undefined;
-                  return (
-                    <li key={item.id} className="equipment-card">
-                      {item.picture ? (
-                        <CardPicture picture={item.picture} />
-                      ) : (
-                        <div className="equipment-card-blank" aria-hidden="true" />
-                      )}
-                      <h4>{item.name}</h4>
-                      <p className="equipment-price">
-                        {category === "premium" ? `${formatCents(item.priceCents)} per appointment` : category === "complimentary" ? "Complimentary" : "Included"}
-                      </p>
-                      {specsOf(item) && <p className="equipment-limits">{specsOf(item)}</p>}
-                      {item.description && <p>{item.description}</p>}
-                      {only && <p className="equipment-limits">{only} only</p>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ));
-        })}
+        {sections.map((group, index) => (
+          <section key={`${index}-${group.name}`} className="equipment-section">
+            <h3 className="equipment-section-title">{group.name}</h3>
+            <ul className="equipment-grid">
+              {group.items.map((item) => {
+                const only = item.studioId ? studioName(item.studioId) : undefined;
+                return (
+                  <li key={item.id} className="equipment-card">
+                    {item.picture ? <CardPicture picture={item.picture} /> : <div className="equipment-card-blank" aria-hidden="true" />}
+                    <h4>{item.name}</h4>
+                    <p className={`equipment-price equipment-price-${item.category ?? "premium"}`}>
+                      {item.category === "premium" ? `${formatCents(item.priceCents)} / appointment` : item.category === "complimentary" ? "Complimentary" : "Included"}
+                    </p>
+                    {specsOf(item) && <p className="equipment-limits">{specsOf(item)}</p>}
+                    {item.description && <p>{item.description}</p>}
+                    {only && <p className="equipment-limits">{only} only</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
         {note && <p className="equipment-note">{note}</p>}
+        {bookLabel && (
+          <p className="equipment-book">
+            <SiteAnchor href="/book" className="btn btn-dark" editing={editing}>
+              {bookLabel}
+            </SiteAnchor>
+          </p>
+        )}
       </div>
     );
   },
