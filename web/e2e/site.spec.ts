@@ -1780,6 +1780,10 @@ test("the owners add a seasonal decor setup, the Styled Setups page shows it, an
   await byLabel(form, "Last day").fill(addDays(day, 10));
   await byLabel(form, "Description").fill("A warm, romantic Christmas space inspired by timeless holiday elegance.");
   await form.getByLabel(/^Highlights/).fill("A classic Christmas fireplace moment.\nA rich red holiday corner.");
+  // The admin page prefetches the public pages it links to. A prefetch of /styled-setups still being drawn from the old
+  // setups when the new one is saved is stored after the save cleared the cache, and is what the guest below would get
+  // (CI's production build, twice on 2026-12-08). Let it finish first; the next refresh, a minute on, would correct it.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Add the setup" }).click();
   await expect(byText(page, "Setup added. Add its pictures below.")).toBeVisible();
   const card = page.locator("#setup-christmas-2026-paris");
