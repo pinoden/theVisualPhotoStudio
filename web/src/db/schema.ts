@@ -1340,6 +1340,12 @@ export const media = pgTable(
     alt: text("alt").notNull().default(""),
     /** Shown under the picture in a gallery. */
     caption: text("caption").notNull().default(""),
+    /**
+     * How it fills a card of one shape (the equipment, the add-ons, the props): "fit" shows all of it, on a plain
+     * ground; "fill" crops it to the card, keeping `focus` in view (the owners, 2026-12-08, NEW 5; "Fit" to start).
+     */
+    fit: text("fit", { enum: ["fit", "fill"] }).notNull().default("fit"),
+    focus: text("focus", { enum: ["center", "top", "bottom", "left", "right"] }).notNull().default("center"),
     uploadedBy: text("uploaded_by").notNull(),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),

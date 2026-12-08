@@ -580,14 +580,6 @@ a:hover { color: var(--accent-words-hover); }
   gap: 1rem;
 }
 .faq-question:hover { color: var(--accent-words); }
-.faq-icon {
-  font-size: 1.6rem;
-  font-weight: 400;
-  color: var(--accent-words);
-  transition: transform .3s;
-  flex-shrink: 0;
-}
-.faq-item.open .faq-icon { transform: rotate(45deg); }
 /* The answers are the page's running text: the design's body size and line spacing (Website Fixes, item 5). */
 .faq-answer {
   display: none;
@@ -600,7 +592,6 @@ a:hover { color: var(--accent-words-hover); }
 details.faq-item > summary { list-style: none; }
 details.faq-item > summary::-webkit-details-marker { display: none; }
 details.faq-item > .faq-answer { display: block; }
-details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 .faq-answer p { margin: 0 0 1em; }
 .faq-answer p:last-child { margin-bottom: 0; }
 .faq-answer ul { margin: 0 0 1em; padding-left: 1.3rem; }
@@ -1182,8 +1173,6 @@ details.faq-item[open] .faq-icon { transform: rotate(45deg); }
 .admin-nav-heading button:hover { color: #fff; }
 .admin-nav-heading button:focus-visible { outline: 2px solid var(--color-rose); outline-offset: -2px; }
 /* The sign drawn here, not written: the menu's text stays its names, for a screen reader and the tests. */
-.admin-nav-heading button::after { content: "▾"; content: "▾" / ""; flex: none; font-size: 1.1rem; line-height: 1; letter-spacing: 0; }
-.admin-nav-heading button[aria-expanded="false"]::after { content: "▸"; content: "▸" / ""; }
 .admin-nav-links { display: contents; }
 .admin-nav-folded a:not(.active) { display: none; }
 /* The menu's search: what it finds takes the menu's place while it holds words. */
@@ -1713,7 +1702,7 @@ button { font-family: inherit; }
    each heading a row 48 pixels high, its sign larger. */
 @media (pointer: coarse) {
   .admin-nav-heading button { min-height: 48px; padding-top: .5rem; padding-bottom: .5rem; font-size: .78rem; }
-  .admin-nav-heading button::after { min-width: 2rem; font-size: 1.6rem; text-align: center; }
+  .admin-nav-heading button::after { margin-right: .5rem; }
 }
 .data-table-wrap { overflow-x: auto; }
 
@@ -2874,8 +2863,6 @@ fieldset { min-inline-size: 0; }
 .studio-section > summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .85rem 0; cursor: pointer; list-style: none; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--color-dark); }
 .studio-section > summary::-webkit-details-marker { display: none; }
 .studio-section > summary:hover { color: var(--accent-words); }
-.studio-section > summary::after { content: "+"; font-size: 1.25rem; letter-spacing: 0; color: var(--accent-words); transition: transform .3s; }
-.studio-section[open] > summary::after { transform: rotate(45deg); }
 .studio-section-body { padding: 0 0 1rem; font-size: .95rem; line-height: 1.75; }
 .studio-section-body p { margin: 0 0 .6rem; }
 .studio-section-body ul { margin: 0 0 .6rem; padding-left: 1.1rem; }
@@ -3436,16 +3423,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
 }
 .studio-fold > summary::-webkit-details-marker { display: none; }
 .studio-fold > summary h3 { margin: 0; }
-.studio-fold > summary::after {
-  content: "\203A" / "";
-  font-size: 1.6rem;
-  line-height: 1;
-  color: var(--color-muted);
-  transition: transform .2s ease;
-}
-.studio-fold[open] > summary::after { transform: rotate(90deg); }
 .studio-fold[open] > summary { margin-bottom: 1rem; }
-@media (prefers-reduced-motion: reduce) { .studio-fold > summary::after { transition: none; } }
 
 /* The Equipment & Add-ons page (the owners' Website Fixes of 2026-12-01, item 1): a card for each thing, a picture of
    one shape above its name, its price and what limits it. Two cards a row on a phone. */
@@ -3484,7 +3462,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
 .equipment-card h4 { margin: .6rem 1rem 0; font-size: 1.2rem; }
 .equipment-section + .equipment-section { margin-top: 2.25rem; }
 .equipment-section-title { max-width: 1100px; margin: 0 auto 1rem; font-size: 1.35rem; text-align: center; }
-.equipment-inventory .equipment-card > img { object-fit: contain; background: #fff; }
+/* A card's picture whole, centered on a plain ground, unless the media library says "Fill" (the owners, 2026-12-08). */
+.equipment-card > img.card-picture { object-fit: contain; background: #fff; }
+.equipment-card > img.card-picture-fill { object-fit: cover; }
 .equipment-note { max-width: 46rem; margin: 2rem auto 0; font-size: .92rem; line-height: 1.6; text-align: center; white-space: pre-line; }
 @media (max-width: 600px) {
   .equipment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
@@ -3557,3 +3537,29 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
 .loyalty-email { font-size: .85rem; }
 .loyalty-figures { font-size: .85rem; flex-basis: 100%; }
 .loyalty-history { font-size: .85rem; padding: .5rem 0 0 1rem; }
+
+/* Every part that opens and closes shows a chevron at the right of its heading, the same everywhere: down while closed,
+   up while open; the whole heading opens it (the owners, 2026-12-08, NEW 2: "Currently, there is no visual indication
+   that these sections can be opened"). A <details>' summary, the admin menu's group headings, and More Durations. */
+details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem; }
+details > summary::-webkit-details-marker { display: none; }
+:is(details > summary, .admin-nav-heading button, .duration-more)::after {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  margin-left: auto;
+  /* Room for its corner, turned, inside a summary whose box clips what passes its edge. */
+  margin-right: 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-25%) rotate(45deg);
+  transition: transform .2s ease;
+}
+:is(details[open] > summary, .admin-nav-heading button[aria-expanded="true"], .duration-more[aria-expanded="true"])::after {
+  transform: translateY(25%) rotate(-135deg);
+}
+.duration-more { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; }
+.duration-more::after { margin-left: 0; }
+@media (prefers-reduced-motion: reduce) { :is(details > summary, .admin-nav-heading button, .duration-more)::after { transition: none; } }

@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { MediaUploader } from "@/components/media/MediaUploader";
 import { ReplacePicture } from "@/components/media/ReplacePicture";
 import { getDb } from "@/db/client";
+import { FOCUS } from "@/lib/site/blocks/pictures";
 import { count } from "@/lib/words";
 import { listMedia, MEDIA_LIMITS, usesInWords, type MediaFilter } from "@/server/media";
 import { requireStaff } from "@/server/session";
@@ -176,6 +177,27 @@ async function Library({ searchParams }: Pick<PageProps<"/admin/website/media">,
                       Words under it in a gallery
                     </label>
                     <input id={`caption-${item.id}`} name="caption" className="form-control" maxLength={MEDIA_LIMITS.caption} defaultValue={item.caption} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor={`fit-${item.id}`}>
+                      On equipment, add-on and prop cards
+                    </label>
+                    <select id={`fit-${item.id}`} name="fit" className="form-control" defaultValue={item.fit}>
+                      <option value="fit">Fit: show the whole picture</option>
+                      <option value="fill">Fill: crop it to fill the card</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor={`focus-${item.id}`}>
+                      What stays in view when it is cropped
+                    </label>
+                    <select id={`focus-${item.id}`} name="focus" className="form-control" defaultValue={item.focus}>
+                      {Object.entries(FOCUS).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <button type="submit" className="btn btn-dark btn-small">
                     Save

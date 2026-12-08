@@ -45,7 +45,7 @@ function refresh(): void {
 
 export async function describeMediaAction(formData: FormData): Promise<void> {
   const viewer = await requireStaff(LIBRARY);
-  const result = await describeMedia(await getDb(), viewer, text(formData, "id"), { alt: text(formData, "alt"), caption: text(formData, "caption") }, new Date());
+  const result = await describeMedia(await getDb(), viewer, text(formData, "id"), { alt: text(formData, "alt"), caption: text(formData, "caption"), fit: text(formData, "fit"), focus: text(formData, "focus") }, new Date());
   if (!result.ok) failed(back(formData, LIBRARY), result.message);
   refresh();
   done(back(formData, LIBRARY), "Saved.");

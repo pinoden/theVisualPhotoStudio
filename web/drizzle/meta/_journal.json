@@ -764,6 +764,13 @@
       "when": 1796761638505,
       "tag": "0108_half_hour_lengths",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796761929049,
+      "tag": "0109_picture_fit",
+      "breakpoints": true
     }
   ]
 }

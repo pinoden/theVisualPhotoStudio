@@ -58,7 +58,14 @@ export interface Picture {
   height: number;
   alt: string;
   caption: string;
+  /** How it fills a card: all of it ("fit", when left out), or cropped with `focus` in view ("fill"). */
+  fit?: PictureFit;
+  focus?: PictureFocus;
 }
+
+export type PictureFit = "fit" | "fill";
+export const PICTURE_FOCUS = ["center", "top", "bottom", "left", "right"] as const;
+export type PictureFocus = (typeof PICTURE_FOCUS)[number];
 
 /** A picture as the library lists it. */
 export interface MediaItem extends Picture {
@@ -86,7 +93,7 @@ function mediaUrl(row: Pick<Row, "id" | "version" | "filename">): string {
   return `/media/${row.id}/${row.version}/${row.filename}`;
 }
 
-const toPicture = (row: Row): Picture => ({ id: row.id, url: mediaUrl(row), width: row.width, height: row.height, alt: row.alt, caption: row.caption });
+const toPicture = (row: Row): Picture => ({ id: row.id, url: mediaUrl(row), width: row.width, height: row.height, alt: row.alt, caption: row.caption, fit: row.fit, focus: row.focus });
 
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
@@ -216,7 +223,13 @@ export async function replaceImage(db: Db, viewer: AuthUser, id: string, input: 
 const oneLine = (value: string, max: number) => value.replace(/\s+/g, " ").trim().slice(0, max).trim();
 
 /** Say what a picture shows, and what is written under it in a gallery. */
-export async function describeMedia(db: Db, viewer: AuthUser, id: string, text: { alt: string; caption: string }, now: Date): Promise<MediaResult> {
+export async function describeMedia(
+  db: Db,
+  viewer: AuthUser,
+  id: string,
+  text: { alt: string; caption: string; fit?: string; focus?: string },
+  now: Date,
+): Promise<MediaResult> {
   if (!(await mayUseMediaLibrary(db, viewer))) return { ok: false, message: "You cannot change the website's pictures." };
   if (!isUuid(id)) return { ok: false, message: "That picture was not found." };
   // Characters that show nothing are no description: kept as none, which the library then says.
@@ -231,7 +244,14 @@ export async function describeMedia(db: Db, viewer: AuthUser, id: string, text: 
   }
   const [row] = await db
     .update(media)
-    .set({ alt, caption: oneLine(text.caption, MEDIA_LIMITS.caption), updatedAt: now })
+    .set({
+      alt,
+      caption: oneLine(text.caption, MEDIA_LIMITS.caption),
+      // Left as they are when the form does not send them, or sends something else.
+      ...(text.fit === "fit" || text.fit === "fill" ? { fit: text.fit } : {}),
+      ...(PICTURE_FOCUS.includes(text.focus as PictureFocus) ? { focus: text.focus as PictureFocus } : {}),
+      updatedAt: now,
+    })
     .where(eq(media.id, id))
     .returning();
   return row ? { ok: true, picture: toPicture(row) } : { ok: false, message: "That picture was not found." };

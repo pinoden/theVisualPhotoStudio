@@ -468,6 +468,25 @@ export const AddonPrices = defineBlock({
 });
 
 /**
+ * A picture on an equipment or add-on card, in a box of one shape: all of it on a plain ground ("Fit", the start), or
+ * cropped to the box with what the owners chose kept in view ("Fill"), as set in the media library (the owners,
+ * 2026-12-08, NEW 5: "Display equipment and prop photos using their full proportions without cropping").
+ */
+function CardPicture({ picture }: { picture: { url: string; width: number; height: number; alt: string; fit?: string; focus?: string } }) {
+  return (
+    <Image
+      className={picture.fit === "fill" ? "card-picture card-picture-fill" : "card-picture"}
+      style={picture.fit === "fill" && picture.focus ? { objectPosition: picture.focus } : undefined}
+      src={picture.url}
+      width={picture.width}
+      height={picture.height}
+      alt={picture.alt}
+      sizes="(max-width: 640px) 45vw, 260px"
+    />
+  );
+}
+
+/**
  * The equipment inventory (Admin → Equipment; the owners' request of 2026-12-03, questions 155 and 156): what comes with
  * every rental, then what can be reserved for free and for a price, each under its heading, with its picture (or a
  * placeholder), its brand and model and dimensions, and its price.
@@ -506,7 +525,7 @@ export const EquipmentList = defineBlock({
                   return (
                     <li key={item.id} className="equipment-card">
                       {item.picture ? (
-                        <Image src={item.picture.url} width={item.picture.width} height={item.picture.height} alt={item.picture.alt} sizes="(max-width: 640px) 45vw, 260px" />
+                        <CardPicture picture={item.picture} />
                       ) : (
                         <div className="equipment-card-blank" aria-hidden="true" />
                       )}
@@ -557,7 +576,7 @@ export const AddonCards = defineBlock({
             return (
               <li key={addon.id} className="equipment-card">
                 {addon.picture ? (
-                  <Image src={addon.picture.url} width={addon.picture.width} height={addon.picture.height} alt={addon.picture.alt} sizes="(max-width: 640px) 45vw, 260px" />
+                  <CardPicture picture={addon.picture} />
                 ) : (
                   <div className="equipment-card-blank" aria-hidden="true" />
                 )}
