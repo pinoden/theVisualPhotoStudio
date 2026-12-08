@@ -42,6 +42,25 @@ describe("the days of a month a booking fits on (the owner's brief of 2026-11-22
     expect((await fits([world.ids.blanche], 120))["2026-11-19"]).toBe(true);
   });
 
+  it("booking by date: a day counts when any studio is free for the whole length (question 185)", async () => {
+    const any = async (minutes: number) => {
+      const result = await loadMonthFits(world.db, await loadCatalog(world.db), { month: "2026-11", studioIds: [], durationMinutes: minutes, photography: false, anyStudio: true }, NOW);
+      if (!result.ok) throw new Error(result.message);
+      return result.days;
+    };
+    // Blanche and Dayglow are taken all day on the 18th; Paris only from 2:00 to 3:30 PM is free.
+    expect((await block(world, [world.ids.blanche, world.ids.dayglow], DAY, h(9), h(19))).ok).toBe(true);
+    expect((await block(world, [world.ids.paris], DAY, h(9), h(14))).ok).toBe(true);
+    expect((await block(world, [world.ids.paris], DAY, h(15.5), h(19))).ok).toBe(true);
+    expect((await any(60))[DAY]).toBe(true);
+    expect((await any(120))[DAY]).toBe(false);
+    expect((await any(120))["2026-11-19"]).toBe(true);
+    // Past days and no length stay closed, as for a chosen studio.
+    expect((await any(60))["2026-11-13"]).toBe(false);
+    const none = await loadMonthFits(world.db, await loadCatalog(world.db), { month: "2026-11", studioIds: [], durationMinutes: 0, photography: false, anyStudio: true }, NOW);
+    expect(none.ok).toBe(false);
+  });
+
   it("needs every studio of a bundle free at once", async () => {
     expect((await block(world, [world.ids.dayglow], DAY, h(9), h(19))).ok).toBe(true);
     expect((await fits([world.ids.paris], 60))[DAY]).toBe(true);

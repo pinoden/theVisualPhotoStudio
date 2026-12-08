@@ -1003,9 +1003,10 @@ describe("time-first flow", () => {
     await next();
 
     const nine = await screen.findByRole("button", { name: /^9:00 AM/ });
-    expect(nine.textContent).toBe("9:00 AM2 studios free"); // Blanche could not be cleaned before its 10:00 booking
-    expect(screen.getByRole("button", { name: /^10:00 AM/ }).textContent).toBe("10:00 AM2 studios free");
-    expect(screen.getByRole("button", { name: /^1:00 PM/ }).textContent).toBe("1:00 PM3 studios free");
+    // The free studios by name, free for the whole length (question 186).
+    expect(nine.textContent).toBe("9:00 AMDayglow, Paris"); // Blanche could not be cleaned before its 10:00 booking
+    expect(screen.getByRole("button", { name: /^10:00 AM/ }).textContent).toBe("10:00 AMDayglow, Paris");
+    expect(screen.getByRole("button", { name: /^1:00 PM/ }).textContent).toBe("1:00 PMBlanche, Dayglow, Paris");
     await pickTime("10:00 AM");
     await next();
 
@@ -1040,8 +1041,8 @@ describe("time-first flow", () => {
     await pickDuration("1 hr");
     await next();
     await screen.findByRole("button", { name: /^3:00 PM/ });
-    const times = screen.getAllByRole("button").map((b) => b.textContent).filter((t) => /studio/.test(t ?? ""));
-    expect(times).toEqual(["3:00 PM1 studio free", "4:00 PM1 studio free", "5:00 PM1 studio free", "6:00 PM1 studio free"]);
+    const times = within(screen.getByRole("group", { name: "Start times" })).getAllByRole("button").map((b) => b.textContent);
+    expect(times).toEqual(["3:00 PMParis", "4:00 PMParis", "5:00 PMParis", "6:00 PMParis"]);
   });
 
   it("counts only studios that offer the chosen duration", async () => {
@@ -1049,8 +1050,10 @@ describe("time-first flow", () => {
     await user.click(screen.getByRole("radio", { name: /I want to choose the date first/ }));
     pickDate(WED);
     await pickDuration("10 hr"); // only Blanche has a 10-hour price
+    // The same month calendar as when booking by studio (question 185), on the page.
+    expect(screen.getByRole("button", { name: "Following month" })).toBeTruthy();
     await next();
-    expect((await screen.findByRole("button", { name: /^9:00 AM/ })).textContent).toBe("9:00 AM1 studio free");
+    expect((await screen.findByRole("button", { name: /^9:00 AM/ })).textContent).toBe("9:00 AMBlanche");
     await pickTime("9:00 AM");
     await next();
     expect((studioBox("Studio Blanche") as HTMLInputElement).disabled).toBe(false);

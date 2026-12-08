@@ -387,7 +387,7 @@ function BookingWizard({
   const firstMonth = firstDate.slice(0, 7);
   const lastMonth = today ? addDays(today, settings.maxAdvanceDays).slice(0, 7) : "";
   const month = shownMonth || (date ? date.slice(0, 7) : firstMonth);
-  const monthKeyOf = (forMonth: string, minutes: number) => `${forMonth}|${studioIds.join(",")}|${minutes}|${photography ? service : 0}`;
+  const monthKeyOf = (forMonth: string, minutes: number) => `${forMonth}|${mode === "time" ? "any" : studioIds.join(",")}|${minutes}|${photography ? service : 0}`;
 
   // ── What can be chosen ─────────────────────────────────────────────────────
   /** The session packages of the chosen studio, shortest first. Only in the photography flow. */
@@ -409,8 +409,9 @@ function BookingWizard({
       if (date) return bookableDurations(studioIds, dayType, rules, bundlePrices);
       return [...new Set([...bookableDurations(studioIds, "weekday", rules, bundlePrices), ...bookableDurations(studioIds, "weekend", rules, bundlePrices)])].sort((a, b) => a - b);
     }
-    // The time first: every length a studio or a bundle is priced for on that kind of day.
-    const all = new Set([...rules.filter((r) => r.dayType === dayType), ...bundlePrices].filter(offeredLength).map((r) => r.durationMinutes));
+    // The time first: every length a studio or a bundle is priced for on that kind of day; before a day is chosen
+    // (the length comes first, above the month calendar, as when booking by studio), on either kind of day.
+    const all = new Set([...rules.filter((r) => !date || r.dayType === dayType), ...bundlePrices].filter(offeredLength).map((r) => r.durationMinutes));
     return [...all].sort((a, b) => a - b);
   }, [photography, packages, mode, studioIds, date, dayType, rules, bundlePrices]);
 
@@ -621,12 +622,16 @@ function BookingWizard({
 
   /** Read which days of a month a booking of the chosen studios fits on, for `minutes`. */
   async function fetchMonth(forMonth: string, minutes: number) {
-    if (mode !== "studio" || !forMonth || minutes <= 0 || studioIds.length === 0) return;
+    // Booking by date asks for the days any studio fits on (question 185); booking by studio, those of its studios.
+    const anyStudio = mode === "time" && !photography;
+    if (!forMonth || minutes <= 0 || (!anyStudio && studioIds.length === 0)) return;
     const request = ++monthRequest.current;
     const key = monthKeyOf(forMonth, minutes);
     try {
       const response = await fetch(
-        `/api/availability/month?month=${forMonth}&studios=${studioIds.join(",")}&duration=${minutes}${photography ? `&photography=1&service=${service}` : ""}`,
+        anyStudio
+          ? `/api/availability/month?month=${forMonth}&any=1&duration=${minutes}`
+          : `/api/availability/month?month=${forMonth}&studios=${studioIds.join(",")}&duration=${minutes}${photography ? `&photography=1&service=${service}` : ""}`,
         { cache: "no-store" },
       );
       const data = (await response.json().catch(() => ({}))) as { ok?: boolean; days?: Record<string, boolean> };
@@ -1144,6 +1149,7 @@ function BookingWizard({
       photography={photography}
       service={service}
       words={words}
+      studios={catalog.studios}
       studioIds={studioIds}
       date={date}
       today={today}
@@ -1263,32 +1269,24 @@ function BookingWizard({
               : `Bookings open up to ${count(settings.maxAdvanceDays, "day")} ahead.`}{" "}
             Times are Eastern Time.
           </p>
-          {mode === "studio" ? (
-            <div className="when-studio">
-              <div className="when-length">{lengthChoice}</div>
-              <div className="form-group when-day">
-                <span className="form-label">Day</span>
-                {duration > 0 && month ? (
-                  <MonthCalendar month={month} firstMonth={firstMonth} lastMonth={lastMonth} days={shownDays} selected={date} onMonth={showMonth} onChoose={chooseDate} />
-                ) : (
-                  <p className="month-cal-wait">Choose {photography ? "a session" : "a duration"} to see the days it fits on.</p>
-                )}
-              </div>
-              {timesPanel}
-              <div className="month-cal-typed">
-                <p>Or type the date:</p>
-                {dateField}
-              </div>
+          {/* The same for both ways of booking (the owners' requests of 2026-12-08, question 185: "Only the order in which
+              clients select their studio and date should be different"): the length, the month calendar, the times. */}
+          <div className="when-studio">
+            <div className="when-length">{lengthChoice}</div>
+            <div className="form-group when-day">
+              <span className="form-label">Day</span>
+              {duration > 0 && month ? (
+                <MonthCalendar month={month} firstMonth={firstMonth} lastMonth={lastMonth} days={shownDays} selected={date} onMonth={showMonth} onChoose={chooseDate} />
+              ) : (
+                <p className="month-cal-wait">Choose {photography ? "a session" : "a duration"} to see the days it fits on.</p>
+              )}
             </div>
-          ) : (
-            <>
-              <div className="form-grid">
-                {dateField}
-                {lengthChoice}
-              </div>
-              {timesPanel}
-            </>
-          )}
+            {timesPanel}
+            <div className="month-cal-typed">
+              <p>Or type the date:</p>
+              {dateField}
+            </div>
+          </div>
           {mode === "studio" && price && (
             // A bundle's own prices are the same on every day: the kind of day is said where the price depends on it.
             <PriceEstimate price={price} duration={duration} studioName={studioName} session={session} words={words} dayType={date && together.length === 0 ? dayType : null} />

@@ -528,9 +528,11 @@ test("starting from the time shows which studios are free, and books one", async
   await byLabel(page, "Date").fill(NEAR);
   await page.getByRole("button", { name: "1 hr", exact: true }).click();
 
-  // Dayglow and Paris are booked at 10:00, so only Blanche is free then.
-  await expect(page.getByRole("button", { name: /^10:00 AM/ })).toContainText("1 studio free");
-  await expect(page.getByRole("button", { name: /^2:00 PM/ })).toContainText("3 studios free");
+  // The same month calendar as when booking by studio (question 185), with the day typed chosen in it.
+  await expect(page.locator(".month-cal-grid [aria-pressed=true]")).toBeVisible();
+  // Dayglow and Paris are booked at 10:00, so only Blanche is free then: the free studios by name (question 186).
+  await expect(page.getByRole("button", { name: /^10:00 AM/ })).toHaveText(/^10:00 AM\s*Blanche$/);
+  await expect(page.getByRole("button", { name: /^2:00 PM/ })).toHaveText(/^2:00 PM\s*Blanche, Dayglow, Paris$/);
   await shot(page, "07-times-time-first");
   await page.getByRole("button", { name: /^10:00 AM/ }).click();
   await next(page);
@@ -2934,6 +2936,13 @@ test("a client without a photographer books a session, and the photographer cann
   await expect(callout).toContainText(
     "No problem! You can book a professional photoshoot with our in-house photographer, including studio rental.",
   );
+  // On a computer it stands to the right of the steps and stays in view while the page scrolls (question 182).
+  await expect(callout).toBeInViewport();
+  const steps = (await page.locator(".wizard-container").first().boundingBox())!;
+  expect((await callout.boundingBox())!.x, "the callout beside the steps").toBeGreaterThan(steps.x + steps.width);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await expect(callout).toBeInViewport({ ratio: 1 });
   await callout.getByRole("link", { name: "Book a Photographer" }).click();
   await expect(page.getByRole("heading", { name: "Book a Photographer" })).toBeVisible();
 
