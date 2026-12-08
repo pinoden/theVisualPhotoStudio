@@ -174,12 +174,18 @@ a:hover { color: var(--accent-words-hover); }
 .nav-links > li { display: flex; align-items: center; flex: none; }
 /* Six links and the booking button since Memberships joined the menu (2026-11-24): closer together on a narrower
    screen, so that the menu still fits in one row down to a small laptop's or a tablet's width held sideways. */
-@media (max-width: 1240px) { .site-nav { padding: 0 1.5rem; } .nav-links { gap: 1.25rem; } }
-/* Seven links since "Seasonal Setups" joined (the owners' Website Fixes of 2026-11-30, item 1): a little tighter on
-   the smaller iPads held sideways (1080px), so that the menu still fits in one row there. */
-@media (max-width: 1120px) {
+@media (max-width: 1440px) { .site-nav { padding: 0 1.5rem; } .nav-links { gap: 1.25rem; } }
+/* Seven links since "Seasonal Setups" joined (the owners' Website Fixes of 2026-11-30, item 1), eight since Photography
+   did (2026-12-08): a little tighter on a laptop and on the smaller iPads held sideways (1080px), so that the menu
+   still fits in one row there, "My Account" included. (`.site-nav` makes these win over the plain rule just below.) */
+@media (max-width: 1240px) {
   .nav-links { gap: .9rem; }
-  .nav-links a, .nav-more { font-size: .8125rem; letter-spacing: .04em; }
+  .site-nav :is(.nav-links a, .nav-more) { font-size: .8125rem; letter-spacing: .04em; }
+}
+@media (max-width: 1120px) {
+  .site-nav { padding: 0 1rem; }
+  .nav-links { gap: .75rem; }
+  .site-nav :is(.nav-links a, .nav-more) { font-size: .78rem; letter-spacing: .02em; }
 }
 
 .nav-links a, .nav-more {

@@ -1488,10 +1488,11 @@ test("the bundles have prices of their own, the same every day, which the owner 
   // Only the seven listed lengths now: four, five and six hours behind More Durations.
   await page.goto("/book?studio=dayglow,paris");
   await next(page);
-  await page.getByRole("button", { name: "6 hr", exact: true }).click();
-  await expect(totalRow(page)).toContainText("$560");
+  // Six hours is not among those shown first (1, 1.5, 2 and 3 hours: question 187 in ProjectLibrary.md, the owners' requests of 2026-12-08).
   await page.getByRole("button", { name: "More Durations", exact: true }).click();
   await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr", "4 hr", "5 hr", "6 hr"]);
+  await page.getByRole("button", { name: "6 hr", exact: true }).click();
+  await expect(totalRow(page)).toContainText("$560");
 
   // Back as it was, for the tests that follow: the owner's list, and every half hour up to 10 hours.
   await page.goto("/admin/prices");
@@ -1502,7 +1503,7 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await requestsSettled(page);
   await byLabel(page, "Other lengths").selectOption({ label: "Allowed, in half hours" });
   await expect(byLabel(page, "Longest booking")).toHaveValue("600");
-  await expect(byLabel(page, "Shown before “More” (hours)")).toHaveValue("1, 2, 3, 4, 6");
+  await expect(byLabel(page, "Shown before “More” (hours)")).toHaveValue("1, 1.5, 2, 3");
   await page.locator("form", { has: page.getByLabel("Other lengths") }).getByRole("button", { name: "Save", exact: true }).click();
   await expect(byText(page, "The lengths that can be booked are saved.")).toBeVisible();
 });
@@ -3366,13 +3367,13 @@ test("the owners list their equipment beside the paid add-ons, a client reserves
   await page.goto("/");
   await openMenuDropdown(page, "Info");
   await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Equipment & Add-ons" }));
-  await expect(page.getByRole("heading", { name: "Lighting & Equipment" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Included with Your Rental" })).toBeVisible();
-  await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("$12 per appointment");
+  // In the owners' four sections (their requests of 2026-12-08, question 180 in ProjectLibrary.md): the lighting kit
+  // that comes with a booking first, then each heading, premium and complimentary together.
+  await expect(page.getByRole("heading", { name: "Lighting Included with Your Booking" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lighting Modifiers" })).toBeVisible();
+  await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("$12 / appointment");
   await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("Godox BD-II");
   await expect(page.locator(".equipment-card", { hasText: "Octagonal" })).toContainText("Complimentary");
-  await expect(page.getByRole("heading", { name: "Additional Props & Accessories" })).toBeVisible();
-  await expect(page.locator(".addon-cards .equipment-card", { hasText: "Extra guest" })).toContainText("$");
 
   // Item 3: an extra guest added to her appointment from the calendar's pop-up, on an iPad held upright.
   await page.setViewportSize({ width: 820, height: 1180 });
