@@ -23,9 +23,19 @@ describe("the Styled Setups link", () => {
   const without = (frame: SiteFrame): SiteFrame => ({
     ...frame,
     menu: frame.menu
-      .filter((item) => item.href !== "/styled-setups")
-      // Nor the Equipment & Add-ons link migration 0099 added later.
-      .map((item) => (item.label === "Info" ? { ...item, children: [...item.children.filter((link) => link.href !== "/equipment"), { label: "Rates", href: "/rates" }] } : item)),
+      .filter((item) => item.href !== "/styled-setups" && item.href !== "/services")
+      // Nor the Equipment & Add-ons link migration 0099 added later; Photography under Info until migration 0106.
+      .map((item) =>
+        item.label === "Info"
+          ? {
+              ...item,
+              children: [
+                ...item.children.filter((link) => link.href !== "/equipment").flatMap((link) => (link.href === "/faq" ? [link, { label: "Photography", href: "/services" }] : [link])),
+                { label: "Rates", href: "/rates" },
+              ],
+            }
+          : item,
+      ),
     footer: { ...frame.footer, columns: frame.footer.columns.map((column) => ({ ...column, links: column.links.filter((link) => link.href !== "/styled-setups") })) },
   });
   const hrefs = (links: { href: string }[]) => links.map((link) => link.href);

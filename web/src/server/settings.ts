@@ -72,6 +72,8 @@ export interface Settings {
   taxStudioTime: boolean;
   taxSessions: boolean;
   taxAddons: boolean;
+  /** Whether pet fees are taxed with the add-ons. Off: "Sales tax should NOT apply to pet fees" (the owners, 2026-12-08). */
+  taxPetFees: boolean;
 
   // ── Cancelling and moving ──
   /** A cancellation at least this many hours before the start is refunded automatically. */
@@ -237,7 +239,8 @@ export const DEFAULT_SETTINGS: Settings = {
   multiStudioPercent: { 2: 20, 3: 22 },
   betweenLengthsMinutes: 30,
   longestBookingMinutes: 600, // 10 hours, the owner's answer of 2026-11-25
-  shownLengthsMinutes: [60, 120, 180, 240, 360], // 1, 2, 3, 4 and 6 hours, the owner's answer of 2026-11-25
+  // 1, 1.5, 2 and 3 hours, the rest under "More Durations" (the owners, 2026-12-08; before, 1, 2, 3, 4 and 6 hours).
+  shownLengthsMinutes: [60, 90, 120, 180],
   holidays: [...MAIN_HOLIDAYS],
   ownHolidays: [],
 
@@ -245,6 +248,7 @@ export const DEFAULT_SETTINGS: Settings = {
   taxStudioTime: true,
   taxSessions: true,
   taxAddons: true,
+  taxPetFees: false,
 
   refundWindowHours: 168, // 7 days: the owner's answer of 2026-11-17, which changed the 14 days of 2026-11-15
   photoRefundWindowHours: 336, // 14 days, as on the live site and confirmed on 2026-11-17
@@ -410,6 +414,7 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   taxStudioTime: bool,
   taxSessions: bool,
   taxAddons: bool,
+  taxPetFees: bool,
   refundWindowHours: int(NUMBER_SETTING_RANGES.refundWindowHours),
   photoRefundWindowHours: int(NUMBER_SETTING_RANGES.photoRefundWindowHours),
   refundFeePercent: int(NUMBER_SETTING_RANGES.refundFeePercent),

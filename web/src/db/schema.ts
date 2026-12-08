@@ -625,6 +625,8 @@ export const bookings = pgTable(
     taxBasisPoints: integer("tax_basis_points").notNull().default(0),
     taxStudio: boolean("tax_studio").notNull().default(false),
     taxAddons: boolean("tax_addons").notNull().default(false),
+    /** Whether a pet fee was taxed with the add-ons: true for a booking made before pet fees went untaxed (2026-12-08). */
+    taxPets: boolean("tax_pets").notNull().default(true),
     /**
      * The kind of day the booking is priced as: its day's kind when it was made, or the new day's when a move priced it
      * again (follow-up 5). A move compares the new day with this, not with what the owners make the old day later (a

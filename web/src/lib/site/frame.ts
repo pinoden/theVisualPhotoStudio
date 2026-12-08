@@ -176,6 +176,8 @@ export const DEFAULT_FRAME: SiteFrame = {
   menu: [
     { label: "Our Studios", href: "/studios", children: [] },
     { label: "Rates", href: "/rates", children: [] },
+    // In the main menu beside Rates (the owners' answers of 2026-12-08, 16), no longer under Info; migration 0106.
+    { label: "Photography", href: "/services", children: [] },
     // In the main menu (the owner's brief of 2026-11-24, item 6: "include it in the main navigation").
     { label: "Memberships", href: "/memberships", children: [] },
     // In the main menu (the owners' Website Fixes of 2026-11-30, item 1: "Add "Seasonal Setups" to the main header
@@ -188,7 +190,6 @@ export const DEFAULT_FRAME: SiteFrame = {
         { label: "Guest Information", href: "/faq" },
         // Under Info (the owners' Website Fixes of 2026-12-01, item 1); migration 0099 adds it to a stored menu.
         { label: "Equipment & Add-ons", href: "/equipment" },
-        { label: "Photography", href: "/services" },
         { label: "Policies", href: "/policies" },
       ],
     },

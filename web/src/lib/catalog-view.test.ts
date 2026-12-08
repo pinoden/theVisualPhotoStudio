@@ -123,10 +123,11 @@ describe("the bundles with prices of their own (question 81)", () => {
 
 describe("the lengths the booking screen shows (the owner, 2026-11-25: \"1, 2, 3, 4, 6 more\")", () => {
   const halfHours = Array.from({ length: 19 }, (_, i) => 60 + i * 30);
-  const first = DEFAULT_SETTINGS.shownLengthsMinutes;
+  // The owners' list of 2026-11-25; since 2026-12-08 the site starts with 1, 1.5, 2 and 3 hours.
+  const first = [60, 120, 180, 240, 360];
 
   it("shows the owners' first lengths, and the rest behind More, each shortest first", () => {
-    expect(first).toEqual([60, 120, 180, 240, 360]);
+    expect(DEFAULT_SETTINGS.shownLengthsMinutes).toEqual([60, 90, 120, 180]);
     const { shown, more } = shownLengths([...halfHours].reverse(), first);
     expect(shown).toEqual([60, 120, 180, 240, 360]);
     expect(more.slice(0, 5)).toEqual([90, 150, 210, 270, 300]); // five hours among them

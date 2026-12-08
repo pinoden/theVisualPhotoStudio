@@ -1449,11 +1449,11 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await byLabel(page, "Date").fill(FAR);
   await expect(totalRow(page)).toContainText("$230");
   await expect(byText(page, "Studio Dayglow + Studio Paris, 2 hours")).toBeVisible();
-  // 1, 2, 3, 4 and 6 hours ("remove 5 hours so 1, 2, 3, 4, 6 more"); two and a half hours is behind More, at the price between two hours ($230) and three
+  // 1, 1.5, 2 and 3 hours (the owners, 2026-12-08); two and a half hours is behind More Durations, at the price between two hours ($230) and three
   // ($320). Ten hours goes on from five ($490) as four to five rose: $90 an hour.
-  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
+  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr"]);
   await expect(page.getByRole("button", { name: "2.5 hr", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "More Durations", exact: true }).click();
   // Every length in order, the shortest first (the owner, 2026-11-29: "the list of options should be ordered"): 1 to 10 hours, every half hour.
   await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(Array.from({ length: 19 }, (_, i) => `${1 + i / 2} hr`));
   await page.getByRole("button", { name: "10 hr", exact: true }).click();
@@ -1485,12 +1485,12 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await page.goto("/rates");
   await expect(page.getByRole("region", { name: "Paris + Dayglow" }).getByRole("row", { name: /^6 hours/ })).toContainText("$560");
   await expect(byText(page, /^Need a different length\?/)).toHaveCount(0);
-  // Only the seven listed lengths now: an hour and a half and five hours behind More.
+  // Only the seven listed lengths now: four, five and six hours behind More Durations.
   await page.goto("/book?studio=dayglow,paris");
   await next(page);
   await page.getByRole("button", { name: "6 hr", exact: true }).click();
   await expect(totalRow(page)).toContainText("$560");
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "More Durations", exact: true }).click();
   await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr", "4 hr", "5 hr", "6 hr"]);
 
   // Back as it was, for the tests that follow: the owner's list, and every half hour up to 10 hours.

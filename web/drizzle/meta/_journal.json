@@ -743,6 +743,27 @@
       "when": 1796351303824,
       "tag": "0105_equipment_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796761401739,
+      "tag": "0106_photography_in_menu",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796761510014,
+      "tag": "0107_untaxed_pet_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796761638505,
+      "tag": "0108_half_hour_lengths",
+      "breakpoints": true
     }
   ]
 }

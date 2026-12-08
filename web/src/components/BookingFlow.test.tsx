@@ -1245,14 +1245,14 @@ describe("bundles with prices of their own, and the lengths between (the owner's
     expect(posted[0]).toMatchObject({ studioIds: [B, P], durationMinutes: 60, expectedTotalCents: 14000 });
   });
 
-  it("shows 1, 2, 3, 4 and 6 hours, and the rest behind More (the owner, 2026-11-25)", async () => {
+  it("shows 1, 1.5, 2 and 3 hours, and the rest behind More Durations (the owners, 2026-12-08)", async () => {
     render(<BookingFlow catalog={{ ...withBundle, rules: rulesWithBetween(catalog.rules, 30), bundlePrices: bundlePricesWithBetween(bundlePrices, 60) }} navigate={nav.push} />);
     await user.click(studioBox("Studio Blanche"));
     await next();
     pickDate(WED);
     const labels = () => screen.getAllByRole("button", { name: / hr$/ }).map((button) => button.textContent);
-    expect(labels()).toEqual(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
-    const more = screen.getByRole("button", { name: "More" });
+    expect(labels()).toEqual(["1 hr", "1.5 hr", "2 hr", "3 hr"]);
+    const more = screen.getByRole("button", { name: "More Durations" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     await user.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
@@ -1265,10 +1265,10 @@ describe("bundles with prices of their own, and the lengths between (the owner's
     await pickDuration("2.5 hr");
     expect(screen.getByText("Estimated total").nextElementSibling?.textContent).toBe("$210");
     expect(screen.getByText("Studio Blanche, 2.5 hours (weekday)")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^(More|Fewer)$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(More|Fewer) Durations$/ })).toBeNull();
     await pickDuration("2 hr");
-    await user.click(screen.getByRole("button", { name: "Fewer" }));
-    expect(labels()).toEqual(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
+    await user.click(screen.getByRole("button", { name: "Fewer Durations" }));
+    expect(labels()).toEqual(["1 hr", "1.5 hr", "2 hr", "3 hr"]);
   });
 
   it("adds the owners' sales tax as a line of its own, and sends the total with it (the owner, 2026-11-20)", async () => {
