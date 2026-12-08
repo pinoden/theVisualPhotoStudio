@@ -3463,10 +3463,10 @@ test("a client reserves equipment from their booking's page after booking, pays 
   await byLabel(section, "Amaran 150c").selectOption("1");
   await section.getByRole("button", { name: "Save equipment" }).click();
   await expect(byText(section, /^Your equipment is saved\. The price is \$15 more\./)).toBeVisible();
-  await expect(section).toContainText("Reserved for this appointment: 35″ Octagonal Softbox, Amaran 150c.");
+  await expect(section).toContainText("Reserved for this appointment: Amaran 150c, 35″ Octagonal Softbox.");
   const told = await latestEmail(page, "owner_equipment_changed", OWNER);
   expect(told.subject).toBe(`Equipment changed: ${ref}`);
-  expect(told.body).toContain("Now: 35″ Octagonal Softbox, Amaran 150c ($15)");
+  expect(told.body).toContain("Now: Amaran 150c ($15), 35″ Octagonal Softbox");
 
   // Paid on the card processor's page (the pretend one here), and the page then owes nothing.
   await page.getByRole("button", { name: /^Pay \$[\d.,]+ now by card$/ }).click();
