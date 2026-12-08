@@ -30,6 +30,7 @@ describe("the catalog as the booking screen is handed it", () => {
       "shownLengthsMinutes",
       "slotIncrementMinutes",
       "taxAddons",
+      "taxPetFees",
       "taxSessions",
       "taxStudioTime",
       "threeStudioGuestLimit",

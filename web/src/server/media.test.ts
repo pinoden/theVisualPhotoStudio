@@ -143,6 +143,16 @@ describe("a picture as it is stored", () => {
 });
 
 describe("the library", () => {
+  it("keeps how a picture fills a card: Fit at first, Fill with what stays in view, and nothing else (the owners, 2026-12-08)", async () => {
+    const one = await added("wings.jpg");
+    expect(one).toMatchObject({ fit: "fit", focus: "center" });
+    const filled = expectOk(await describeMedia(world.db, owner, one.id, { alt: "Angel wings", caption: "", fit: "fill", focus: "top" }, NOW)).picture;
+    expect(filled).toMatchObject({ fit: "fill", focus: "top" });
+    // A form without them, or with something else, leaves them as they are.
+    expect(expectOk(await describeMedia(world.db, owner, one.id, { alt: "Angel wings", caption: "" }, NOW)).picture).toMatchObject({ fit: "fill", focus: "top" });
+    expect(expectOk(await describeMedia(world.db, owner, one.id, { alt: "Angel wings", caption: "", fit: "stretch", focus: "middle" }, NOW)).picture).toMatchObject({ fit: "fill", focus: "top" });
+  });
+
   it("takes a picture from an owner, and keeps its file", async () => {
     const one = await added("Studio Blanche (wide).JPG");
     expect(one).toMatchObject({ width: 300, height: 200, alt: "", caption: "" });

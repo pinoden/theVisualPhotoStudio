@@ -161,9 +161,6 @@ export const Questions = defineBlock({
           <details className="faq-item" key={index} open={editing || undefined}>
             <summary className="faq-question">
               {entry.question}
-              <span className="faq-icon" aria-hidden="true">
-                +
-              </span>
             </summary>
             <div className="faq-answer">{entry.answer}</div>
           </details>

@@ -23,6 +23,11 @@ function moveAmongTimes(event: KeyboardEvent<HTMLDivElement>): void {
   buttons[Math.min(Math.max(moves[event.key], 0), buttons.length - 1)].focus();
 }
 
+/** A studio's name without the word "Studio" in front of it: "Studio Dayglow" is "Dayglow" beside a time. */
+function shortStudioName(name: string): string {
+  return name.replace(/^studio\s+/i, "").trim() || name;
+}
+
 /**
  * The part of the day a start time falls in, for the headings between the start times when a day has many: Morning
  * before noon, Afternoon to 5 PM, Evening after, as a phone's clock and calendar apps group times.
@@ -41,6 +46,7 @@ export function TimesPanel({
   photography,
   service,
   words,
+  studios,
   studioIds,
   date,
   today,
@@ -62,6 +68,8 @@ export function TimesPanel({
   photography: boolean;
   service: Service;
   words: ServiceWords;
+  /** Every studio, in the owners' order: their names at each start time when booking by date. */
+  studios: readonly { id: string; name: string }[];
   studioIds: string[];
   /** The day chosen, or "". */
   date: string;
@@ -105,7 +113,7 @@ export function TimesPanel({
         </p>
       ))}
       {!date ? (
-        <p className="month-cal-wait">{mode === "studio" ? "Choose a day to see its start times." : "Choose a date to see its start times."}</p>
+        <p className="month-cal-wait">Choose a day to see its start times.</p>
       ) : today && date < today ? (
         <div className="notice">That date has already passed.</div>
       ) : duration <= 0 ? (
@@ -122,7 +130,10 @@ export function TimesPanel({
             <>
               <div className="time-slots" role="group" aria-label="Start times" onKeyDown={moveAmongTimes}>
                 {times.map((minute, at) => {
-                  const freeCount = mode === "time" && grid ? studiosFreeAt(grid, minute).length : 0;
+                  // Booking by date: which studios are free for the whole length from this time, by name (the owners'
+                  // requests of 2026-12-08, question 186: "9:00 AM — Dayglow, Paris"), in the studios' order.
+                  const free = mode === "time" && grid ? studiosFreeAt(grid, minute) : [];
+                  const freeNames = studios.filter((studio) => free.includes(studio.id)).map((studio) => shortStudioName(studio.name));
                   // A heading where a new part of the day begins, on a day long enough to need them.
                   const part = partOfDay(minute);
                   const heading = timesInParts && (at === 0 || partOfDay(times[at - 1]) !== part);
@@ -141,11 +152,7 @@ export function TimesPanel({
                       }}
                     >
                       {minutesToLabel(minute)}
-                      {mode === "time" && (
-                        <small>
-                          {freeCount} {freeCount === 1 ? "studio" : "studios"} free
-                        </small>
-                      )}
+                      {mode === "time" && <small className="time-slot-studios">{freeNames.join(", ")}</small>}
                     </button>
                     </Fragment>
                   );

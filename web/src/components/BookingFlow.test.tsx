@@ -1003,9 +1003,10 @@ describe("time-first flow", () => {
     await next();
 
     const nine = await screen.findByRole("button", { name: /^9:00 AM/ });
-    expect(nine.textContent).toBe("9:00 AM2 studios free"); // Blanche could not be cleaned before its 10:00 booking
-    expect(screen.getByRole("button", { name: /^10:00 AM/ }).textContent).toBe("10:00 AM2 studios free");
-    expect(screen.getByRole("button", { name: /^1:00 PM/ }).textContent).toBe("1:00 PM3 studios free");
+    // The free studios by name, free for the whole length (question 186).
+    expect(nine.textContent).toBe("9:00 AMDayglow, Paris"); // Blanche could not be cleaned before its 10:00 booking
+    expect(screen.getByRole("button", { name: /^10:00 AM/ }).textContent).toBe("10:00 AMDayglow, Paris");
+    expect(screen.getByRole("button", { name: /^1:00 PM/ }).textContent).toBe("1:00 PMBlanche, Dayglow, Paris");
     await pickTime("10:00 AM");
     await next();
 
@@ -1040,8 +1041,8 @@ describe("time-first flow", () => {
     await pickDuration("1 hr");
     await next();
     await screen.findByRole("button", { name: /^3:00 PM/ });
-    const times = screen.getAllByRole("button").map((b) => b.textContent).filter((t) => /studio/.test(t ?? ""));
-    expect(times).toEqual(["3:00 PM1 studio free", "4:00 PM1 studio free", "5:00 PM1 studio free", "6:00 PM1 studio free"]);
+    const times = within(screen.getByRole("group", { name: "Start times" })).getAllByRole("button").map((b) => b.textContent);
+    expect(times).toEqual(["3:00 PMParis", "4:00 PMParis", "5:00 PMParis", "6:00 PMParis"]);
   });
 
   it("counts only studios that offer the chosen duration", async () => {
@@ -1049,8 +1050,10 @@ describe("time-first flow", () => {
     await user.click(screen.getByRole("radio", { name: /I want to choose the date first/ }));
     pickDate(WED);
     await pickDuration("10 hr"); // only Blanche has a 10-hour price
+    // The same month calendar as when booking by studio (question 185), on the page.
+    expect(screen.getByRole("button", { name: "Following month" })).toBeTruthy();
     await next();
-    expect((await screen.findByRole("button", { name: /^9:00 AM/ })).textContent).toBe("9:00 AM1 studio free");
+    expect((await screen.findByRole("button", { name: /^9:00 AM/ })).textContent).toBe("9:00 AMBlanche");
     await pickTime("9:00 AM");
     await next();
     expect((studioBox("Studio Blanche") as HTMLInputElement).disabled).toBe(false);
@@ -1245,14 +1248,14 @@ describe("bundles with prices of their own, and the lengths between (the owner's
     expect(posted[0]).toMatchObject({ studioIds: [B, P], durationMinutes: 60, expectedTotalCents: 14000 });
   });
 
-  it("shows 1, 2, 3, 4 and 6 hours, and the rest behind More (the owner, 2026-11-25)", async () => {
+  it("shows 1, 1.5, 2 and 3 hours, and the rest behind More Durations (the owners, 2026-12-08)", async () => {
     render(<BookingFlow catalog={{ ...withBundle, rules: rulesWithBetween(catalog.rules, 30), bundlePrices: bundlePricesWithBetween(bundlePrices, 60) }} navigate={nav.push} />);
     await user.click(studioBox("Studio Blanche"));
     await next();
     pickDate(WED);
     const labels = () => screen.getAllByRole("button", { name: / hr$/ }).map((button) => button.textContent);
-    expect(labels()).toEqual(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
-    const more = screen.getByRole("button", { name: "More" });
+    expect(labels()).toEqual(["1 hr", "1.5 hr", "2 hr", "3 hr"]);
+    const more = screen.getByRole("button", { name: "More Durations" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     await user.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
@@ -1265,10 +1268,10 @@ describe("bundles with prices of their own, and the lengths between (the owner's
     await pickDuration("2.5 hr");
     expect(screen.getByText("Estimated total").nextElementSibling?.textContent).toBe("$210");
     expect(screen.getByText("Studio Blanche, 2.5 hours (weekday)")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^(More|Fewer)$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(More|Fewer) Durations$/ })).toBeNull();
     await pickDuration("2 hr");
-    await user.click(screen.getByRole("button", { name: "Fewer" }));
-    expect(labels()).toEqual(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
+    await user.click(screen.getByRole("button", { name: "Fewer Durations" }));
+    expect(labels()).toEqual(["1 hr", "1.5 hr", "2 hr", "3 hr"]);
   });
 
   it("adds the owners' sales tax as a line of its own, and sends the total with it (the owner, 2026-11-20)", async () => {

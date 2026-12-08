@@ -2,7 +2,7 @@ import type { DbLike } from "@/db/client";
 import { sessionsOf, type Service } from "@/lib/domain/services";
 import { dayTypeFor, studioCombinationError } from "@/lib/catalog-view";
 import { combinedStarts, type StudioDay } from "@/lib/domain/availability";
-import { unpriced } from "@/lib/domain/pricing";
+import { findPrice, unpriced } from "@/lib/domain/pricing";
 import { isIsoDate, type IsoDate } from "@/lib/domain/time";
 import { loadDaysAvailability, type DayAvailability } from "./availability";
 import { type Catalog } from "./catalog";
@@ -24,6 +24,12 @@ export interface MonthFitsInput {
   photography: boolean;
   /** Whose session, for a session (question 69). */
   service?: Service;
+  /**
+   * Booking by date (the owners' requests of 2026-12-08, question 185): no studio is chosen yet, and a day counts when
+   * any studio priced for the length on that day, alone or in a bundle, has a start time free for the whole of it: the
+   * studios the times of that flow list (`pricedStudioIds` in BookingFlow.tsx). `studioIds` is then ignored.
+   */
+  anyStudio?: boolean;
 }
 
 export type MonthFitsResult = { ok: true; month: string; days: Record<IsoDate, boolean> } | { ok: false; message: string };
@@ -42,6 +48,7 @@ export function datesOfMonth(month: string): IsoDate[] {
 export async function loadMonthFits(db: DbLike, catalog: Catalog, input: MonthFitsInput, now: Date): Promise<MonthFitsResult> {
   const dates = datesOfMonth(input.month);
   if (dates.length === 0) return { ok: false, message: "Choose a month." };
+  if (input.anyStudio && !input.photography) return loadAnyStudioFits(db, catalog, dates, input, now);
   const ids = [...new Set(input.studioIds)];
   if (ids.length === 0 || !ids.every((id) => catalog.studios.some((studio) => studio.id === id))) return { ok: false, message: "Choose a studio." };
   if (studioCombinationError(catalog.studios, ids)) return { ok: false, message: studioCombinationError(catalog.studios, ids)! };
@@ -72,4 +79,24 @@ export async function loadMonthFits(db: DbLike, catalog: Catalog, input: MonthFi
     );
   };
   return { ok: true, month: input.month, days: Object.fromEntries(dates.map((date) => [date, fits(loaded.get(date))])) };
+}
+
+/** The days on which some studio can be booked for this length: booking by date (`anyStudio`). */
+async function loadAnyStudioFits(db: DbLike, catalog: Catalog, dates: IsoDate[], input: MonthFitsInput, now: Date): Promise<MonthFitsResult> {
+  if (!Number.isInteger(input.durationMinutes) || input.durationMinutes <= 0) return { ok: false, message: "Choose a length." };
+  const minutes = input.durationMinutes;
+  const inBundle = (studioId: string) => catalog.bundlePrices.some((price) => price.durationMinutes === minutes && price.studioIds.includes(studioId));
+  const pricedOn = (date: IsoDate) => catalog.studios.filter((studio) => findPrice(studio.id, dayTypeFor(catalog, date), minutes, catalog.rules) !== null || inBundle(studio.id)).map((studio) => studio.id);
+  const priced = dates.filter((date) => pricedOn(date).length > 0);
+  const loaded = await loadDaysAvailability(db, catalog, priced, now, { withPhotographer: false });
+  const fits = (date: IsoDate): boolean => {
+    const day = loaded.get(date);
+    if (!day || day.problem) return false;
+    const options = { durationMinutes: minutes, incrementMinutes: catalog.settings.slotIncrementMinutes, earliestStartMinute: day.earliestStartMinute };
+    return pricedOn(date).some((id) => {
+      const studio = day.days.find((one) => one.studioId === id);
+      return studio !== undefined && combinedStarts([studio], options).length > 0;
+    });
+  };
+  return { ok: true, month: input.month, days: Object.fromEntries(dates.map((date) => [date, fits(date)])) };
 }

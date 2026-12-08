@@ -685,20 +685,13 @@ function equipment(): BuiltInPage {
     content: {
       meta: metaOf("equipment"),
       blocks: [
+        // One title, no small headings over the equipment, and no section of the add-ons: extra guests and pet fees are
+        // on Rates and in booking (the owners, 2026-12-08, NEW 4; migration 0110 does the same to a stored page).
         b("Banner", {
-          eyebrow: "Included and Extra",
           title: "Equipment & Add-ons",
           text: "What comes with every studio rental, the equipment you can reserve, and the props and extras you can add when you book.",
         }),
-        b("Section", {
-          background: "page",
-          content: [b("Heading", { eyebrow: "Included and Reserved", text: "Lighting & Equipment", line: true }), b("EquipmentList")],
-        }),
-        b("Section", {
-          background: "card",
-          when: "add-ons",
-          content: [b("Heading", { eyebrow: "Extras", text: "Additional Props & Accessories", line: true }), b("AddonCards", { bookLabel: "Book Now" })],
-        }),
+        b("Section", { background: "page", content: [b("EquipmentList")] }),
       ],
     },
   };

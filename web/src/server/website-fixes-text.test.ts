@@ -22,7 +22,13 @@ describe("the Website Fixes' menu and words", () => {
   };
   const hrefs = (links: { href: string }[]) => links.map((link) => link.href);
   /** The menu the site starts with, without the Equipment & Add-ons link that migration 0099 adds after this one. */
-  const menuThen = DEFAULT_FRAME.menu.map((item) => ({ ...item, children: item.children.filter((link) => link.href !== "/equipment") }));
+  // As it was before migrations 0099 (Equipment & Add-ons under Info) and 0106 (Photography out of Info).
+  const menuThen = DEFAULT_FRAME.menu
+    .filter((item) => item.href !== "/services")
+    .map((item) => ({
+      ...item,
+      children: item.children.filter((link) => link.href !== "/equipment").flatMap((link) => (link.href === "/faq" ? [link, { label: "Photography", href: "/services" }] : [link])),
+    }));
 
   /** The frame as migration 0093 left it: Styled Setups and Rates under Info. */
   const before: SiteFrame = {

@@ -563,7 +563,7 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
             membershipCents: spendsMinutes ? price.membershipCents : 0,
             // The tax and the rule it was worked out by, which stays with the booking (`taxRuleOf`).
             taxCents: price.taxCents,
-            ...(price.taxBasisPoints > 0 ? { taxBasisPoints: price.taxBasisPoints, taxStudio: taxRule.studio, taxAddons: taxRule.addons } : {}),
+            ...(price.taxBasisPoints > 0 ? { taxBasisPoints: price.taxBasisPoints, taxStudio: taxRule.studio, taxAddons: taxRule.addons, taxPets: taxRule.pets } : {}),
             // The kind of day it is priced as, which a move by the studio compares the new day with (follow-up 5).
             pricedAs: day.dayType,
             // The sale it was sold under, and what that took off: both stay with the booking.

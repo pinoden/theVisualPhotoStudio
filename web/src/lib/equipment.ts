@@ -20,7 +20,8 @@ export function isEquipmentCategory(value: unknown): value is EquipmentCategory 
 
 /** The headings clients see, on the booking page and the Equipment & Add-ons page. */
 export const CATEGORY_HEADINGS: Record<EquipmentCategory, string> = {
-  included: "Included with Your Rental",
+  // The owners, 2026-12-08 (NEW 1): "Rename the section to \"Lighting Included with Your Booking.\""
+  included: "Lighting Included with Your Booking",
   complimentary: "Complimentary Equipment",
   premium: "Premium Equipment",
 };

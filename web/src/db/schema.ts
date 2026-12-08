@@ -625,6 +625,8 @@ export const bookings = pgTable(
     taxBasisPoints: integer("tax_basis_points").notNull().default(0),
     taxStudio: boolean("tax_studio").notNull().default(false),
     taxAddons: boolean("tax_addons").notNull().default(false),
+    /** Whether a pet fee was taxed with the add-ons: true for a booking made before pet fees went untaxed (2026-12-08). */
+    taxPets: boolean("tax_pets").notNull().default(true),
     /**
      * The kind of day the booking is priced as: its day's kind when it was made, or the new day's when a move priced it
      * again (follow-up 5). A move compares the new day with this, not with what the owners make the old day later (a
@@ -1338,6 +1340,12 @@ export const media = pgTable(
     alt: text("alt").notNull().default(""),
     /** Shown under the picture in a gallery. */
     caption: text("caption").notNull().default(""),
+    /**
+     * How it fills a card of one shape (the equipment, the add-ons, the props): "fit" shows all of it, on a plain
+     * ground; "fill" crops it to the card, keeping `focus` in view (the owners, 2026-12-08, NEW 5; "Fit" to start).
+     */
+    fit: text("fit", { enum: ["fit", "fill"] }).notNull().default("fit"),
+    focus: text("focus", { enum: ["center", "top", "bottom", "left", "right"] }).notNull().default("center"),
     uploadedBy: text("uploaded_by").notNull(),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),

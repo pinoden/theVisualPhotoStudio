@@ -504,7 +504,7 @@ export async function confirmAndGetRef(page: Page, buttonName: RegExp | string):
 export async function pickLength(page: Page, label: string): Promise<void> {
   const button = page.getByRole("button", { name: label, exact: true });
   await expect(page.locator(".duration-btn").first()).toBeVisible();
-  if (!(await button.isVisible())) await page.getByRole("button", { name: "More", exact: true }).click();
+  if (!(await button.isVisible())) await page.getByRole("button", { name: "More Durations", exact: true }).click();
   await button.click();
 }
 

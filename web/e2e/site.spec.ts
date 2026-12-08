@@ -528,9 +528,11 @@ test("starting from the time shows which studios are free, and books one", async
   await byLabel(page, "Date").fill(NEAR);
   await page.getByRole("button", { name: "1 hr", exact: true }).click();
 
-  // Dayglow and Paris are booked at 10:00, so only Blanche is free then.
-  await expect(page.getByRole("button", { name: /^10:00 AM/ })).toContainText("1 studio free");
-  await expect(page.getByRole("button", { name: /^2:00 PM/ })).toContainText("3 studios free");
+  // The same month calendar as when booking by studio (question 185), with the day typed chosen in it.
+  await expect(page.locator(".month-cal-grid [aria-pressed=true]")).toBeVisible();
+  // Dayglow and Paris are booked at 10:00, so only Blanche is free then: the free studios by name (question 186).
+  await expect(page.getByRole("button", { name: /^10:00 AM/ })).toHaveText(/^10:00 AM\s*Blanche$/);
+  await expect(page.getByRole("button", { name: /^2:00 PM/ })).toHaveText(/^2:00 PM\s*Blanche, Dayglow, Paris$/);
   await shot(page, "07-times-time-first");
   await page.getByRole("button", { name: /^10:00 AM/ }).click();
   await next(page);
@@ -1449,11 +1451,11 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await byLabel(page, "Date").fill(FAR);
   await expect(totalRow(page)).toContainText("$230");
   await expect(byText(page, "Studio Dayglow + Studio Paris, 2 hours")).toBeVisible();
-  // 1, 2, 3, 4 and 6 hours ("remove 5 hours so 1, 2, 3, 4, 6 more"); two and a half hours is behind More, at the price between two hours ($230) and three
+  // 1, 1.5, 2 and 3 hours (the owners, 2026-12-08); two and a half hours is behind More Durations, at the price between two hours ($230) and three
   // ($320). Ten hours goes on from five ($490) as four to five rose: $90 an hour.
-  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "2 hr", "3 hr", "4 hr", "6 hr"]);
+  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr"]);
   await expect(page.getByRole("button", { name: "2.5 hr", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "More Durations", exact: true }).click();
   // Every length in order, the shortest first (the owner, 2026-11-29: "the list of options should be ordered"): 1 to 10 hours, every half hour.
   await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(Array.from({ length: 19 }, (_, i) => `${1 + i / 2} hr`));
   await page.getByRole("button", { name: "10 hr", exact: true }).click();
@@ -1485,13 +1487,14 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await page.goto("/rates");
   await expect(page.getByRole("region", { name: "Paris + Dayglow" }).getByRole("row", { name: /^6 hours/ })).toContainText("$560");
   await expect(byText(page, /^Need a different length\?/)).toHaveCount(0);
-  // Only the seven listed lengths now: an hour and a half and five hours behind More.
+  // Only the seven listed lengths now: four, five and six hours behind More Durations.
   await page.goto("/book?studio=dayglow,paris");
   await next(page);
+  // Six hours is not among those shown first (1, 1.5, 2 and 3 hours: question 187 in ProjectLibrary.md, the owners' requests of 2026-12-08).
+  await page.getByRole("button", { name: "More Durations", exact: true }).click();
+  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr", "4 hr", "5 hr", "6 hr"]);
   await page.getByRole("button", { name: "6 hr", exact: true }).click();
   await expect(totalRow(page)).toContainText("$560");
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.locator(".duration-grid .duration-btn:not(.duration-more)")).toHaveText(["1 hr", "1.5 hr", "2 hr", "3 hr", "4 hr", "5 hr", "6 hr"]);
 
   // Back as it was, for the tests that follow: the owner's list, and every half hour up to 10 hours.
   await page.goto("/admin/prices");
@@ -1502,7 +1505,7 @@ test("the bundles have prices of their own, the same every day, which the owner 
   await requestsSettled(page);
   await byLabel(page, "Other lengths").selectOption({ label: "Allowed, in half hours" });
   await expect(byLabel(page, "Longest booking")).toHaveValue("600");
-  await expect(byLabel(page, "Shown before “More” (hours)")).toHaveValue("1, 2, 3, 4, 6");
+  await expect(byLabel(page, "Shown before “More” (hours)")).toHaveValue("1, 1.5, 2, 3");
   await page.locator("form", { has: page.getByLabel("Other lengths") }).getByRole("button", { name: "Save", exact: true }).click();
   await expect(byText(page, "The lengths that can be booked are saved.")).toBeVisible();
 });
@@ -2933,6 +2936,13 @@ test("a client without a photographer books a session, and the photographer cann
   await expect(callout).toContainText(
     "No problem! You can book a professional photoshoot with our in-house photographer, including studio rental.",
   );
+  // On a computer it stands to the right of the steps and stays in view while the page scrolls (question 182).
+  await expect(callout).toBeInViewport();
+  const steps = (await page.locator(".wizard-container").first().boundingBox())!;
+  expect((await callout.boundingBox())!.x, "the callout beside the steps").toBeGreaterThan(steps.x + steps.width);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await expect(callout).toBeInViewport({ ratio: 1 });
   await callout.getByRole("link", { name: "Book a Photographer" }).click();
   await expect(page.getByRole("heading", { name: "Book a Photographer" })).toBeVisible();
 
@@ -3366,13 +3376,13 @@ test("the owners list their equipment beside the paid add-ons, a client reserves
   await page.goto("/");
   await openMenuDropdown(page, "Info");
   await followLink(page, page.locator(".site-nav").getByRole("link", { name: "Equipment & Add-ons" }));
-  await expect(page.getByRole("heading", { name: "Lighting & Equipment" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Included with Your Rental" })).toBeVisible();
-  await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("$12 per appointment");
+  // In the owners' four sections (their requests of 2026-12-08, question 180 in ProjectLibrary.md): the lighting kit
+  // that comes with a booking first, then each heading, premium and complimentary together.
+  await expect(page.getByRole("heading", { name: "Lighting Included with Your Booking" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lighting Modifiers" })).toBeVisible();
+  await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("$12 / appointment");
   await expect(page.locator(".equipment-card", { hasText: "Beauty dish" })).toContainText("Godox BD-II");
   await expect(page.locator(".equipment-card", { hasText: "Octagonal" })).toContainText("Complimentary");
-  await expect(page.getByRole("heading", { name: "Additional Props & Accessories" })).toBeVisible();
-  await expect(page.locator(".addon-cards .equipment-card", { hasText: "Extra guest" })).toContainText("$");
 
   // Item 3: an extra guest added to her appointment from the calendar's pop-up, on an iPad held upright.
   await page.setViewportSize({ width: 820, height: 1180 });
@@ -3462,10 +3472,10 @@ test("a client reserves equipment from their booking's page after booking, pays 
   await byLabel(section, "Amaran 150c").selectOption("1");
   await section.getByRole("button", { name: "Save equipment" }).click();
   await expect(byText(section, /^Your equipment is saved\. The price is \$15 more\./)).toBeVisible();
-  await expect(section).toContainText("Reserved for this appointment: 35″ Octagonal Softbox, Amaran 150c.");
+  await expect(section).toContainText("Reserved for this appointment: Amaran 150c, 35″ Octagonal Softbox.");
   const told = await latestEmail(page, "owner_equipment_changed", OWNER);
   expect(told.subject).toBe(`Equipment changed: ${ref}`);
-  expect(told.body).toContain("Now: 35″ Octagonal Softbox, Amaran 150c ($15)");
+  expect(told.body).toContain("Now: Amaran 150c ($15), 35″ Octagonal Softbox");
 
   // Paid on the card processor's page (the pretend one here), and the page then owes nothing.
   await page.getByRole("button", { name: /^Pay \$[\d.,]+ now by card$/ }).click();

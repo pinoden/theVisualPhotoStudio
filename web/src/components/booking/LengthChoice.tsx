@@ -84,7 +84,7 @@ export function LengthChoice({
         ))}
         {more.length > 0 && !moreChosen && (
           <button type="button" className="duration-btn duration-more" aria-expanded={moreOpen} onClick={() => onMore(!moreOpen)}>
-            {moreOpen ? "Fewer" : "More"}
+            {moreOpen ? "Fewer Durations" : "More Durations"}
           </button>
         )}
         {durations.length === 0 && <p style={{ fontSize: ".85rem" }}>No durations are offered for this selection.</p>}
