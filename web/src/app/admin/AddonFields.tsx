@@ -9,7 +9,7 @@ import type { CatalogStudio } from "@/server/catalog";
  * piece of equipment (Admin → Equipment): its category, brand and model, dimensions and heading on the website, and no
  * "What it is for".
  */
-export function AddonFields({ id, addon, studios, prop = false, equipment = false }: { id: string; addon?: AdminAddon; studios: CatalogStudio[]; prop?: boolean; equipment?: boolean }) {
+export function AddonFields({ id, addon, studios, equipment = false }: { id: string; addon?: AdminAddon; studios: CatalogStudio[]; equipment?: boolean }) {
   return (
     <>
       {equipment && (
@@ -129,8 +129,7 @@ export function AddonFields({ id, addon, studios, prop = false, equipment = fals
             max={100}
             step={1}
             className="form-control stock-input"
-            defaultValue={addon?.stock ?? (prop || equipment ? 1 : "")}
-            required={prop}
+            defaultValue={addon?.stock ?? (equipment ? 1 : "")}
             aria-describedby={`addon-${id}-stock-hint`}
           />
         </div>
@@ -138,8 +137,6 @@ export function AddonFields({ id, addon, studios, prop = false, equipment = fals
       <p className="avail-hint addon-stock-hint" id={`addon-${id}-stock-hint`}>
         {equipment
           ? "Bookings at the same time, in any studio, share them, with the turnaround between them (Settings). Not counted for included equipment."
-          : prop
-          ? "Bookings at the same time share them. Once all are reserved, no one else can add it."
           : "For a limited prop, such as one pair of angel wings: bookings at the same time share them. Leave empty for no limit."}
       </p>
       <div className="admin-form-row">

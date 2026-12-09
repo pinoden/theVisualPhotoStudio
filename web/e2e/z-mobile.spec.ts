@@ -445,7 +445,7 @@ for (const [index, size] of BOOKING_SIZES.entries()) {
 test("the booking summary keeps its words and amounts whole on the smallest phone, however long it is", async ({ page }) => {
   // An add-on with a name of one long word and a web address in its description: words longer than a phone's line.
   // It stays, so every booking and account after this one is measured with it too.
-  await signIn(page, OWNER, "/admin/addons");
+  await signIn(page, OWNER, "/admin/equipment");
   await onScreen(page.locator("#addon-new-name")).fill(LONG_ADDON);
   await onScreen(page.locator("#addon-new-price")).fill("10");
   await onScreen(page.locator("#addon-new-description")).fill("Choose yours first at https://www.thevisualsphotostudio.com/backdropcolours");
@@ -814,7 +814,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
     "/staff",
     "/admin/staff",
     "/admin/prices",
-    "/admin/addons",
+    "/admin/equipment",
     "/admin/studios",
     "/admin/hours",
     "/admin/availability",
@@ -848,7 +848,7 @@ test("the admin fits a phone: the calendar in its three views, an appointment, a
     "/admin",
     "/admin/bookings",
     "/admin/prices",
-    "/admin/addons",
+    "/admin/equipment",
     "/admin/studios",
     "/admin/hours",
     "/admin/availability",

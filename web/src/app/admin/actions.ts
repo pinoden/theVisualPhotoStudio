@@ -834,19 +834,16 @@ export async function moveStudioPhotoLaterAction(formData: FormData): Promise<vo
 }
 
 export async function saveAddonAction(formData: FormData): Promise<void> {
-  // Under Add-ons, or a prop under Props & Resources (the owner, 2026-11-28: "admin should be able to add
-  // items with description and images there"), which comes back to its own page and always has a number.
-  const asked = text(formData, "back");
-  const back = asked === "/admin/props" || asked === "/admin/equipment" ? asked : "/admin/addons";
-  // A piece of equipment (Admin → Equipment, questions 155 and 156) has a category and no "What it is for".
-  const equipment = back === "/admin/equipment";
+  // Everything is on Admin → Equipment & Add-ons (question 169). A piece of equipment (questions 155 and 156) has a
+  // category and no "What it is for"; another add-on (extra guests, a pet, a prop) has "What it is for" and no category.
+  const back = "/admin/equipment";
+  const equipment = formData.has("category");
   await requireOwner(back);
   const priceCents = dollarsToCents(text(formData, "price") || (equipment ? "0" : ""));
   const kind = equipment ? "other" : text(formData, "kind");
   if (priceCents === null) failed(back, "Enter the price as an amount, for example 40 or 40.50.");
   if (priceCents > PRICE_MAX_CENTS) failed(back, `A price can be at most ${formatCents(PRICE_MAX_CENTS)}.`);
   if (!isAddonKind(kind)) failed(back, "Choose what the add-on is for.");
-  if (back === "/admin/props" && text(formData, "stock") === "") failed(back, "Give how many there are: a prop is a thing in a limited number.");
   const category = text(formData, "category");
   if (equipment && !isEquipmentCategory(category)) failed(back, "Choose the equipment's category.");
   const addonId = text(formData, "addonId") || null;
@@ -865,26 +862,18 @@ export async function saveAddonAction(formData: FormData): Promise<void> {
   });
   if (!result.ok) failed(back, result.message);
   updateTag(CATALOG_TAG);
-  if (equipment) {
-    const notice = addonId ? "Saved." : "Added. Choose its picture below.";
-    redirect(`/admin/equipment?notice=${encodeURIComponent(notice)}#item-${result.slug}`);
-  }
-  if (back === "/admin/props") {
-    const notice = addonId ? "Prop saved." : "Prop added. Choose its picture below.";
-    redirect(`/admin/props?notice=${encodeURIComponent(notice)}#prop-${result.slug}`);
-  }
-  done("/admin/addons", addonId ? "Add-on saved." : "Add-on added.");
+  const notice = equipment ? (addonId ? "Saved." : "Added. Choose its picture below.") : addonId ? "Add-on saved." : "Add-on added. Choose its picture below.";
+  redirect(`${back}?notice=${encodeURIComponent(notice)}#item-${result.slug}`);
 }
 
 async function offerAddon(formData: FormData, active: boolean): Promise<void> {
-  const back = text(formData, "back") === "/admin/equipment" ? "/admin/equipment" : "/admin/addons";
+  const back = "/admin/equipment";
   await requireOwner(back);
   if (!(await setAddonActive(await getDb(), text(formData, "addonId"), active))) {
     failed(back, "Unknown add-on.");
   }
   updateTag(CATALOG_TAG);
-  const what = back === "/admin/equipment" ? "It" : "The add-on";
-  done(back, active ? `${what} is offered again.` : `${what} is no longer offered. Bookings that already have it keep it.`);
+  done(back, active ? "It is offered again." : "It is no longer offered. Bookings that already have it keep it.");
 }
 
 // Two actions rather than one with a named button: a button whose formAction is a function cannot carry a name.

@@ -24,6 +24,15 @@ const nextConfig: NextConfig = {
       { source: "/:path*", has: [{ type: "host", value: "(?<host>.*)\\.vercel\\.app" }], headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     ];
   },
+  async redirects() {
+    // Add-ons and Props & Resources were pages of their own until every add-on and the equipment were kept in one
+    // section (question 169): Admin → Equipment & Add-ons. A redirect here, not in a page: a page that only redirects
+    // cannot be checked for an instant first view (cacheComponents).
+    return [
+      { source: "/admin/addons", destination: "/admin/equipment#category-other", permanent: false },
+      { source: "/admin/props", destination: "/admin/equipment#category-other", permanent: false },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // Database drivers load native/WASM files at runtime and must not be bundled.

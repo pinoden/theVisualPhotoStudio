@@ -1574,6 +1574,11 @@ button { font-family: inherit; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
 .prop-card .detail-list { margin: 0; }
+/* A long name in a card's buttons goes to a line of its own, and is broken only when it is longer than the button
+   (the admin's buttons otherwise break a word anywhere: a name of one long word, on Equipment & Add-ons). */
+.admin-main .prop-card :is(.btn, h3, summary) { overflow-wrap: break-word; }
+/* Its buttons in a row: each no wider than the card, so that the word is broken there rather than run past it. */
+.equipment-admin-actions > * { min-width: 0; max-width: 100%; }
 .prop-card h4 { margin: 1.5rem 0 .75rem; padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
 .addon-stock-hint { margin: -.5rem 0 1rem; }
 .stock-input { width: 6.5rem; }

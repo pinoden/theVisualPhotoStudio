@@ -159,7 +159,7 @@ async function BookingDetails({ params, searchParams }: Pick<PageProps<"/booking
         </div>
       )}
 
-      {upcoming && <ReserveEquipment bookingRef={booking.ref} token={token} equipment={equipment} dueCents={booking.dueCents} />}
+      {upcoming && <ReserveEquipment bookingRef={booking.ref} token={token} equipment={equipment} dueCents={booking.dueCents} customer={{ name: booking.customerName, email: booking.customerEmail }} />}
 
       <ManageBooking bookingRef={booking.ref} token={token} choices={choices} waiting={waiting} contact={studioContact(frame)} />
 

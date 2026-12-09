@@ -89,8 +89,10 @@ export async function rescheduleBookingAction(_previous: ManageState, formData: 
 }
 
 export interface EquipmentState {
-  status: "idle" | "saved" | "error";
+  /** `pay`: the change is paid by card first (`payCents`), and nothing was changed yet. */
+  status: "idle" | "saved" | "error" | "pay";
   message: string;
+  payCents?: number;
 }
 
 /**
@@ -105,8 +107,11 @@ export async function reserveEquipmentAction(_previous: EquipmentState, formData
     if (!name.startsWith("qty-") || typeof value !== "string") continue;
     wanted.push({ addonId: name.slice(4), quantity: Number(value) });
   }
-  const result = await reserveClientEquipment(await getDb(), String(formData.get("ref") ?? ""), actor, wanted, await payLinkDeps());
-  if (!result.ok) return { status: "error", message: result.message };
+  // With the card that pays it (question 171): its token, and the amount the client was shown.
+  const cardToken = formData.get("cardToken");
+  const card = typeof cardToken === "string" && cardToken ? { token: cardToken, expectCents: Number(formData.get("expectCents")) } : undefined;
+  const result = await reserveClientEquipment(await getDb(), String(formData.get("ref") ?? ""), actor, wanted, await payLinkDeps(), card);
+  if (!result.ok) return result.payCents ? { status: "pay", message: result.message, payCents: result.payCents } : { status: "error", message: result.message };
   flushEmailsSoon();
   refresh();
   return { status: "saved", message: result.message };

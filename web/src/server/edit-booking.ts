@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { worksInAdmin } from "@/lib/abilities";
-import { bookingAddons, bookings, promoCodes, studioHolds } from "@/db/schema";
+import { bookingAddons, bookings, payments, promoCodes, studioHolds } from "@/db/schema";
 import { PG_EXCLUSION_VIOLATION, pgErrorCode, together, type Db, type DbLike } from "@/db/client";
 import { dayTypeFor, extraGuestsFor, studioCombinationError } from "@/lib/catalog-view";
 import { isStartFree } from "@/lib/domain/availability";
@@ -53,8 +53,33 @@ export type EditResult =
       owedCents: number;
       creditLeftCents: number;
       codeBack: { code: string; cents: number } | null;
+      /**
+       * With a card (`CardStep`): what this change makes the booking owe, which the card pays. With `quoteOnly`, nothing
+       * was changed and this is what it would be; otherwise it was reserved on the card (`reserved`), to be taken now.
+       */
+      cardCents: number;
+      quoted?: true;
+      reserved?: { paymentId: string; providerPaymentId: string; amountCents: number };
     }
   | { ok: false; message: string };
+
+/**
+ * A change paid by card in the same step (question 171, the owners' answer of 2026-12-08: "Equipment should only be
+ * reserved once payment is received. Availability should be checked again before payment is completed."): what the
+ * change makes the booking owe is reserved on the client's card inside the change's transaction, after what it takes
+ * was checked free and locked, and the change is written only once the card has accepted it. The amount is taken right
+ * after (`takeReserved`), as at checkout. Nothing the card refuses is reserved.
+ */
+export interface CardStep {
+  /** Only work out what the change would cost by card: nothing is changed or charged. */
+  quoteOnly?: boolean;
+  /** What the client was shown they would pay: another amount refuses the change, and nothing is charged. */
+  expectCents?: number;
+  /** Reserve `amountCents` on the client's card. Not called when the change costs nothing more. */
+  reserve?: (amountCents: number) => Promise<{ ok: true; provider: string; providerPaymentId: string } | { ok: false; message: string }>;
+  /** Give back what `reserve` reserved, when the change could not be written after all. */
+  giveBack?: (providerPaymentId: string) => Promise<unknown>;
+}
 
 type BookingRow = typeof bookings.$inferSelect;
 
@@ -91,12 +116,12 @@ export interface Editor {
 }
 
 /** Only a booking's add-ons, by `editor`: its studios and length as they are. */
-export async function changeAddonsAs(db: Db, editor: Editor, ref: string, addons: EditInput["addons"], now: Date, notice?: OwnerNotice): Promise<EditResult> {
+export async function changeAddonsAs(db: Db, editor: Editor, ref: string, addons: EditInput["addons"], now: Date, notice?: OwnerNotice, card?: CardStep): Promise<EditResult> {
   if (!isBookingRef(ref)) return refuse("Booking not found.");
   const [found] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
   if (!found) return refuse("Booking not found.");
   const held = await db.select({ studioId: studioHolds.studioId }).from(studioHolds).where(eq(studioHolds.bookingId, found.id));
-  return applyEdit(db, editor, ref, { studioIds: [...new Set(held.map((hold) => hold.studioId))], durationMinutes: found.durationMinutes, addons }, now, notice);
+  return applyEdit(db, editor, ref, { studioIds: [...new Set(held.map((hold) => hold.studioId))], durationMinutes: found.durationMinutes, addons }, now, notice, card);
 }
 
 export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: EditInput, now: Date, notice?: OwnerNotice): Promise<EditResult> {
@@ -104,7 +129,7 @@ export async function editBooking(db: Db, viewer: AuthUser, ref: string, input: 
   return applyEdit(db, { email: viewer.email, mode: "owner" }, ref, input, now, notice);
 }
 
-async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, now: Date, notice?: OwnerNotice): Promise<EditResult> {
+async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, now: Date, notice?: OwnerNotice, card?: CardStep): Promise<EditResult> {
   const addonsOnly = editor.mode !== "owner";
   if (!isBookingRef(ref)) return refuse("Booking not found.");
   const [found] = await db.select().from(bookings).where(eq(bookings.ref, ref)).limit(1);
@@ -238,6 +263,18 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
   const after = whatText(catalog, studioIds, minutes, priced.addonLines);
   const wasCents = totalBeforeCredit(found);
   const nowCents = totalBeforeCredit({ totalCents: priced.totalCents, creditAppliedCents, membershipCents: 0 });
+  /** What the change makes the booking owe beyond what it owed before: what a card pays. */
+  const cardCentsOf = async (on: DbLike, booking: BookingRow) =>
+    Math.max(0, (await owedCents(on, { id: booking.id, status: booking.status, totalCents: priced.totalCents }, now)) - (await owedCents(on, booking, now)));
+  const codeBackOut = codeBack ? { code: codeBack.code, cents: codeBack.cents } : null;
+  if (card?.quoteOnly) {
+    const propProblem = await propsProblem(db, wanted, found.startAt, endAt, found.id);
+    if (propProblem) return refuse(propProblem);
+    const money = await moneyAfter(db, found, priced.totalCents, now);
+    return { ok: true, wasCents, nowCents, ...money, codeBack: codeBackOut, cardCents: await cardCentsOf(db, found), quoted: true };
+  }
+  let cardCents = 0;
+  let reserved: { paymentId: string; providerPaymentId: string; amountCents: number } | undefined;
 
   try {
     await db.transaction(async (tx) => {
@@ -252,6 +289,24 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
       const linkOpen = priced.totalCents < booking.totalCents ? await openLinkBlocks(tx, booking.id, "change the booking") : null;
       if (linkOpen) throw new EditRefused(editor.mode === "client" ? "A payment for this booking was started a moment ago. Please look at your booking again." : linkOpen);
       const creditBeforeCents = (await creditLeftCentsByBooking(tx, [booking])).get(booking.id) ?? 0;
+      // Paid by card: checked free and locked above, and what it costs reserved on the card before anything is written.
+      if (card) {
+        cardCents = await cardCentsOf(tx, booking);
+        if (card.expectCents !== undefined && card.expectCents !== cardCents) {
+          throw new EditRefused("The price of this change is different now, so nothing was charged. Please look at it again.");
+        }
+        if (cardCents > 0) {
+          if (!card.reserve) throw new EditRefused("This change is paid by card.");
+          const made = await card.reserve(cardCents);
+          if (!made.ok) throw new EditRefused(made.message);
+          reserved = { paymentId: "", providerPaymentId: made.providerPaymentId, amountCents: cardCents };
+          const [payment] = await tx
+            .insert(payments)
+            .values({ bookingId: booking.id, provider: made.provider, providerPaymentId: made.providerPaymentId, amountCents: cardCents, status: "authorized", createdAt: now })
+            .returning({ id: payments.id });
+          reserved.paymentId = payment.id;
+        }
+      }
 
       await tx
         .update(bookings)
@@ -327,12 +382,15 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
       await noticeRefundOwed(tx, booking, { beforeCents: creditBeforeCents, afterCents: money.creditLeftCents }, `${editor.mode === "client" ? "The client" : editor.email} changed booking ${booking.ref} from ${before} to ${after}.`, notice);
     });
   } catch (error) {
+    // Reserved on the card, but the change was not written: what was reserved goes back (the processor would give it
+    // back by itself in time).
+    if (reserved) await Promise.resolve(card?.giveBack?.(reserved.providerPaymentId)).catch(() => undefined);
     if (error instanceof EditRefused) return refuse(error.message);
     if (pgErrorCode(error) === PG_EXCLUSION_VIOLATION) return refuse("That time was just taken in one of the studios. Look again.");
     throw error;
   }
   const money = await moneyAfter(db, found, priced.totalCents, now);
-  return { ok: true, wasCents, nowCents, ...money, codeBack: codeBack ? { code: codeBack.code, cents: codeBack.cents } : null };
+  return { ok: true, wasCents, nowCents, ...money, codeBack: codeBackOut, cardCents, ...(reserved ? { reserved } : {}) };
 }
 
 class EditRefused extends Error {}
