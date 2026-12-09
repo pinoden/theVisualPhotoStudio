@@ -996,7 +996,7 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   await expect(byText(page, "Saved for every Studio Attendant.")).toBeVisible();
 });
 
-test("the calendar shows a day, a week and a month, one studio or all, and a booking is moved and made from it", async ({ page }) => {
+test("the calendar shows a day, a week and a month, one studio or all", async ({ page }) => {
   await signIn(page, THIRD_OWNER, `/admin/calendar?view=day&date=${NEAR}`);
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
 
@@ -1059,7 +1059,12 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await expect(page).toHaveURL(new RegExp(`date=${nextMonth}`));
   await page.getByRole("link", { name: "Today", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`date=${todayInStudio()}`));
+});
 
+// The calendar test was split in three (the test audit of 2026-11-30, item 4): each part starts on its own page, and
+// the next part reads what the one before did (Bob's hour moved to the afternoon).
+test("an appointment opens over the calendar: Book Another, a move inside the pop-up, and the owner's Edit", async ({ page }) => {
+  await signIn(page, THIRD_OWNER, `/admin/calendar?view=day&date=${NEAR}`);
   // Open Bob's appointment from the calendar and move it to the afternoon. The studio needs the change,
   // so it does not count as Bob's own reschedule.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
@@ -1134,7 +1139,10 @@ test("the calendar shows a day, a week and a month, one studio or all, and a boo
   await byLabel(page.getByRole("form", { name: "Edit booking" }), "Extra guest ($5 each)").fill("0");
   await page.getByRole("form", { name: "Edit booking" }).getByRole("button", { name: "Save changes" }).click();
   await expect(byText(page, /^Booking changed: \$\d+ instead of \$\d+\. The client has been emailed\.$/)).toBeVisible();
+});
 
+test("the owner books for a client from the calendar, at any time with an OK, takes cash, returns a pet fee, and books a bundle", async ({ page }) => {
+  await signIn(page, THIRD_OWNER, `/admin/calendar?view=day&date=${NEAR}`);
   // A booking made for a client, from the calendar, with their dog: no card, and the price is paid at the studio.
   await page.goto(`/admin/calendar?view=day&date=${NEAR}`);
   await expect(page.getByRole("link", { name: /Bob Brown/ })).toContainText("2:00 pm - 3:00 pm");
@@ -3122,7 +3130,13 @@ test("a client without a photographer books a session, and the photographer cann
     if (free) await expect(button).toBeEnabled();
     else await expect(button).toBeDisabled();
   }
+});
 
+// Content creation is a test of its own (the test audit of 2026-11-30, item 5): it only borrows the photographer's
+// first day off, set by the test before.
+test("the owners put a content creation session on sale, and a client books it on a day the photographer is off", async ({ page }) => {
+  const offFrom = addDays(PHOTO_DAY, 1);
+  await signIn(page, THIRD_OWNER, "/admin/content");
   // Content Creation (the owner's answer of 2026-11-23, question 69): nothing of it is offered until the owners put a
   // session on sale, under Admin → Content Creation.
   await page.goto("/book");
