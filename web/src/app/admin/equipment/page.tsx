@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { formatCents } from "@/lib/domain/pricing";
 import { studioToday } from "@/lib/domain/time";
 import { CATEGORY_HEADINGS, EQUIPMENT_CATEGORIES, type EquipmentCategory } from "@/lib/equipment";
+import { ADDON_KINDS, isAddonKind } from "@/lib/addon-kinds";
 import { listAddons, type AdminAddon } from "@/server/admin";
 import { loadCatalog } from "@/server/catalog";
 import { loadPictures } from "@/server/media";
@@ -25,7 +26,7 @@ import {
   setEquipmentPictureAction,
 } from "./actions";
 
-export const metadata: Metadata = { title: "Equipment", robots: { index: false } };
+export const metadata: Metadata = { title: "Equipment & Add-ons", robots: { index: false } };
 
 export default function EquipmentAdminPage(props: PageProps<"/admin/equipment">) {
   return (
@@ -38,9 +39,13 @@ export default function EquipmentAdminPage(props: PageProps<"/admin/equipment">)
 const ORDER: EquipmentCategory[] = ["included", "complimentary", "premium"];
 
 /**
- * Admin → Equipment (the owners' inventory of 2026-12-03, questions 155 and 156): every piece of equipment, by category,
- * with its details, picture, number, studio, days out for repairs, and the bookings that have it reserved. Equipment
- * is kept with the add-ons (`addons.category`), so it is booked, priced and shared as they are.
+ * Admin → Equipment & Add-ons (the owners' inventory of 2026-12-03, questions 155 and 156; one section for everything,
+ * question 169, the owners' answer of 2026-12-08: "Let's manage all equipment, props, extra guests, and other add-ons
+ * together in one section, with separate categories for easier organization"): every piece of equipment by its
+ * category, then the other add-ons (extra guests, pets, props and the rest), each with its details, picture, number,
+ * studio, days away, and the bookings that have it reserved. It was three pages: Equipment, Add-ons, and Props &
+ * Resources, whose addresses lead here. Equipment is kept with the add-ons (`addons.category`), so it is booked,
+ * priced and shared as they are.
  */
 async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "searchParams">) {
   await connection();
@@ -49,14 +54,18 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
   const now = new Date();
   const [catalog, all, reservations] = await Promise.all([loadCatalog(db), listAddons(db), upcomingReservations(db, now)]);
   const items = all.filter((addon) => addon.category !== null);
-  const pictures = await loadPictures(db, items.flatMap((item) => (item.mediaId ? [item.mediaId] : [])));
+  // Extra guests, pets, props and the rest: the add-ons that are not equipment.
+  const others = all.filter((addon) => addon.category === null);
+  const pictures = await loadPictures(db, all.flatMap((item) => (item.mediaId ? [item.mediaId] : [])));
   const today = studioToday(now);
   const studioName = (id: string | null) => (id ? (catalog.studios.find((studio) => studio.id === id)?.name ?? "A studio taken off") : "Shared by all studios");
 
   const card = (item: AdminAddon) => {
     const picture = item.mediaId ? pictures.get(item.mediaId) : undefined;
     const upcoming = reservations.get(item.id) ?? [];
-    const counted = item.category !== "included";
+    const equipment = item.category !== null;
+    // Included equipment has no number; an add-on has one when it is a thing in a limited number (a prop).
+    const counted = equipment ? item.category !== "included" : item.stock !== null && item.stock !== undefined;
     const away = item.awayFrom && item.awayTo && item.awayTo >= today;
     return (
       <div className="admin-card prop-card" key={item.id} id={`item-${item.slug}`}>
@@ -65,7 +74,9 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
             {picture ? (
               <Image src={picture.url} width={picture.width} height={picture.height} alt={picture.alt} sizes="220px" />
             ) : (
-              <div className="prop-card-none">No picture yet: a placeholder is shown. Upload your own photo to the media library, then choose it here.</div>
+              <div className="prop-card-none">
+                {equipment ? "No picture yet: a placeholder is shown." : "No picture yet."} Upload your own photo to the media library, then choose it here.
+              </div>
             )}
             <ChoosePictures
               label={picture ? `Choose another picture of ${item.name}` : `Choose a picture of ${item.name}`}
@@ -102,17 +113,34 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
                 </>
               )}
               <dt>Price</dt>
-              <dd>{item.category === "premium" ? `${formatCents(item.priceCents)} per appointment` : item.category === "complimentary" ? "Complimentary" : "Included"}</dd>
+              <dd>
+                {!equipment
+                  ? formatCents(item.priceCents)
+                  : item.category === "premium"
+                    ? `${formatCents(item.priceCents)} per appointment`
+                    : item.category === "complimentary"
+                      ? "Complimentary"
+                      : "Included"}
+              </dd>
               {counted && (
                 <>
                   <dt>How many you have</dt>
                   <dd>{item.stock}</dd>
                 </>
               )}
-              <dt>Studio</dt>
-              <dd>{studioName(item.studioId)}</dd>
-              <dt>Heading on the website</dt>
-              <dd>{item.groupName || CATEGORY_HEADINGS[item.category!]}</dd>
+              <dt>{equipment ? "Studio" : "Offered with"}</dt>
+              <dd>{equipment || item.studioId ? studioName(item.studioId) : "Any booking"}</dd>
+              {equipment ? (
+                <>
+                  <dt>Heading on the website</dt>
+                  <dd>{item.groupName || CATEGORY_HEADINGS[item.category!]}</dd>
+                </>
+              ) : (
+                <>
+                  <dt>What it is for</dt>
+                  <dd>{isAddonKind(item.kind) ? ADDON_KINDS[item.kind] : ADDON_KINDS.other}</dd>
+                </>
+              )}
               <dt>Status</dt>
               <dd>
                 {item.active ? "Offered" : "Hidden: not offered for now"}
@@ -127,19 +155,25 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
                   {item.active ? `Stop offering ${item.name}` : `Offer ${item.name}`}
                 </button>
               </form>
-              <form action={duplicateEquipmentAction}>
-                <input type="hidden" name="addonId" value={item.id} />
-                <button type="submit" className="btn btn-outline btn-small">
-                  Duplicate {item.name}
-                </button>
-              </form>
+              {equipment ? (
+                <form action={duplicateEquipmentAction}>
+                  <input type="hidden" name="addonId" value={item.id} />
+                  <button type="submit" className="btn btn-outline btn-small">
+                    Duplicate {item.name}
+                  </button>
+                </form>
+              ) : (
+                <Link href={`/admin/addons/${item.id}`} className="btn btn-outline btn-small">
+                  Bookings with {item.name}
+                </Link>
+              )}
             </div>
             <details className="prop-edit">
               <summary>Edit {item.name}</summary>
               <form action={saveAddonAction}>
                 <input type="hidden" name="back" value="/admin/equipment" />
                 <input type="hidden" name="addonId" value={item.id} />
-                <AddonFields id={item.slug} addon={item} studios={catalog.studios} equipment />
+                <AddonFields id={item.slug} addon={item} studios={catalog.studios} equipment={equipment} />
                 <button type="submit" className="btn btn-dark btn-small">
                   Save {item.name}
                 </button>
@@ -224,7 +258,7 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
   };
 
   return (
-    <AdminFrame active="/admin/equipment" title="Equipment" query={await searchParams}>
+    <AdminFrame active="/admin/equipment" title="Equipment & Add-ons" query={await searchParams}>
       <div className="admin-card">
         <p style={{ fontSize: ".9rem", marginBottom: 0 }}>
           All your equipment in one place. <strong>Included</strong> equipment comes with every booking of its studio (or of every studio).{" "}
@@ -232,8 +266,9 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
           appointment. Bookings at the same time in any studio share it, with {catalog.settings.equipmentTurnaroundMinutes} minutes of turnaround
           between them (<Link href="/admin/settings#booking">Settings</Link>). Clients see it on the booking page and the{" "}
           <Link href="/equipment">Equipment &amp; Add-ons</Link> page. See what is reserved on a day in the{" "}
-          <Link href="/admin/equipment-calendar">Equipment calendar</Link>. Extra guests, pets and props stay under{" "}
-          <Link href="/admin/addons">Add-ons</Link> and <Link href="/admin/props">Props &amp; Resources</Link>.
+          <Link href="/admin/equipment-calendar">Equipment calendar</Link>. <a href="#category-other">Guests, pets and other add-ons</a> are at
+          the end: extra guests, a pet, props and the rest, chosen while booking. A change applies to new bookings; bookings already made keep the
+          name and price they were made with.
         </p>
       </div>
       <div className="admin-card" id="new-equipment">
@@ -263,6 +298,33 @@ async function Equipment({ searchParams }: Pick<PageProps<"/admin/equipment">, "
           </section>
         );
       })}
+      <section id="category-other" aria-labelledby="category-other-title">
+        <h2 className="equipment-admin-heading" id="category-other-title">
+          Guests, pets and other add-ons
+        </h2>
+        {others.length === 0 ? (
+          <div className="admin-card">
+            <p style={{ marginBottom: 0 }}>None yet.</p>
+          </div>
+        ) : (
+          others.map(card)
+        )}
+        <div className="admin-card" id="new-addon">
+          <h3>Add an add-on</h3>
+          <p style={{ fontSize: ".875rem" }}>
+            Leave &ldquo;How many you have&rdquo; empty for one with no limit (extra guests, a pet); give it for a thing in a limited number, such as one
+            pair of angel wings: bookings at the same time share them. The Guest Information page uses &ldquo;What it is for&rdquo; to answer whether
+            larger groups and pets can be booked.
+          </p>
+          <form action={saveAddonAction}>
+            <input type="hidden" name="back" value="/admin/equipment" />
+            <AddonFields id="new" studios={catalog.studios} />
+            <button type="submit" className="btn btn-dark btn-small">
+              Add add-on
+            </button>
+          </form>
+        </div>
+      </section>
     </AdminFrame>
   );
 }

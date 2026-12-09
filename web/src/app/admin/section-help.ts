@@ -116,26 +116,6 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
       },
     },
   ],
-  "/admin/addons": [
-    {
-      match: "Add-ons",
-      help: {
-        what: "The extras a client can add while booking: extra guests, a pet, something else, with their price and the studios they are offered with.",
-        where: "The add-ons step of the booking page (/book). “What it is for” also answers the Guest Information page’s questions about groups and pets.",
-        when: NEW_BOOKINGS,
-        check: "Start a booking on /book for a studio: the add-ons are listed after the time.",
-      },
-    },
-    {
-      match: "Add an add-on",
-      help: {
-        what: "A new extra to offer with bookings.",
-        where: "The add-ons step of the booking page (/book).",
-        when: AT_ONCE,
-        check: "Start a booking on /book: it is listed among the add-ons.",
-      },
-    },
-  ],
   "/admin/studios": [
     {
       match: "Taken off the site",
@@ -232,6 +212,15 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
   ],
   "/admin/equipment": [
     {
+      match: "Add an add-on",
+      help: {
+        what: "A new extra to offer with bookings: extra guests, a pet, a prop or something else, with its price, the studios it goes with and, for a thing in a limited number, how many you have. Its picture is added after.",
+        where: "The add-ons step of the booking page (/book), and the Rates page. “What it is for” also answers the Guest Information page’s questions about groups and pets.",
+        when: AT_ONCE,
+        check: "Start a booking on /book: it is listed among the add-ons.",
+      },
+    },
+    {
       match: "Add equipment",
       help: {
         what: "A new piece of equipment: its category, brand and model, dimensions, price per appointment, how many you have and its studio. Its picture is added after.",
@@ -277,26 +266,6 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
         where: "Only here.",
         when: "As it stands now.",
         check: "Reserve one on /book for this day: it moves to Reserved.",
-      },
-    },
-  ],
-  "/admin/props": [
-    {
-      match: "Add a prop",
-      help: {
-        what: "A new prop or piece of equipment clients can reserve, with its price, how many there are and the studios it goes with. Its picture is added after.",
-        where: "The add-ons step of the booking page (/book).",
-        when: AT_ONCE,
-        check: "Start a booking on /book for one of its studios: it is listed with the add-ons.",
-      },
-    },
-    {
-      match: "*",
-      help: {
-        what: "This prop: its details, its picture, the days it is away and its reservations from now on.",
-        where: "The booking page (/book), with its picture beside its name. It is not offered at a time when all are reserved, nor on its away days.",
-        when: AT_ONCE,
-        check: "Start a booking on /book on a day it is free: it is listed with the add-ons.",
       },
     },
   ],

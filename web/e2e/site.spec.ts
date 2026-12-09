@@ -906,7 +906,7 @@ test("a Studio Attendant sees the day sheet of any day, changes a label, and non
   await page.goto(`/staff?date=${FAR}`);
   await expect(page.locator(".flash-error")).toHaveCount(0);
   const bobsPage = `/admin/customers/${encodeURIComponent(bob.email)}`;
-  for (const path of ["/admin/bookings", "/admin/prices", "/admin/staff", "/admin/photography", "/admin/content", "/admin/addons"]) {
+  for (const path of ["/admin/bookings", "/admin/prices", "/admin/staff", "/admin/photography", "/admin/content", "/admin/equipment"]) {
     await openNotFound(page, path);
     await expect(byText(page, "Studio Admin")).toHaveCount(0);
   }
@@ -1732,25 +1732,27 @@ test("the owners write a seasonal question and an agreement, a client answers an
 test("one pair of angel wings is booked once for any overlapping time, and the owners see who has it", async ({ page, browser }) => {
   // The owner's admin brief of 2026-11-22, item 10: a prop in a limited number.
   const day = dateAhead(125);
-  // Added on Props & Resources itself, with its description (the owner, 2026-11-28: "admin should be able to add items
-  // with description and images there"), and changed there.
+  // Added with the other add-ons, with its description and how many there are (the owner, 2026-11-28: "admin should be
+  // able to add items with description and images there"), and changed there. Props & Resources' old address leads to
+  // them: one section for equipment and every add-on (question 169).
   await signIn(page, FORMS_OWNER, "/admin/props");
-  await onScreen(page.locator("#addon-new-prop-name")).fill("Angel wings");
-  await onScreen(page.locator("#addon-new-prop-price")).fill("40");
-  await expect(page.locator("#addon-new-prop-stock")).toHaveValue("1");
-  await onScreen(page.locator("#addon-new-prop-description")).fill("White feathered wings, one size.");
-  await page.getByRole("button", { name: "Add the prop" }).click();
-  await expect(byText(page, "Prop added. Choose its picture below.")).toBeVisible();
-  await expect(page).toHaveURL(/#prop-angel-wings$/);
-  const wings = page.locator("#prop-angel-wings");
+  await expect(page).toHaveURL(/\/admin\/equipment#category-other$/);
+  await onScreen(page.locator("#addon-new-name")).fill("Angel wings");
+  await onScreen(page.locator("#addon-new-price")).fill("40");
+  await onScreen(page.locator("#addon-new-stock")).fill("1");
+  await onScreen(page.locator("#addon-new-description")).fill("White feathered wings, one size.");
+  await page.getByRole("button", { name: "Add add-on" }).click();
+  await expect(byText(page, "Add-on added. Choose its picture below.")).toBeVisible();
+  await expect(page).toHaveURL(/#item-angel-wings$/);
+  const wings = page.locator("#item-angel-wings");
   await expect(wings).toContainText("White feathered wings, one size.");
   await expect(wings.getByRole("button", { name: "Choose a picture of Angel wings" })).toBeVisible();
-  await wings.getByText("Edit details of Angel wings").click();
+  await wings.getByText("Edit Angel wings").click();
   await wings.locator("#addon-angel-wings-description").fill("White feathered wings, for children and adults.");
   await wings.getByRole("button", { name: "Save Angel wings" }).click();
-  await expect(byText(page, "Prop saved.")).toBeVisible();
-  await expect(page.locator("#prop-angel-wings")).toContainText("White feathered wings, for children and adults.");
-  await expect(page.locator("#prop-angel-wings")).toContainText("Price$40");
+  await expect(byText(page, "Add-on saved.")).toBeVisible();
+  await expect(page.locator("#item-angel-wings")).toContainText("White feathered wings, for children and adults.");
+  await expect(page.locator("#item-angel-wings")).toContainText("Price$40");
 
   // Wynn books them, with Blanche, at ten.
   const wynn = await (await browser.newContext()).newPage();
@@ -1777,15 +1779,15 @@ test("one pair of angel wings is booked once for any overlapping time, and the o
   await pia.context().close();
 
   // The owners see who has them reserved.
-  await page.goto("/admin/props");
-  const card = onScreen(page.locator(".admin-card", { hasText: "Upcoming reservations" }).filter({ hasText: "Angel wings" }));
+  await page.goto("/admin/equipment");
+  const card = onScreen(page.locator("#item-angel-wings"));
   await expect(card).toContainText("Wynn Wings");
   await expect(card).toContainText("10:00 AM - 11:00 AM");
-  expect(await accessibilityProblems(page), "Props & Resources").toEqual([]);
+  expect(await accessibilityProblems(page), "Equipment & Add-ons").toEqual([]);
 
   // Away that day (at the repairer's): nobody can add them then, and the owners are told whose booking still has them.
-  await byLabel(card, "First day away").fill(day);
-  await card.getByRole("button", { name: "Mark Angel wings away" }).click();
+  await byLabel(card, "First day out").fill(day);
+  await card.getByRole("button", { name: "Block Angel wings" }).click();
   await expect(byText(page, new RegExp(`^Angel wings is away on ${longDateLabel(day)}: it cannot be booked then\\. A booking made before has it reserved then: VS-[0-9A-Z]{6} \\(Wynn Wings\\)\\.`))).toBeVisible();
   const ida = await (await browser.newContext()).newPage();
   await ida.goto(`/book?studio=paris&date=${day}&duration=60`);
@@ -1798,9 +1800,9 @@ test("one pair of angel wings is booked once for any overlapping time, and the o
   await page.getByRole("button", { name: "Angel wings: available again" }).click();
   await expect(byText(page, "Angel wings can be booked again on every day.")).toBeVisible();
   // Taken off again: the tests after this one offer every add-on.
-  await page.goto("/admin/addons");
+  await page.goto("/admin/equipment");
   await page.getByRole("button", { name: "Stop offering Angel wings" }).click();
-  await expect(page.getByRole("button", { name: "Offer Angel wings again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Offer Angel wings" })).toBeVisible();
 });
 
 test("the owners add a seasonal decor setup, the Styled Setups page shows it, and a client booking its studio that day is told", async ({ page, browser }) => {
@@ -2344,8 +2346,11 @@ test("a client buys a membership, gets its code, sees it in their account and ca
 });
 
 test("the owner changes an add-on's price and a studio's guest number, and customers see both", async ({ page }) => {
+  // The add-ons are kept with the equipment, in one section (question 169); the old address leads there.
   await signIn(page, SECOND_OWNER, "/admin/addons");
-  await expect(page.getByRole("heading", { name: "Add-ons", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Equipment & Add-ons", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/equipment#category-other$/);
+  await page.locator("#item-pet-fee summary", { hasText: "Edit Pet fee" }).click();
 
   // A decimal comma is pointed out by the browser before anything is sent: it is never saved as $1,250.
   await onScreen(page.locator("#addon-pet-fee-price")).fill("12,50");
@@ -2356,6 +2361,7 @@ test("the owner changes an add-on's price and a studio's guest number, and custo
   await onScreen(page.locator("#addon-pet-fee-price")).fill("45");
   await page.getByRole("button", { name: "Save Pet fee" }).click();
   await expect(byText(page, "Add-on saved.")).toBeVisible();
+  await expect(page.locator("#item-pet-fee")).toContainText("Price$45");
   // The next save is not pressed while this one's screen is still fetching the pages it links to (`requestsSettled`).
   await requestsSettled(page);
 
@@ -2387,7 +2393,7 @@ test("the owner changes an add-on's price and a studio's guest number, and custo
   await expect(pets.locator(".faq-answer")).toContainText("A pet fee of $45 applies");
 
   // The answer about pets follows what the owner says an add-on is for, whatever it is called.
-  await page.goto("/admin/addons");
+  await page.goto("/admin/equipment#new-addon");
   await onScreen(page.locator("#addon-new-name")).fill("Animal guest");
   await onScreen(page.locator("#addon-new-price")).fill("30");
   await onScreen(page.locator("#addon-new-kind")).selectOption({ label: "Bringing a pet" });
@@ -2416,11 +2422,11 @@ test("the owner changes an add-on's price and a studio's guest number, and custo
   await expect(shop.getByRole("button", { name: "Confirm & pay $123" })).toBeVisible();
 
   // ...when the owner stops offering it. It disappears for customers, and stays in the admin.
-  await page.goto("/admin/addons");
+  await page.goto("/admin/equipment");
   await page.getByRole("button", { name: "Stop offering Pet fee" }).click();
-  await expect(byText(page, /The add-on is no longer offered/)).toBeVisible();
-  // The pet fee's own form says so (an add-on another test took off says it too).
-  await expect(onScreen(page.locator("form", { has: page.getByRole("button", { name: "Offer Pet fee again" }) }))).toContainText("Not offered at the moment.");
+  await expect(byText(page, /It is no longer offered/)).toBeVisible();
+  // The pet fee's own card says so (an add-on another test took off says it too).
+  await expect(onScreen(page.locator("#item-pet-fee"))).toContainText("Hidden: not offered for now");
 
   // The customer is told why, sees what is offered now, and books without it: they are not left stuck.
   await shop.getByRole("button", { name: "Confirm & pay $123" }).click();
@@ -2872,7 +2878,7 @@ test("a Studio Attendant runs the calendar and looks clients up, and a Photograp
   await expect(byText(page, /opening hours/)).toHaveCount(0);
 
   // What the owners keep, and what they have not switched on for managers, cannot be found.
-  for (const path of ["/admin/bookings", "/admin/prices", "/admin/studios", "/admin/addons", "/admin/staff", "/admin/codes", "/admin/settings", "/admin/photography", "/admin/content"]) {
+  for (const path of ["/admin/bookings", "/admin/prices", "/admin/studios", "/admin/equipment", "/admin/staff", "/admin/codes", "/admin/settings", "/admin/photography", "/admin/content"]) {
     await openNotFound(page, path);
     await expect(byText(page, "Studio Admin")).toHaveCount(0);
   }

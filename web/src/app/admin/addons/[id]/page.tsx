@@ -31,7 +31,7 @@ export default function AddonHistoryPage(props: PageProps<"/admin/addons/[id]">)
 
 async function History({ params, searchParams }: Pick<PageProps<"/admin/addons/[id]">, "params" | "searchParams">) {
   await connection();
-  await requireOwner("/admin/addons");
+  await requireOwner("/admin/equipment");
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const db = await getDb();
   const addon = (await listAddons(db)).find((entry) => entry.id === id);
@@ -43,13 +43,13 @@ async function History({ params, searchParams }: Pick<PageProps<"/admin/addons/[
   const booked = uses.filter((use) => use.label !== "cancelled");
 
   return (
-    <AdminFrame active="/admin/addons" title={`Bookings with ${addon.name}`} query={query}>
+    <AdminFrame active="/admin/equipment" title={`Bookings with ${addon.name}`} query={query}>
       <div className="admin-card">
         <p style={{ margin: 0 }}>
           {booked.length === 0
             ? `${addon.name} is in no booking yet.`
             : `${addon.name} is in ${booked.length} ${booked.length === 1 ? "booking" : "bookings"}, ${booked.reduce((sum, use) => sum + use.quantity, 0)} in all, for ${formatCents(booked.reduce((sum, use) => sum + use.amountCents, 0))}. Cancelled ones are listed too, and not counted.`}{" "}
-          <Link href={`/admin/addons#addon-${addon.slug}`}>Back to {addon.name}</Link>
+          <Link href={`/admin/equipment#item-${addon.slug}`}>Back to {addon.name}</Link>
         </p>
       </div>
       <UseTable title="To come" uses={coming} empty="None to come." />
