@@ -42,6 +42,7 @@ import { notFound } from "next/navigation";
 import { can, type Ability } from "@/lib/abilities";
 import type { AuthUser } from "@/server/auth";
 import { requireStaff, requireOwner } from "@/server/session";
+import { resetTwoFactor } from "@/server/two-factor";
 import {
   ACCESS_INSTRUCTIONS_MAX,
   BOOKING_WELCOME_MAX,
@@ -146,6 +147,16 @@ export async function saveManagerAbilitiesAction(formData: FormData): Promise<vo
   }
   updateTag(CATALOG_TAG);
   done("/admin/staff", `Saved for every ${ADMIN_LEVELS[level]}.`);
+}
+
+/**
+ * An owner resets someone's two-factor sign-in (question 173: a lost or new phone): their app, recovery codes and
+ * remembered devices are forgotten and they are signed out; they set an app up again at their next sign-in.
+ */
+export async function resetTwoFactorAction(formData: FormData): Promise<void> {
+  await requireOwner("/admin/staff");
+  if (!(await resetTwoFactor(await getDb(), text(formData, "userId")))) failed("/admin/staff", "Unknown person.");
+  done("/admin/staff", "Two-factor sign-in reset: they set their authenticator app up again at their next sign-in.");
 }
 
 export async function removeStaffAction(formData: FormData): Promise<void> {

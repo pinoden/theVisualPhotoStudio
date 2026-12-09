@@ -83,6 +83,8 @@ export interface VerifyDeps {
   now: Date;
   /** Addresses that are always given the owner role (from OWNER_EMAILS). */
   ownerEmails: string[];
+  /** Whether this browser is a device the person chose to remember (question 173): its second step is then passed. */
+  trustedDevice?: (userId: string) => Promise<boolean>;
 }
 
 /** Check a sign-in code. On success the account exists and a session is open. */
@@ -133,7 +135,9 @@ export async function verifyLoginCode(db: Db, rawEmail: unknown, rawCode: unknow
 
   const sessionToken = randomBytes(32).toString("base64url");
   const expiresAt = new Date(now.getTime() + SESSION_DAYS * 86_400_000);
-  await db.insert(sessions).values({ userId: user.id, tokenHash: sha256(sessionToken), expiresAt });
+  // A device remembered for the admin's second step (question 173): the session starts with it passed.
+  const trusted = deps.trustedDevice ? await deps.trustedDevice(user.id) : false;
+  await db.insert(sessions).values({ userId: user.id, tokenHash: sha256(sessionToken), expiresAt, secondFactorAt: trusted ? now : null });
 
   return {
     ok: true,
@@ -157,21 +161,31 @@ export function effectiveRole(email: string, storedRole: Role, ownerEmails: stri
   return storedRole === "owner" ? "customer" : storedRole;
 }
 
+/** A signed-in user, with whether the second step of the admin's sign-in was passed in this session (question 173). */
+export type SessionUser = AuthUser & { secondFactor: boolean };
+
 /** The signed-in user for a session token, or null. */
 export async function getSessionUser(
   db: DbLike,
   token: string | undefined,
   now: Date,
   ownerEmails: string[] = [],
-): Promise<AuthUser | null> {
+): Promise<SessionUser | null> {
   if (!token || token.length < 20 || token.length > 200) return null;
   const [row] = await db
-    .select({ id: users.id, email: users.email, name: users.name, role: users.role })
+    .select({ id: users.id, email: users.email, name: users.name, role: users.role, secondFactorAt: sessions.secondFactorAt })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, now)))
     .limit(1);
-  return row ? { ...row, role: effectiveRole(row.email, row.role, ownerEmails) } : null;
+  if (!row) return null;
+  const { secondFactorAt, ...user } = row;
+  return { ...user, role: effectiveRole(row.email, row.role, ownerEmails), secondFactor: secondFactorAt !== null };
+}
+
+/** The hash a session's token is kept under. */
+export function sessionTokenHash(token: string): string {
+  return sha256(token);
 }
 
 export async function deleteSession(db: DbLike, token: string | undefined): Promise<void> {

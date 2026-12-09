@@ -4,10 +4,10 @@ import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { EMAIL_FIELD } from "@/lib/parse";
 import { ADMIN_LEVELS, MANAGER_SWITCH_KEYS, MANAGER_SWITCHES, switchFor, type AdminLevel } from "@/lib/abilities";
-import { listStaff } from "@/server/admin";
-import { requireOwner } from "@/server/session";
+import { listOwners, listStaff } from "@/server/admin";
+import { ownerEmails, requireOwner } from "@/server/session";
 import { loadSettings } from "@/server/settings";
-import { addStaffAction, removeStaffAction, saveManagerAbilitiesAction, setManagesScheduleAction, setStaffLevelAction } from "../actions";
+import { addStaffAction, removeStaffAction, resetTwoFactorAction, saveManagerAbilitiesAction, setManagesScheduleAction, setStaffLevelAction } from "../actions";
 import { AdminFrame, AdminLoading } from "../frame";
 
 export const metadata: Metadata = { title: "Staff", robots: { index: false } };
@@ -24,7 +24,21 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
   await connection();
   await requireOwner("/admin/staff");
   const db = await getDb();
-  const [staff, settings] = await Promise.all([listStaff(db), loadSettings(db)]);
+  const [staff, settings, owners] = await Promise.all([listStaff(db), loadSettings(db), listOwners(db, ownerEmails())]);
+  /** Their two-factor sign-in (question 173): whether it is set up, and the owner's reset for a lost or new phone. */
+  const twoFactor = (person: { id: string; name: string; email: string; twoFactorOn: boolean }) => (
+    <form action={resetTwoFactorAction} className="admin-form-row two-factor-status" style={{ marginBottom: 0, alignItems: "center" }}>
+      <input type="hidden" name="userId" value={person.id} />
+      <span style={{ fontSize: ".9rem" }}>
+        Two-factor sign-in: {person.twoFactorOn ? "set up" : "not set up yet: they set their app up at their next sign-in"}
+      </span>
+      {person.twoFactorOn && (
+        <button type="submit" className="btn btn-outline btn-small" aria-label={`Reset two-factor sign-in of ${person.name || person.email}`}>
+          Reset (lost or new phone)
+        </button>
+      )}
+    </form>
+  );
 
   return (
     <AdminFrame active="/admin/staff" title="Staff" query={await searchParams}>
@@ -108,6 +122,22 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
         </form>
       </div>
 
+      <div className="admin-card" id="owners-two-factor">
+        <h3>Two-factor sign-in</h3>
+        <p style={{ fontSize: ".875rem" }}>
+          Everyone who works in the admin signs in with the emailed code, then a code from an authenticator app on their phone, set up once
+          with a QR code at their first sign-in, with ten recovery codes for a lost phone. A device can be remembered for 30 days. Lost
+          phone and no recovery codes left? Reset their two-factor sign-in here: they are signed out and set the app up again. Clients&rsquo;
+          accounts are not affected.
+        </p>
+        {owners.map((owner) => (
+          <div key={owner.id} style={{ marginTop: ".75rem" }}>
+            <strong>{owner.name || owner.email}</strong> <span className="status-badge status-confirmed">Owner</span>
+            {twoFactor(owner)}
+          </div>
+        ))}
+      </div>
+
       {staff.length === 0 && <div className="admin-card">No staff members yet.</div>}
       {staff.map((person) => (
         <div className="admin-card" key={person.id}>
@@ -146,6 +176,7 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
                 Save
               </button>
             </form>
+            {twoFactor(person)}
             <form action={removeStaffAction}>
               <input type="hidden" name="userId" value={person.id} />
               <button type="submit" className="btn btn-outline btn-small">

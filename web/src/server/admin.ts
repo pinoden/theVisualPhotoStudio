@@ -48,6 +48,8 @@ export interface StaffMember {
   level: AdminLevel;
   /** Whether they manage the Staff Schedule (question 179). */
   managesSchedule: boolean;
+  /** Whether their authenticator app is set up for the admin's two-factor sign-in (question 173). */
+  twoFactorOn: boolean;
 }
 
 /** The roles of the people an owner manages on the Staff page; `staff` is the retired attendant, shown as an attendant. */
@@ -58,7 +60,14 @@ export async function listStaff(db: DbLike): Promise<StaffMember[]> {
   const people = (await db.select().from(users).where(inArray(users.role, [...STAFF_ROLES])).orderBy(asc(users.email))).sort(
     (a, b) => Number(b.role === "photographer") - Number(a.role === "photographer"),
   );
-  return people.map((p) => ({ id: p.id, email: p.email, name: p.name, level: p.role === "photographer" ? "photographer" : "manager", managesSchedule: p.managesSchedule }));
+  return people.map((p) => ({ id: p.id, email: p.email, name: p.name, level: p.role === "photographer" ? "photographer" : "manager", managesSchedule: p.managesSchedule, twoFactorOn: p.totpEnabledAt !== null }));
+}
+
+/** The owners who have signed in at least once (OWNER_EMAILS makes them owners), with their two-factor sign-in (question 173). */
+export async function listOwners(db: DbLike, ownerEmails: string[]): Promise<Pick<StaffMember, "id" | "email" | "name" | "twoFactorOn">[]> {
+  if (ownerEmails.length === 0) return [];
+  const rows = await db.select().from(users).where(inArray(users.email, ownerEmails)).orderBy(asc(users.email));
+  return rows.map((row) => ({ id: row.id, email: row.email, name: row.name, twoFactorOn: row.totpEnabledAt !== null }));
 }
 
 export type AddStaffResult = { ok: true; id: string } | { ok: false; message: string };

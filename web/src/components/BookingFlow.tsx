@@ -15,7 +15,7 @@ import {
 } from "@/lib/domain/availability";
 import { bundleOffer, dayTypeFor, extraGuestsFor, multiStudioSaving, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
 import { AddonChoice } from "./booking/AddonChoice";
-import { CardPanel } from "./booking/CardPanel";
+import { CardPanel, GOOGLE_PAY_CONTAINER } from "./booking/CardPanel";
 import { CodeField } from "./booking/CodeField";
 import { ContactFields } from "./booking/ContactFields";
 import { LengthChoice } from "./booking/LengthChoice";
@@ -52,7 +52,7 @@ import { bookingSale, listsOnSale, saleCodesWords, salesInForce, saleWords } fro
 import { setupNote, setupsOn } from "@/lib/domain/setups";
 import type { ScreenCatalog } from "@/server/catalog";
 import type { OwnDetails } from "@/server/own-details";
-import { buyerVerification, useCardForm } from "./square-card";
+import { buyerVerification, useCardForm, type WalletKind } from "./square-card";
 import { FAKE_PAYMENT_LABEL, FAKE_PAYMENT_NOTE, FAKE_PAYMENT_TOKEN } from "@/lib/fake-payment"; // FAKE PAYMENT
 
 type Mode = BookingMode;
@@ -568,7 +568,10 @@ function BookingWizard({
 
   const needsCard = price !== null && price.totalCents > 0;
   // The payment configuration and Square's card form, on the payment step of a booking that costs money.
-  const cardForm = useCardForm(step === "pay" && needsCard, "card-container");
+  const cardForm = useCardForm(step === "pay" && needsCard, "card-container", {
+    googlePayContainerId: GOOGLE_PAY_CONTAINER,
+    amountCents: price?.totalCents ?? 0,
+  });
 
   // ── Loading data ───────────────────────────────────────────────────────────
   const fetchAvailability = useCallback(async (forDate: string) => {
@@ -971,16 +974,26 @@ function BookingWizard({
     window.history.pushState(null, "", stepHash(steps[stepIndex + 1]));
   }
 
-  async function submit(fake = false) {
-    // FAKE PAYMENT: `fake` is the test button, which pays with no card.
+  /** How the client pays: the card form, Apple Pay or Google Pay (question 174), or the test button. */
+  async function submit(how: "card" | WalletKind | "fake" = "card") {
+    // FAKE PAYMENT: "fake" is the test button, which pays with no card.
     if (!price || start === null || submitting) return;
     setError("");
     setSubmitting(true);
     let leaving = false;
     try {
       let paymentToken: string | undefined;
-      if (price.totalCents > 0 && fake) {
+      if (price.totalCents > 0 && how === "fake") {
         paymentToken = FAKE_PAYMENT_TOKEN; // FAKE PAYMENT
+      } else if (price.totalCents > 0 && (how === "googlePay" || how === "applePay")) {
+        // The wallet's sheet: the client picks a card of their Google account or Apple's Wallet. Its token is charged
+        // as a card's.
+        const wallet = await cardForm.walletToken(how);
+        if (!wallet.ok) {
+          setError(wallet.message);
+          return;
+        }
+        paymentToken = wallet.token;
       } else if (price.totalCents > 0) {
         // The card's bank may check the client here, on this page, before Square gives the token (3-D Secure). A press
         // after no answer sends the same token again: it is the same attempt (`useCardForm`).
@@ -1428,7 +1441,13 @@ function BookingWizard({
         <div className="wizard-panel active">
           <h3 tabIndex={-1} style={{ fontSize: "1.6rem", marginBottom: ".5rem" }}>Payment</h3>
           {summary}
-          <CardPanel needsCard={needsCard} priced={price !== null} cardForm={cardForm} />
+          <CardPanel
+            needsCard={needsCard}
+            priced={price !== null}
+            cardForm={cardForm}
+            onWallet={(how) => submit(how)}
+            busy={submitting || !price}
+          />
           <div className="wizard-actions">
             <button type="button" className="btn btn-outline" onClick={() => back(stepIndex - 1)} disabled={submitting}>
               ← Back
@@ -1453,7 +1472,7 @@ function BookingWizard({
                     : "Confirm booking"}
               </button>
               {needsCard && cardForm.config?.fakePayment && (
-                <button type="button" className="btn btn-outline" onClick={() => submit(true)} disabled={submitting || !price}>
+                <button type="button" className="btn btn-outline" onClick={() => submit("fake")} disabled={submitting || !price}>
                   {FAKE_PAYMENT_LABEL}
                 </button>
               )}

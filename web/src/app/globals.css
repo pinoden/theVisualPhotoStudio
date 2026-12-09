@@ -1599,6 +1599,16 @@ button { font-family: inherit; }
 .wizard-actions { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; flex-wrap: wrap; }
 /* FAKE PAYMENT: the payment button and the test button beside it. */
 .wizard-actions-pay { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+/* Apple Pay and Google Pay above the card (question 174): Square draws Google's button, Safari Apple's, each 40px high and
+   as wide as the card form. */
+.wallets { display: grid; gap: .75rem; }
+.wallets #google-pay-button:empty { display: contents; }
+.wallets #google-pay-button:not(:empty) { min-height: 40px; }
+.apple-pay-button {
+  display: block; width: 100%; height: 40px; border: 0; border-radius: 4px; cursor: pointer;
+  -webkit-appearance: -apple-pay-button; -apple-pay-button-type: pay; -apple-pay-button-style: black;
+}
+.wallets-or { margin: 0 0 .75rem; font-size: .8rem; text-align: center; color: var(--color-muted); }
 .fake-payment-note { margin-top: .75rem; font-size: .8rem; text-align: right; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
@@ -3605,3 +3615,10 @@ details > summary::-webkit-details-marker { display: none; }
 .refund-suggestion { border: 1px solid var(--color-border); padding: .85rem 1rem; background: #fff; }
 .refund-suggestion p { margin: 0 0 .35rem; }
 .refund-suggestion-actions { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: flex-end; margin-top: .5rem; }
+
+/* The admin's two-factor sign-in (question 173): the QR code, the key, and the recovery codes. */
+.two-factor-qr { width: 200px; max-width: 100%; margin: 1rem auto; background: #fff; padding: .5rem; border: 1px solid var(--color-border); }
+.two-factor-qr svg { display: block; width: 100%; height: auto; }
+.two-factor-secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; overflow-wrap: anywhere; }
+.two-factor-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; padding: 0; margin: 1rem 0; list-style: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1rem; letter-spacing: .06em; }

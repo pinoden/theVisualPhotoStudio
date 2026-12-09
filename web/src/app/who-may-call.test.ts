@@ -13,8 +13,11 @@ import { describe, expect, it } from "vitest";
  * one calls (`can`, `maySee`, the booking's own token), which are given the caller.
  */
 
-/** The calls that find out who is calling: the first three refuse anyone else themselves. */
-const ASKS_WHO = ["requireOwner", "requireStaff", "requireUser", "getCurrentUser"];
+/**
+ * The calls that find out who is calling: the first three refuse anyone else themselves. `pendingSecondStep` is the
+ * signed-in person who still owes the admin's second step (question 173), or no one.
+ */
+const ASKS_WHO = ["requireOwner", "requireStaff", "requireUser", "getCurrentUser", "pendingSecondStep"];
 
 interface Open {
   /** The call in it that protects it. */

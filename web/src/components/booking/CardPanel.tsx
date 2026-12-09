@@ -1,11 +1,31 @@
 import type { useCardForm } from "@/components/square-card";
 
+import type { WalletKind } from "@/components/square-card";
+
 /**
  * The payment step's card: Square's card form in its container, or what stands in its place: nothing to pay, the form
  * still loading, the pretend processor of test mode, online payment switched off, or what went wrong with the form.
  * The form itself is the booking screen's (`useCardForm`), which also sends the booking.
+ *
+ * With `onWallet`, Apple Pay and Google Pay stand above the card (question 174), each only where it is offered: Google's
+ * button drawn by Square in `GOOGLE_PAY_CONTAINER`, Apple's drawn by Safari (`.apple-pay-button`). A press opens the
+ * wallet's sheet and then sends the booking as the card's button does.
  */
-export function CardPanel({ needsCard, priced, cardForm }: { /** The booking costs money. */ needsCard: boolean; /** It has a price at all. */ priced: boolean; cardForm: ReturnType<typeof useCardForm> }) {
+export const GOOGLE_PAY_CONTAINER = "google-pay-button";
+
+export function CardPanel({
+  needsCard,
+  priced,
+  cardForm,
+  onWallet,
+  busy,
+}: {
+  /** The booking costs money. */ needsCard: boolean;
+  /** It has a price at all. */ priced: boolean;
+  cardForm: ReturnType<typeof useCardForm>;
+  /** Pays with a wallet: the buttons are offered only with it. */ onWallet?: (how: WalletKind) => void;
+  /** A payment is being sent: a press does nothing. */ busy?: boolean;
+}) {
   return (
     <>
     {!needsCard && priced && (
@@ -25,6 +45,31 @@ export function CardPanel({ needsCard, priced, cardForm }: { /** The booking cos
     )}
     {needsCard && cardForm.config?.mode === "square" && (
       <>
+        {onWallet && (
+          <div className="wallets">
+            {cardForm.offered.applePay && (
+              <button
+                type="button"
+                className="apple-pay-button"
+                aria-label="Pay with Apple Pay"
+                lang="en"
+                onClick={() => {
+                  if (!busy) onWallet("applePay");
+                }}
+              />
+            )}
+            {/* Square draws Google's own button (a real button) here, and the press is caught on the box around it. The
+                box stays shown while empty: Square cannot draw into a hidden one. */}
+            <div
+              id={GOOGLE_PAY_CONTAINER}
+              role="presentation"
+              onClick={() => {
+                if (!busy) onWallet("googlePay");
+              }}
+            />
+            {(cardForm.offered.applePay || cardForm.offered.googlePay) && <p className="wallets-or">or pay by card</p>}
+          </div>
+        )}
         <span className="form-label" style={{ marginBottom: ".5rem" }}>
           Card details
         </span>
