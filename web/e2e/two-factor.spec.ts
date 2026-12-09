@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { totpCode } from "../src/server/totp";
-import { accessibilityProblems, byLabel, byText, latestEmail, watchBrowser } from "./helpers";
+import { accessibilityProblems, byLabel, byText, latestEmail, requestsSettled, watchBrowser } from "./helpers";
 
 /**
  * Two-factor sign-in for everyone who works in the admin (question 173, the owners' answer of 2026-12-08: "Everyone
@@ -63,6 +63,10 @@ test("an owner sets up two-factor sign-in, signs in with a recovery code, and a 
   await other.getByLabel("Remember this device for 30 days").check();
   await other.getByRole("button", { name: "Continue" }).click();
   await other.waitForURL((url) => url.pathname === "/admin/calendar");
+  // The two-factor page's own request may still be on its way and end in a navigation of the browser's (WebKit in CI,
+  // 2026-12-09: it interrupted the next sign-in's page.goto). The calendar drawn and the requests over, it cannot.
+  await expect(other.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+  await requestsSettled(other);
 
   // Signed out and in again on that device: straight to the admin. (Three sign-in codes are all an address is sent in 15
   // minutes; that a recovery code is taken once is tested in two-factor.test.ts.)
