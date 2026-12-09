@@ -989,11 +989,17 @@ test("the owners switch on what staff can do, and it applies at once", async ({ 
   await expect(staff.getByRole("link", { name: "New booking", exact: true })).toBeVisible();
   await staffContext.close();
 
-  // The owners switch prices off again: the manager's test below expects them off.
-  await page.reload();
+  // The owners switch prices off again: the manager's test below expects them off. The page is opened afresh, not
+  // reloaded: the first save's notice is in its address, and a reload would show it before the second save was made,
+  // so the test could end with that save still on its way (prices left on for the attendant's test, `browser` on
+  // 2026-12-09). Then read back from the page as it is saved.
+  await page.goto("/admin/staff");
+  await expect(prices).toBeChecked();
   await prices.uncheck();
   await attendants(page).getByRole("button", { name: "Save" }).click();
   await expect(byText(page, "Saved for every Studio Attendant.")).toBeVisible();
+  await page.goto("/admin/staff");
+  await expect(prices).not.toBeChecked();
 });
 
 test("the calendar shows a day, a week and a month, one studio or all", async ({ page }) => {
