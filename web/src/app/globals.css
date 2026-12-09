@@ -3605,3 +3605,10 @@ details > summary::-webkit-details-marker { display: none; }
 .refund-suggestion { border: 1px solid var(--color-border); padding: .85rem 1rem; background: #fff; }
 .refund-suggestion p { margin: 0 0 .35rem; }
 .refund-suggestion-actions { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: flex-end; margin-top: .5rem; }
+
+/* The admin's two-factor sign-in (question 173): the QR code, the key, and the recovery codes. */
+.two-factor-qr { width: 200px; max-width: 100%; margin: 1rem auto; background: #fff; padding: .5rem; border: 1px solid var(--color-border); }
+.two-factor-qr svg { display: block; width: 100%; height: auto; }
+.two-factor-secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; overflow-wrap: anywhere; }
+.two-factor-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; padding: 0; margin: 1rem 0; list-style: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1rem; letter-spacing: .06em; }

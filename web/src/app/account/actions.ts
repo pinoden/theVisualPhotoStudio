@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { requestLoginCode, verifyLoginCode } from "@/server/auth";
@@ -9,6 +9,7 @@ import { confirmEmailChange, requestEmailChange } from "@/server/email-change";
 import { mayUseTestTools } from "@/server/browser-test-server";
 import { clientAddress, limitRate } from "@/server/rate-limit";
 import { flushEmailsSoon } from "@/server/runtime";
+import { DEVICE_COOKIE, isTrustedDevice } from "@/server/two-factor";
 import { getCurrentUser, openSession, ownerEmails, safeNextPath } from "@/server/session";
 
 export interface SignInState {
@@ -61,7 +62,13 @@ export async function signInAction(previous: SignInState, formData: FormData): P
     if (!(await limitRate(db, { key: `sign-in-try:${address}`, max: perAddress * 3, windowMs: SIGN_IN_WINDOW_MS }, now)).allowed) {
       return { step: "code", email, notice: "", error: TOO_MANY_HERE };
     }
-    const result = await verifyLoginCode(db, email, formData.get("code"), { now, ownerEmails: ownerEmails() });
+    // A device remembered for the admin's second step (question 173) passes it at sign-in.
+    const device = (await cookies()).get(DEVICE_COOKIE)?.value;
+    const result = await verifyLoginCode(db, email, formData.get("code"), {
+      now,
+      ownerEmails: ownerEmails(),
+      trustedDevice: (userId) => isTrustedDevice(db, userId, device, now),
+    });
     if (!result.ok) {
       return {
         step: "code",

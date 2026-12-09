@@ -76,8 +76,50 @@ export const users = pgTable("users", {
    * always may; everyone else sees and marks only their own.
    */
   managesSchedule: boolean("manages_schedule").notNull().default(false),
+  /**
+   * Two-factor sign-in for the admin (question 173; src/server/two-factor.ts): the authenticator app's secret, in base
+   * 32 (set while the app is being set up, null when there is none), when it was confirmed, the last 30-second step a
+   * code was used for (a code is used once), and wrong codes in a row, with the time they stop being refused.
+   */
+  totpSecret: text("totp_secret"),
+  totpEnabledAt: ts("totp_enabled_at"),
+  totpLastStep: integer("totp_last_step"),
+  totpTries: integer("totp_tries").notNull().default(0),
+  totpLockedUntil: ts("totp_locked_until"),
   createdAt: createdAt(),
 });
+
+/** The ten recovery codes of a person's two-factor sign-in, each used once (question 173). Only hashes are kept. */
+export const twoFactorRecoveryCodes = pgTable(
+  "two_factor_recovery_codes",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    usedAt: ts("used_at"),
+  },
+  (t) => [index("two_factor_recovery_codes_user_idx").on(t.userId)],
+);
+
+/**
+ * Devices a person who works in the admin chose to remember for 30 days (question 173): the authenticator app's code
+ * is not asked there. Only a hash of the device's token (its cookie) is kept.
+ */
+export const trustedDevices = pgTable(
+  "trusted_devices",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: ts("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("trusted_devices_user_idx").on(t.userId)],
+);
 
 /** One-time sign-in codes sent by email. Only a hash of the code is stored. */
 export const loginCodes = pgTable(
@@ -116,6 +158,8 @@ export const sessions = pgTable("sessions", {
     .references(() => users.id, { onDelete: "cascade" }),
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: ts("expires_at").notNull(),
+  /** When the second step of the admin's sign-in was passed in this session (question 173), or null. */
+  secondFactorAt: ts("second_factor_at"),
   createdAt: createdAt(),
 });
 

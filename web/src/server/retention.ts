@@ -1,6 +1,7 @@
 import { lt } from "drizzle-orm";
 import type { DbLike } from "@/db/client";
 import { customerViews, emailChanges, emailOutbox, loginCodes, sessions } from "@/db/schema";
+import { removeOldTrustedDevices } from "./two-factor";
 
 /** What `deleteOldRecords` removed. */
 export interface RecordsDeleted {
@@ -33,6 +34,8 @@ export async function deleteOldRecords(db: DbLike, now: Date, years: number): Pr
   const codes = await db.delete(loginCodes).where(lt(loginCodes.createdAt, cutoff)).returning({ id: loginCodes.id });
   const changes = await db.delete(emailChanges).where(lt(emailChanges.createdAt, cutoff)).returning({ id: emailChanges.id });
   const ended = await db.delete(sessions).where(lt(sessions.expiresAt, cutoff)).returning({ id: sessions.id });
+  // Devices remembered for the admin's second step, past their 30 days (question 173).
+  await removeOldTrustedDevices(db, now);
   const views = await db.delete(customerViews).where(lt(customerViews.viewedAt, cutoff)).returning({ id: customerViews.id });
   return { emails: emails.length, loginCodes: codes.length + changes.length, sessions: ended.length, customerViews: views.length };
 }

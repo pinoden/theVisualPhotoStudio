@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { SIGNED_IN_HINT } from "@/lib/signed-in-hint";
-import { deleteSession, getSessionUser, parseOwnerEmails, type AuthUser, type Role } from "./auth";
+import { deleteSession, getSessionUser, parseOwnerEmails, sessionTokenHash, type AuthUser, type Role, type SessionUser } from "./auth";
+import { needsTwoFactor } from "./two-factor";
 
 /**
  * The signed-in user for the current request. Every page and every server
@@ -16,13 +17,33 @@ export function ownerEmails(): string[] {
   return parseOwnerEmails(process.env.OWNER_EMAILS);
 }
 
-/** Read once per render, however many components ask. */
-export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
+/** The session as it is, read once per render: the person, and whether they still owe the admin's second step. */
+const getSession = cache(async (): Promise<{ user: SessionUser; pending: boolean; tokenHash: string } | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const db = await getDb();
-  return getSessionUser(db, token, new Date(), ownerEmails());
+  const user = await getSessionUser(db, token, new Date(), ownerEmails());
+  if (!user) return null;
+  return { user, pending: needsTwoFactor(user) && !user.secondFactor, tokenHash: sessionTokenHash(token) };
 });
+
+/**
+ * The signed-in user, read once per render, however many components ask. Someone who works in the admin and has not
+ * passed its second step in this session (question 173) is a client until they do: their own bookings and account,
+ * nothing of the admin's.
+ */
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
+  const session = await getSession();
+  if (!session) return null;
+  const { id, email, name, role } = session.user;
+  return { id, email, name, role: session.pending ? "customer" : role };
+});
+
+/** The signed-in person who still owes the admin's second step in this session, with their session's hash; else null. */
+export async function pendingSecondStep(): Promise<{ user: AuthUser; tokenHash: string } | null> {
+  const session = await getSession();
+  return session?.pending ? { user: session.user, tokenHash: session.tokenHash } : null;
+}
 
 /**
  * Only same-site paths are followed after sign-in. Browsers drop tabs and line breaks from an address, so "/\t/evil.example"
@@ -52,6 +73,9 @@ export async function requireUser(next: string): Promise<AuthUser> {
  * ordinary "not found" page, so these areas are not advertised.
  */
 async function requireRole(roles: Role[], next: string): Promise<AuthUser> {
+  // The admin's second step first (question 173): set the app up, or type its code, then come back.
+  const pending = await pendingSecondStep();
+  if (pending && roles.includes(pending.user.role)) redirect(`/account/two-factor?next=${encodeURIComponent(safeNextPath(next))}`);
   const user = await requireUser(next);
   if (!roles.includes(user.role)) notFound();
   return user;
