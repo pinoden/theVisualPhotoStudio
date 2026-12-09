@@ -439,7 +439,7 @@ export async function closePayLinkByHandAction(formData: FormData): Promise<void
           ? result.late
             ? result.late.made
               ? "The card processor answered: the client had paid through the link. The booking had ended, so the payment is refunded to the card in full, and the client is told."
-              : "The card processor answered: the client had paid through the link. The booking had ended, so the payment is due back to the card in full; the refund has not gone through yet, and is tried again by itself."
+              : "The card processor answered: the client had paid through the link. The booking had ended, so the payment is due back to the card in full. It is not refunded yet: an owner sends it from Refunds on the Overview, and the client is told."
             : "The card processor answered: the client had paid through the link. The payment is recorded, and nothing was closed."
           : "The payment link was closed. The site no longer asks about it."
       }${finishedText(result.finished)}`,
@@ -472,7 +472,7 @@ export async function checkPayLinkAction(formData: FormData): Promise<void> {
           ? result.late
             ? result.late.made
               ? "The client's payment through the link was recorded after the booking ended: it is refunded to the card in full, and the client is told."
-              : "The client's payment through the link was recorded after the booking ended. It is due back to the card in full, and the refund has not gone through yet: it is tried again by itself, and the client is told."
+              : "The client's payment through the link was recorded after the booking ended. It is due back to the card in full, and is not refunded yet: an owner sends it from Refunds on the Overview, and the client is told."
             : "The client has paid through the link. The payment is recorded."
           : result.status === "cancelled"
             ? "The link was cancelled at the card processor."

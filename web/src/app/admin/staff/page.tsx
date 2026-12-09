@@ -7,7 +7,7 @@ import { ADMIN_LEVELS, MANAGER_SWITCH_KEYS, MANAGER_SWITCHES, switchFor, type Ad
 import { listStaff } from "@/server/admin";
 import { requireOwner } from "@/server/session";
 import { loadSettings } from "@/server/settings";
-import { addStaffAction, removeStaffAction, saveManagerAbilitiesAction, setStaffLevelAction } from "../actions";
+import { addStaffAction, removeStaffAction, saveManagerAbilitiesAction, setManagesScheduleAction, setStaffLevelAction } from "../actions";
 import { AdminFrame, AdminLoading } from "../frame";
 
 export const metadata: Metadata = { title: "Staff", robots: { index: false } };
@@ -133,6 +133,17 @@ async function Staff({ searchParams }: Pick<PageProps<"/admin/staff">, "searchPa
               </div>
               <button type="submit" className="btn btn-outline btn-small">
                 Change level
+              </button>
+            </form>
+            {/* One person at a time, not a whole level (the owners' answers of 2026-12-08, 19; question 179). */}
+            <form action={setManagesScheduleAction} className="admin-form-row" style={{ marginBottom: 0, alignItems: "center" }}>
+              <input type="hidden" name="userId" value={person.id} />
+              <label style={{ fontSize: ".9rem" }}>
+                <input type="checkbox" name="managesSchedule" defaultChecked={person.managesSchedule} /> Manages the Staff Schedule:
+                sees everyone&rsquo;s availability, and assigns, changes and removes shifts
+              </label>
+              <button type="submit" className="btn btn-outline btn-small" aria-label={`Save who manages the Staff Schedule: ${person.name || person.email}`}>
+                Save
               </button>
             </form>
             <form action={removeStaffAction}>

@@ -101,6 +101,7 @@ describe("a booking paid with the button", () => {
   it("is cancelled and refunded as a card payment is, without the processor, and that email is not sent either", async () => {
     const booked = await fakeBooking({ date: "2026-12-09" });
     expect(await cancelBooking(world.db, booked.ref, { kind: "token", token: booked.manageToken }, deps())).toMatchObject({ ok: true });
+    expectOk(await world.makeSuggestedRefund(booked.ref, { deps: deps() }));
     expect(world.refundCalls).toEqual([]);
     const view = (await getBookingByToken(world.db, booked.ref, booked.manageToken))!;
     expect(view).toMatchObject({ status: "cancelled", refundsWaitingCents: 0 });
@@ -113,6 +114,7 @@ describe("a booking paid with the button", () => {
     expect(world.charges).toHaveLength(1);
     expect(world.captures).toHaveLength(1);
     expect(await cancelBooking(world.db, booked.ref, { kind: "token", token: booked.manageToken }, deps())).toMatchObject({ ok: true });
+    expectOk(await world.makeSuggestedRefund(booked.ref, { deps: deps() }));
     expect(world.refundCalls).toHaveLength(1);
   });
 

@@ -1,11 +1,12 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { bookings, payments, refunds } from "@/db/schema";
+import { bookings, payments } from "@/db/schema";
 import type { Db } from "@/db/client";
 import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
 import { ownerCaptureNotice, ownerReservationLapsedNotice, queueEmail, reservationLapsedEmail } from "./email";
 import { BY_SYSTEM, recordEvent } from "./history";
 import { owedCents } from "./money";
+import { suggestRefund } from "./refund-suggestions";
 import { RESERVE_HOURS, type PaymentProvider } from "./payments";
 import { formatInstant } from "./tz";
 
@@ -58,7 +59,7 @@ export async function takeReserved(db: Db, payment: Reserved, deps: SettleDeps):
   if (!deps.payments) return false;
   const result = await deps.payments.capture(payment.providerPaymentId);
   if (result.ok) {
-    await recordTaken(db, payment);
+    await recordTaken(db, payment, deps);
     return true;
   }
   await db.transaction(async (tx) => {
@@ -91,7 +92,7 @@ export async function takeReserved(db: Db, payment: Reserved, deps: SettleDeps):
  * it gets all of it back, as a refund recorded here and sent by the scheduled
  * task with the others (`retryOpenRefunds`, which runs after this one).
  */
-async function recordTaken(db: Db, payment: Reserved): Promise<void> {
+async function recordTaken(db: Db, payment: Reserved, deps: SettleDeps): Promise<void> {
   await db.transaction(async (tx) => {
     const [of] = await tx.select({ bookingId: payments.bookingId }).from(payments).where(eq(payments.id, payment.id)).limit(1);
     if (!of) return;
@@ -103,13 +104,9 @@ async function recordTaken(db: Db, payment: Reserved): Promise<void> {
       .where(and(eq(payments.id, payment.id), eq(payments.status, "authorized")))
       .returning({ id: payments.id });
     if (taken.length === 0 || !booking || (STANDING as readonly string[]).includes(booking.status)) return;
-    await tx.insert(refunds).values({
-      paymentId: payment.id,
-      amountCents: payment.amountCents,
-      reason: `${payment.ref} was cancelled while its reserved amount was being taken: given back in full`,
-      automatic: true,
-      status: "pending",
-    });
+    // The money is the client's whole, and an owner gives it back (question 178): nothing is refunded by itself.
+    const [whole] = await tx.select({ id: bookings.id, ref: bookings.ref, customerName: bookings.customerName }).from(bookings).where(eq(bookings.id, of.bookingId)).limit(1);
+    await suggestRefund(tx, whole, payment.amountCents, `${payment.ref} was cancelled while its reserved amount of ${formatCents(payment.amountCents)} was being taken: it is the client's, in full.`, deps);
   });
 }
 

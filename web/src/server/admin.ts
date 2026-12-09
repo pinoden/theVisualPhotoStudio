@@ -46,6 +46,8 @@ export interface StaffMember {
   name: string;
   /** Photographer or Studio Attendant. */
   level: AdminLevel;
+  /** Whether they manage the Staff Schedule (question 179). */
+  managesSchedule: boolean;
 }
 
 /** The roles of the people an owner manages on the Staff page; `staff` is the retired attendant, shown as an attendant. */
@@ -56,7 +58,7 @@ export async function listStaff(db: DbLike): Promise<StaffMember[]> {
   const people = (await db.select().from(users).where(inArray(users.role, [...STAFF_ROLES])).orderBy(asc(users.email))).sort(
     (a, b) => Number(b.role === "photographer") - Number(a.role === "photographer"),
   );
-  return people.map((p) => ({ id: p.id, email: p.email, name: p.name, level: p.role === "photographer" ? "photographer" : "manager" }));
+  return people.map((p) => ({ id: p.id, email: p.email, name: p.name, level: p.role === "photographer" ? "photographer" : "manager", managesSchedule: p.managesSchedule }));
 }
 
 export type AddStaffResult = { ok: true; id: string } | { ok: false; message: string };
@@ -91,12 +93,23 @@ export async function setStaffLevel(db: DbLike, userId: string, level: unknown):
   return changed.length === 1;
 }
 
+/** Let an attendant or a photographer manage the Staff Schedule, or stop them (question 179). Owners always may. */
+export async function setManagesSchedule(db: DbLike, userId: string, manages: boolean): Promise<boolean> {
+  if (!UUID.test(userId)) return false;
+  const changed = await db
+    .update(users)
+    .set({ managesSchedule: manages })
+    .where(and(eq(users.id, userId), inArray(users.role, [...STAFF_ROLES])))
+    .returning({ id: users.id });
+  return changed.length === 1;
+}
+
 /** Take admin access away at once, from an attendant or a photographer: role, shifts, the Staff Schedule and open sessions. */
 export async function removeStaff(db: Db, userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const changed = await tx
       .update(users)
-      .set({ role: "customer" })
+      .set({ role: "customer", managesSchedule: false })
       .where(and(eq(users.id, userId), inArray(users.role, [...STAFF_ROLES])))
       .returning({ id: users.id });
     if (changed.length === 0) return;

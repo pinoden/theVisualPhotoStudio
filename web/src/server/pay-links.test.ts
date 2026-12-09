@@ -291,7 +291,9 @@ describe("when the client pays the link", () => {
     expect(await checkPayLink(world.db, (await links())[0].id, deps())).toBe("paid");
 
     const result = expectOk(await cancelBooking(world.db, made.ref, dana, world.manageDeps({ payments: square })));
-    expect(result).toMatchObject({ refundCents: 17600 - 880, feeCents: 880, refund: "sent" });
+    expect(result).toMatchObject({ refundCents: 17600 - 880, feeCents: 880, refund: "none" });
+    // Suggested to an owner, who sends it (question 178).
+    expect(expectOk(await world.makeSuggestedRefund(made.ref, { deps: { payments: square } })).refund).toBe("sent");
     expect(world.refundCalls.at(-1)).toMatchObject({ paymentId: "mock_pay_link_1", amountCents: 16720 });
   });
 });
@@ -423,16 +425,23 @@ describe("a booking that stops being active", () => {
     expectOk(await cancelBooking(world.db, made.ref, dana, world.manageDeps({ payments: square })));
     world.failLinks = null;
     clientPays();
-    world.failRefunds = "The card account is closed";
     expect(await checkOpenPayLinks(world.db, { ...deps(), ownerEmail: "owner@studio.test" })).toEqual({ paid: 1, closed: 0 });
-    expect(await world.db.select().from(refunds)).toMatchObject([{ amountCents: 17600, automatic: true, status: "failed", reason: `Paid after ${made.ref} was cancelled` }]);
+    // Not refunded by the site: suggested to an owner in full (question 178), and the client told the studio sends it.
+    expect(await world.db.select().from(refunds)).toEqual([]);
+    expect((await world.db.select().from(bookings).where(eq(bookings.ref, made.ref)))[0]).toMatchObject({ refundSuggestedCents: 17600 });
+    expect((await world.db.select().from(bookings).where(eq(bookings.ref, made.ref)))[0].refundSuggestedNote).toContain(`Paid after ${made.ref} was cancelled`);
     const [late] = await world.emails("late_payment_refunded");
     expect(late.subject).toBe(`Refund update for booking ${made.ref}`);
     expect(late.body).toContain(
-      `Your payment of $176 through the payment link for booking ${made.ref} was recorded after the booking was cancelled, so it is due back to your card in full. It has not reached your card yet`,
+      `Your payment of $176 through the payment link for booking ${made.ref} was recorded after the booking was cancelled, so it is due back to your card in full. The studio sends each refund itself`,
     );
-    // The page the client is sent back to says it has not reached the card yet.
+    // The page the client is sent back to says it is to be refunded.
     const [link] = await links();
+    expect(await getPayPage(world.db, link.id, deps())).toMatchObject({ status: "refunded", late: { released: false, made: false } });
+    // The owner sends it, and it fails: the page still says it has not reached the card.
+    world.failRefunds = "The card account is closed";
+    expect(expectOk(await world.makeSuggestedRefund(made.ref, { deps: { payments: square } })).refund).not.toBe("sent");
+    expect(await world.db.select().from(refunds)).toMatchObject([{ amountCents: 17600, error: "The card account is closed" }]);
     expect(await getPayPage(world.db, link.id, deps())).toMatchObject({ status: "refunded", late: { released: false, made: false } });
     // Tried again by the scheduled task, it goes through; the money comes back once.
     world.failRefunds = null;
@@ -522,6 +531,8 @@ describe("a booking that stops being active", () => {
     // The client pays it before the scheduled task withdraws it: the cancellation was worked out without that money.
     clientPays();
     expect(await checkOpenPayLinks(world.db, { ...deps(), ownerEmail: "owner@studio.test" })).toEqual({ paid: 1, closed: 0 });
+    expect(await getPayPage(world.db, link.id, deps())).toMatchObject({ status: "refunded", late: { released: false, made: false } });
+    expectOk(await world.makeSuggestedRefund(made.ref, { deps: { payments: square } }));
     expect(await getPayPage(world.db, link.id, deps())).toMatchObject({ status: "refunded", late: { released: false, made: true } });
     expect(await netCardPaidCents(world.db, made.id)).toBe(0);
   });
@@ -535,8 +546,9 @@ describe("a booking that stops being active", () => {
     world.failLinks = null;
     clientPays();
     expect(await checkOpenPayLinks(world.db, deps())).toEqual({ paid: 1, closed: 0 });
-    expect(await world.db.select().from(refunds)).toMatchObject([{ amountCents: 10000, status: "succeeded", reason: `Paid after ${made.ref} was released for a reschedule code` }]);
-    expect((await world.emails("late_payment_refunded"))[0].body).toContain("was recorded after the booking was released for a reschedule code, so it is refunded to your card in full.");
+    expectOk(await world.makeSuggestedRefund(made.ref, { deps: { payments: square } }));
+    expect(await world.db.select().from(refunds)).toMatchObject([{ amountCents: 10000, status: "succeeded", reason: expect.stringContaining(`Paid after ${made.ref} was released for a reschedule code`) }]);
+    expect((await world.emails("late_payment_refunded"))[0].body).toContain("was recorded after the booking was released for a reschedule code, so it is due back to your card in full.");
     expect((await world.db.select().from(promoCodes).where(eq(promoCodes.code, moved.code)))[0].value).toBe(7600);
   });
 });
@@ -674,7 +686,9 @@ describe("when the processor cannot say whether a link was paid", () => {
     const late = minutesAfter(NOW, 22 * 24 * 60);
     expect(await runAt(late)).toMatchObject({ payLinksPaid: 1, waitingEndsFinished: 1 });
     expect(await row(made.ref)).toMatchObject({ status: "cancelled", endRequest: null });
-    // Refunded as it would have been when the client asked: neither the whole payment nor nothing.
+    // Suggested as it would have been when the client asked: neither the whole payment nor nothing.
+    expect((await row(made.ref)).refundSuggestedCents).toBe(16720);
+    expectOk(await world.makeSuggestedRefund(made.ref, { deps: { payments: square } }));
     expect((await world.db.select().from(refunds)).map((refund) => refund.amountCents)).toEqual([16720]);
     expect(await netCardPaidCents(world.db, made.id)).toBe(880);
     expect((await world.emails("booking_cancelled"))[0].body).toContain("$167.20");
@@ -689,7 +703,7 @@ describe("when the processor cannot say whether a link was paid", () => {
     const manage = world.manageDeps({ payments: square });
     expect((await Promise.all([finishWaitingEnd(world.db, made.id, manage), finishWaitingEnd(world.db, made.id, manage)])).sort()).toEqual(["finished", "none"]);
     expect(await finishWaitingEnds(world.db, manage)).toBe(0);
-    expect(await world.db.select().from(refunds)).toHaveLength(1);
+    expect((await row(made.ref)).refundSuggestedCents).toBe(16720);
     expect(await world.db.select().from(payments).where(eq(payments.bookingId, made.id))).toHaveLength(1);
     expect(await world.emails("booking_cancelled")).toHaveLength(1);
   });
@@ -1103,8 +1117,9 @@ describe("an owner closing by hand a link the processor then says was paid", () 
     expect(await closePayLinkByHand(world.db, owner, made.ref, { ...deps(), ownerEmail: "owner@studio.test" })).toEqual({
       ok: true,
       outcome: "was_paid",
-      late: { made: true },
+      late: { made: false },
     });
+    expectOk(await world.makeSuggestedRefund(made.ref, { deps: { payments: square } }));
     expect(await netCardPaidCents(world.db, made.id)).toBe(0);
   });
 });

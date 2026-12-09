@@ -10,10 +10,11 @@ import { countUpcoming, listBookings, listRefundProblems, listRefundsOwed } from
 import { resolveEmailTransport } from "@/server/email";
 import { SCHEDULER_STALE_MINUTES, schedulerLastRun, schedulerState } from "@/server/heartbeat";
 import { resolvePayments } from "@/server/payments";
+import { listRefundSuggestions } from "@/server/refund-suggestions";
 import { requireUser } from "@/server/session";
 import { otherMoneyNotice } from "@/server/test-mode";
 import { formatInstant, localDateOf } from "@/server/tz";
-import { recordRefundMadeInSquareAction } from "./actions";
+import { approveRefundSuggestionAction, declineRefundSuggestionAction, recordRefundMadeInSquareAction } from "./actions";
 import { AdminFrame, AdminLoading } from "./frame";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
@@ -38,12 +39,14 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
   const now = new Date();
   const today = localDateOf(now);
   const processor = resolvePayments().provider?.name ?? null;
-  const [upcoming, todays, problems, owed, otherMoney, lastRun] = await Promise.all([
+  const [upcoming, todays, problems, owed, suggested, otherMoney, lastRun] = await Promise.all([
     countUpcoming(db, now),
     listBookings(db, { from: today, to: today }),
     listRefundProblems(db),
     // Paid for more than they cost, after a move or a change by the studio (the owners' decision of 2026-11-27).
     listRefundsOwed(db),
+    // Worked out by the policies, made only by an owner (the owners' answers of 2026-12-08, 20; question 178).
+    listRefundSuggestions(db),
     // Bookings of the other kind of money, written by a server of the other mode since this one started.
     otherMoneyNotice(db, processor),
     schedulerLastRun(db),
@@ -114,12 +117,62 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
         </div>
       )}
 
-      {(owed.length > 0 || problems.length > 0) && (
+      {(owed.length > 0 || suggested.length > 0 || problems.length > 0) && (
         <div className="admin-card" id="refunds">
           <h3>Refunds</h3>
-          {owed.length > 0 && (
+          {(owed.length > 0 || suggested.length > 0) && (
             <section id="refunds-action-required" aria-labelledby="refunds-action-required-title">
               <h4 id="refunds-action-required-title">Action required</h4>
+              {suggested.length > 0 && (
+                <>
+                  <p style={{ fontSize: ".875rem" }}>
+                    Refunds the policies give, after a cancellation or a payment that came after a booking ended. Nothing is
+                    refunded until you do it: change the amount if you like, then &ldquo;Refund&rdquo;, or &ldquo;Don&apos;t
+                    refund&rdquo;.
+                  </p>
+                  <ul className="refund-suggestions">
+                    {suggested.map((row) => (
+                      <li key={row.ref} className="refund-suggestion">
+                        <p>
+                          <Link href={`/admin/appointments/${row.ref}#payment`}>{row.ref}</Link> · {row.customerName} ·{" "}
+                          {formatInstant(row.startAt)}
+                        </p>
+                        <p style={{ fontSize: ".85rem" }}>{row.note}</p>
+                        <div className="refund-suggestion-actions">
+                          <form action={approveRefundSuggestionAction} className="admin-form-row" style={{ marginBottom: 0 }}>
+                            <input type="hidden" name="ref" value={row.ref} />
+                            <input type="hidden" name="reason" value={row.note} />
+                            <div className="form-group">
+                              <label className="form-label" htmlFor={`suggested-${row.ref}`}>
+                                Refund to the card ($)
+                              </label>
+                              <input
+                                id={`suggested-${row.ref}`}
+                                name="amount"
+                                className="form-control"
+                                inputMode="decimal"
+                                defaultValue={(row.cents / 100).toFixed(2)}
+                                required
+                              />
+                            </div>
+                            <button type="submit" className="btn btn-dark btn-small" aria-label={`Refund ${row.ref}`}>
+                              Refund
+                            </button>
+                          </form>
+                          <form action={declineRefundSuggestionAction}>
+                            <input type="hidden" name="ref" value={row.ref} />
+                            <button type="submit" className="btn btn-outline btn-small" aria-label={`Don't refund ${row.ref}`}>
+                              Don&apos;t refund
+                            </button>
+                          </form>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {owed.length > 0 && (
+                <>
               <p style={{ fontSize: ".875rem" }}>
                 Bookings where the client overpaid after staff rescheduled or changed them. The client was told they&apos;ll get the
                 difference back. This isn&apos;t automatic: open the booking and use &ldquo;Refund the remaining credit&rdquo; under
@@ -149,13 +202,15 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
                   </tbody>
                 </table>
               </div>
+                </>
+              )}
             </section>
           )}
           {problems.length > 0 && (
             <section id="refunds-processing" aria-labelledby="refunds-processing-title">
               <h4 id="refunds-processing-title">Processing</h4>
               <p style={{ fontSize: ".875rem" }}>
-                Automatic refunds that haven&apos;t gone through yet. Failed refunds are retried automatically. If one keeps failing,
+                Refunds sent that haven&apos;t gone through yet. Failed refunds are retried automatically. If one keeps failing,
                 refund it in Square, then click &ldquo;Refunded it in Square&rdquo; so the site stops retrying.
               </p>
               <div className="data-table-wrap">

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { settings, staffScheduleShifts, staffUnavailable } from "@/db/schema";
-import { removeStaff } from "./admin";
+import { eq } from "drizzle-orm";
+import { staffScheduleShifts, staffUnavailable, users } from "@/db/schema";
+import { removeStaff, setManagesSchedule } from "./admin";
 import type { AuthUser } from "./auth";
 import { assignShifts, loadSchedule, markUnavailable, removeShift, removeUnavailable, updateShift } from "./staff-schedule";
 import { createTestWorld, type TestWorld } from "./testing";
@@ -91,18 +92,25 @@ describe("the staff schedule", () => {
     expect(await world.db.select().from(staffScheduleShifts)).toHaveLength(2);
   });
 
-  it("gives managing the schedule to attendants only when the owners switch it on", async () => {
+  it("lets the people the owners choose manage the schedule, one by one (question 179)", async () => {
     expect(await assignShifts(world.db, amy, { userId: pat.id, days: ["2026-12-10"], startMinute: 540, endMinute: 600, note: "" }, TODAY)).toEqual({
       ok: false,
       message: "You can't assign shifts.",
     });
-    await world.db.insert(settings).values({ key: "managerSchedulesStaff", value: true });
+    expect(await setManagesSchedule(world.db, amy.id, true)).toBe(true);
     expect(await assignShifts(world.db, amy, { userId: pat.id, days: ["2026-12-10"], startMinute: 540, endMinute: 600, note: "" }, TODAY)).toMatchObject({ ok: true });
     const view = (await loadSchedule(world.db, amy, SPAN))!;
     expect(view.manages).toBe(true);
     expect(view.onSchedule).toBe(true);
-    // The photographers' own switch stays off.
+    // Not every attendant or photographer with her: Pat was not chosen.
     expect((await loadSchedule(world.db, pat, SPAN))!.manages).toBe(false);
+    // Taken back, and gone with the person's access.
+    expect(await setManagesSchedule(world.db, amy.id, false)).toBe(true);
+    expect((await loadSchedule(world.db, amy, SPAN))!.manages).toBe(false);
+    expect(await setManagesSchedule(world.db, pat.id, true)).toBe(true);
+    await removeStaff(world.db, pat.id);
+    const [after] = await world.db.select({ manages: users.managesSchedule }).from(users).where(eq(users.id, pat.id));
+    expect(after.manages).toBe(false);
   });
 
   it("takes someone off the schedule when they are removed from the staff", async () => {

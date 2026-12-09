@@ -127,6 +127,7 @@ describe("money the scheduled tasks settle later", () => {
     const booked = expectOk(await world.book({ date: "2026-11-27" }));
     world.failRefunds = "Square is not answering.";
     expect(await cancelBooking(world.db, booked.ref, { kind: "token", token: booked.manageToken }, world.manageDeps())).toMatchObject({ ok: true });
+    expectOk(await world.makeSuggestedRefund(booked.ref));
     world.failRefunds = null;
     expect(await tick(hoursAfter(NOW, 1))).toMatchObject({ refundsSucceeded: 1, refundsFailed: 0 });
     expect(world.refundCalls.map((call) => call.amountCents)).toEqual([17807, 17807]);

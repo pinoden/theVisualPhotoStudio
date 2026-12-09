@@ -45,7 +45,9 @@ describe("cancelling a booking with a sale, a pet fee, a discount code and tax t
     const { booked, codeRow } = await bookAll(FAR);
     const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
     // $99.43 less the $40 pet fee is $59.43, with all the tax; its 5% fee is $2.97.
-    expect(result).toMatchObject({ refundCents: 5646, feeCents: 297, creditCents: 4000, refund: "sent" });
+    expect(result).toMatchObject({ refundCents: 5646, feeCents: 297, creditCents: 4000, refund: "none" });
+    // Suggested to an owner, who sends it (question 178).
+    expect(expectOk(await world.makeSuggestedRefund(booked.ref)).refund).toBe("sent");
     expect(world.refundCalls.map((call) => call.amountCents)).toEqual([5646]);
     // Every cent is accounted for: to the card, as credit, and the fee kept.
     expect(5646 + 4000 + 297).toBe(9943);

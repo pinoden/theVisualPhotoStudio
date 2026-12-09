@@ -225,6 +225,8 @@ describe("every email to a client", () => {
       emails.ownerRefundOwedNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", cents: 700, change: "C", appointmentUrl: "U" }),
       emails.ownerRefundNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", amountCents: 100, automatic: true }),
       emails.ownerRefundNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", amountCents: 100, automatic: true, failedReason: "R" }),
+      emails.ownerRefundReviewNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", cents: 100, why: "W", overviewUrl: "U" }),
+      emails.suggestedRefundSentEmail({ to: "a@x.test", name: "Jane", ref: "VS-1", cents: 100, sent: true }),
       emails.ownerRefundWaitingNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", amountCents: 100, reason: "R" }),
       emails.ownerCaptureNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", amountCents: 100, reason: "R", givenBackAt: new Date("2026-12-20T15:00:00Z") }),
       emails.ownerReservationLapsedNotice({ to: "o@x.test", ref: "VS-1", customer: "Jane", amountCents: 100, dueCents: 100 }),

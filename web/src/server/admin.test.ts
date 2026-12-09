@@ -51,7 +51,7 @@ async function freeStarts(studio: string, date: string, durationMinutes = 60) {
 describe("staff", () => {
   it("gives an address access as a Studio Attendant, and shows the roster", async () => {
     const added = expectOk(await addStaff(world.db, " Sam@Studio.test ", "Sam"));
-    expect(await listStaff(world.db)).toEqual([{ id: added.id, email: "sam@studio.test", name: "Sam", level: "manager" }]);
+    expect(await listStaff(world.db)).toEqual([{ id: added.id, email: "sam@studio.test", name: "Sam", level: "manager", managesSchedule: false }]);
   });
 
   it("adds a Photographer, lists photographers first, and changes a person's level without signing them out", async () => {
@@ -82,7 +82,7 @@ describe("staff", () => {
 
   it("lists, changes and removes a retired attendant of assigned days (`staff`) as a Studio Attendant", async () => {
     const old = await world.addUser("old@studio.test", "staff", "Old");
-    expect(await listStaff(world.db)).toEqual([{ id: old.id, email: "old@studio.test", name: "Old", level: "manager" }]);
+    expect(await listStaff(world.db)).toEqual([{ id: old.id, email: "old@studio.test", name: "Old", level: "manager", managesSchedule: false }]);
     expect(await setStaffLevel(world.db, old.id, "photographer")).toBe(true);
     await removeStaff(world.db, old.id);
     expect((await world.db.select().from(users).where(eq(users.id, old.id)))[0].role).toBe("customer");
@@ -305,6 +305,7 @@ describe("the bookings list", () => {
     const booked = expectOk(await world.book({ date: FAR }));
     world.failRefunds = "Card network down";
     await cancelBooking(world.db, booked.ref, { kind: "token", token: booked.manageToken }, world.manageDeps());
+    await world.makeSuggestedRefund(booked.ref);
     expect(await listRefundProblems(world.db)).toMatchObject([
       { ref: booked.ref, customerName: "Jane Smith", amountCents: 16720, status: "failed", error: "Card network down" },
     ]);

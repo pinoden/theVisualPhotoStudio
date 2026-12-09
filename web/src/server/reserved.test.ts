@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { bookings, payments, refunds } from "@/db/schema";
-import { cancelBooking, netCardPaidCents, retryOpenRefunds } from "./manage";
+import { cancelBooking, netCardPaidCents } from "./manage";
 import { settleReservedPayments } from "./reserved";
 import { createTestWorld, expectOk, FAR, hoursAfter, NOW, OWNER_EMAIL, type TestWorld } from "./testing";
 import { formatInstant } from "./tz";
@@ -84,11 +84,10 @@ describe("money reserved for a booking and not taken yet", () => {
       },
     };
     expect(await settleReservedPayments(world.db, racing)).toEqual({ taken: 1, released: 0 });
-    expect(await world.db.select({ amountCents: refunds.amountCents, status: refunds.status, automatic: refunds.automatic }).from(refunds)).toEqual([
-      { amountCents: 17600, status: "pending", automatic: true },
-    ]);
-    // Sent with the other refunds, by the same run of the scheduled task.
-    expect(await retryOpenRefunds(world.db, world.manageDeps())).toEqual({ succeeded: 1, failed: 0 });
+    // Not refunded by the site: suggested in full, for an owner to send (question 178).
+    expect(await world.db.select().from(refunds)).toEqual([]);
+    expect((await world.db.select().from(bookings).where(eq(bookings.ref, booked.ref)))[0].refundSuggestedCents).toBe(17600);
+    expect(expectOk(await world.makeSuggestedRefund(booked.ref)).refund).toBe("sent");
     expect(world.refundCalls.map((call) => call.amountCents)).toEqual([17600]);
     expect(await netCardPaidCents(world.db, booking.id)).toBe(0);
   });

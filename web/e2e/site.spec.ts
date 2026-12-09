@@ -84,6 +84,8 @@ const BACK_OWNER = "owner24@studio.test";
 const IPAD_OWNER = "owner25@studio.test";
 /** The owner of the Staff Schedule's test. */
 const SCHEDULE_OWNER = "owner26@studio.test";
+/** Reviews the refund a cancellation suggests (question 178). */
+const REFUNDS_OWNER = "owner27@studio.test";
 /** The owner who adds a seasonal decor setup (question 101). */
 const SETUPS_OWNER = "owner22@studio.test";
 const STAFF = "sam.e2e@studio.test";
@@ -733,7 +735,7 @@ test("a code only works for the person it was sent to", async ({ page }) => {
   await expect(byText(page, /belongs to a different email address/)).toBeVisible();
 });
 
-test("cancelling a week or more ahead refunds the card automatically", async ({ page }) => {
+test("cancelling a week or more ahead suggests the refund, which an owner reviews and sends", async ({ page }) => {
   await bookStudioFirstToPayment(page, { studios: ["Studio Paris"], date: FAR, duration: "1 hr", time: "10:00 AM", customer: bob });
   const ref = await confirmAndGetRef(page, "Confirm & pay $68");
 
@@ -746,13 +748,26 @@ test("cancelling a week or more ahead refunds the card automatically", async ({ 
   await expect(byText(page, "Your booking is cancelled. You will be refunded $64.60 to your card. The 5% processing fee ($3.40) is not refundable.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Booking Cancelled" })).toBeVisible();
 
-  // The client is told; the owners are not emailed about a refund that went through (question 162: routine refunds
-  // show in the admin, and that email is off until an owner switches it on under Emails).
-  expect((await latestEmail(page, "booking_cancelled", bob.email)).body).toContain(ref);
+  // Nothing is refunded by the site (question 178): the client is told what is due, and that the studio sends it.
+  const cancelled = await latestEmail(page, "booking_cancelled", bob.email);
+  expect(cancelled.body).toContain(ref);
+  expect(cancelled.body).toContain("A refund of $64.60 is due to your card ($3.40 processing fee kept). The studio sends each refund itself");
+  // The owners are told it waits for them, and find it on the Overview, under Refunds, Action required.
   const outbox = await page.context().newPage();
   await outbox.goto("/dev/outbox");
-  await expect(outbox.locator(".admin-card", { hasText: `To ${OWNER} · owner_refund_notice` }).filter({ hasText: ref })).toHaveCount(0);
+  await expect(outbox.locator(".admin-card", { hasText: `To ${OWNER} · owner_refund_review` }).filter({ hasText: ref })).toHaveCount(1);
   await outbox.close();
+  await signIn(page, REFUNDS_OWNER, "/admin");
+  const suggestion = onScreen(page.locator("#refunds-action-required .refund-suggestion", { hasText: ref }));
+  await expect(suggestion).toContainText("The client cancelled");
+  await expect(suggestion.getByLabel("Refund to the card ($)")).toHaveValue("64.60");
+  expect(await accessibilityProblems(page), "the overview with a refund to review").toEqual([]);
+  // The owner may change the amount before sending it.
+  await suggestion.getByLabel("Refund to the card ($)").fill("60");
+  await suggestion.getByRole("button", { name: `Refund ${ref}`, exact: true }).click();
+  await expect(byText(page, /\$60 refunded/)).toBeVisible();
+  await expect(page.locator("#refunds-action-required .refund-suggestion", { hasText: ref })).toHaveCount(0);
+  expect((await latestEmail(page, "refund_sent", bob.email)).body).toContain("A refund of $60 is on its way to your card.");
 });
 
 test("a pet fee is not refunded to the card: it comes back as studio credit", async ({ page }) => {
@@ -1780,6 +1795,10 @@ test("the owners add a seasonal decor setup, the Styled Setups page shows it, an
   await byLabel(form, "Last day").fill(addDays(day, 10));
   await byLabel(form, "Description").fill("A warm, romantic Christmas space inspired by timeless holiday elegance.");
   await form.getByLabel(/^Highlights/).fill("A classic Christmas fireplace moment.\nA rich red holiday corner.");
+  // The admin page prefetches the public pages it links to. A prefetch of /styled-setups still being drawn from the old
+  // setups when the new one is saved is stored after the save cleared the cache, and is what the guest below would get
+  // (CI's production build, twice on 2026-12-08). Let it finish first; the next refresh, a minute on, would correct it.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Add the setup" }).click();
   await expect(byText(page, "Setup added. Add its pictures below.")).toBeVisible();
   const card = page.locator("#setup-christmas-2026-paris");
@@ -2655,7 +2674,9 @@ test("the owners look a customer up, see what they paid, and correct their stamp
   // Everything she paid this year, added up, with a receipt for each booking; and the file of the year.
   const year = todayInStudio().slice(0, 4);
   const payments = onScreen(page.locator("#payments"));
-  await expect(payments).toContainText(`${year}: $345.00 paid, $64.60 refunded`);
+  // Her cancelled booking's refund waits for an owner (question 178): nothing of it is counted as refunded.
+  await expect(payments).toContainText(`${year}: $345.00 paid`);
+  await expect(payments).not.toContainText(`$64.60 refunded`);
   await expect(payments.locator(".receipt-list li")).toHaveCount(4);
   const janesPage = `/admin/customers/${encodeURIComponent(jane.email)}`;
   const file = await page.request.get(`${janesPage}/receipts/year/${year}/pdf`);
@@ -2908,13 +2929,28 @@ test("staff mark the times they can't work, and the owners assign, change and re
   await owner.getByRole("button", { name: `Remove the shift of Mia on ${longDateLabel(day)}` }).click();
   await expect(byText(owner, "Shift removed.")).toBeVisible();
   await expect(cell(owner)).not.toContainText("Mia: shift");
-  await ownerContext.close();
 
-  // Pat sees the shift.
+  // Pat sees the shift, and only her own schedule, until the owner lets her manage it: one person at a time, on the
+  // Staff page (the owners' answers of 2026-12-08, 19; question 179).
   const patContext = await browser.newContext();
   const pat = await patContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/schedule");
   await expect(onScreen(pat.locator("#shifts"))).toContainText(`${longDateLabel(day)}, 9:00 am - 3:00 pm`);
+  await expect(pat.getByRole("button", { name: "Assign shift" })).toHaveCount(0);
+  await owner.goto("/admin/staff");
+  const patCard = owner.locator(".admin-card", { hasText: PHOTOGRAPHER });
+  await patCard.getByLabel(/Manages the Staff Schedule/).check();
+  await patCard.getByRole("button", { name: /^Save who manages the Staff Schedule/ }).click();
+  await expect(byText(owner, "Saved. They can now manage the Staff Schedule.")).toBeVisible();
+  await expect(owner.locator(".admin-card", { hasText: PHOTOGRAPHER }).getByLabel(/Manages the Staff Schedule/)).toBeChecked();
+  await pat.reload();
+  await expect(pat.getByRole("button", { name: "Assign shift" })).toBeVisible();
+  await expect(cell(pat)).toContainText("Mia");
+  // And back: the next tests expect her as she was.
+  await owner.locator(".admin-card", { hasText: PHOTOGRAPHER }).getByLabel(/Manages the Staff Schedule/).uncheck();
+  await owner.locator(".admin-card", { hasText: PHOTOGRAPHER }).getByRole("button", { name: /^Save who manages the Staff Schedule/ }).click();
+  await expect(byText(owner, "Saved. They now see only their own schedule.")).toBeVisible();
+  await ownerContext.close();
   await patContext.close();
 });
 

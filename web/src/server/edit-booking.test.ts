@@ -173,9 +173,10 @@ describe("a booking paid for more than it costs is cancelled", () => {
     expect(result.message).toBe(
       `You will be refunded ${formatCents(refundCents)} to your card. The 5% processing fee (${formatCents(feeCents)}) is not refundable. Of the refund to your card, ${formatCents(beyondCents)} is what you paid beyond the booking's price: that part comes back in full.`,
     );
-    expect(await refundsOf(booked.ref)).toEqual([{ amountCents: refundCents, creditCents: beyondCents }]);
+    expectOk(await world.makeSuggestedRefund(booked.ref));
+    expect(await refundsOf(booked.ref)).toMatchObject([{ amountCents: refundCents }]);
     const notes = (await world.db.select({ note: bookingEvents.note }).from(bookingEvents).where(eq(bookingEvents.bookingId, (await rowOf(booked.ref)).id))).map((event) => event.note);
-    expect(notes.at(-1)).toBe(`Refund ${formatCents(refundCents)}; of it ${formatCents(beyondCents)} paid beyond the booking's price, given back in full`);
+    expect(notes.at(-2)).toBe(`Refund ${formatCents(refundCents)} suggested; of it ${formatCents(beyondCents)} paid beyond the booking's price, given back in full`);
   });
 
   it("too late for a refund: the code is for the price, or the price is kept, and what was paid beyond it still comes back whole", async () => {
@@ -186,7 +187,8 @@ describe("a booking paid for more than it costs is cancelled", () => {
     expect(result).toMatchObject({ refundCents: coded.beyondCents, feeCents: 0 });
     expect(result.message).toContain(`What you paid, ${formatCents(coded.priceCents)}, is given to you as a credit code for a new booking`);
     expect(result.message).toContain(`That is for the booking's own price: the ${formatCents(coded.beyondCents)} you paid beyond it is refunded to your card in full.`);
-    expect(await refundsOf(coded.booked.ref)).toEqual([{ amountCents: coded.beyondCents, creditCents: coded.beyondCents }]);
+    expectOk(await world.makeSuggestedRefund(coded.booked.ref));
+    expect(await refundsOf(coded.booked.ref)).toMatchObject([{ amountCents: coded.beyondCents }]);
     expect((await world.emails("booking_cancelled")).at(-1)?.body).toContain(`the ${formatCents(coded.beyondCents)} you paid beyond it is refunded to your card in full`);
     // The terms speak of the price only, since the card does get the part beyond it (the test session of 2026-12-05).
     expect(result.message).toContain("Nothing of the booking's price is refunded to your card, because the booking starts in less than 7 days.");
@@ -202,6 +204,7 @@ describe("a booking paid for more than it costs is cancelled", () => {
     expect(kept.message).toBe(
       `No refund or credit is due, because the booking starts in less than 2 days. If you have a real emergency, please contact the studio. That is for the booking's own price: the ${formatCents(late.beyondCents)} you paid beyond it is refunded to your card in full.`,
     );
-    expect(await refundsOf(late.booked.ref)).toEqual([{ amountCents: late.beyondCents, creditCents: late.beyondCents }]);
+    expectOk(await world.makeSuggestedRefund(late.booked.ref));
+    expect(await refundsOf(late.booked.ref)).toMatchObject([{ amountCents: late.beyondCents }]);
   });
 });
