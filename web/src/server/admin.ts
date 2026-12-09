@@ -10,7 +10,6 @@ import {
   refunds,
   specialDates,
   staffScheduleShifts,
-  staffShifts,
   staffUnavailable,
   studioHolds,
   studioHours,
@@ -113,7 +112,7 @@ export async function setManagesSchedule(db: DbLike, userId: string, manages: bo
   return changed.length === 1;
 }
 
-/** Take admin access away at once, from an attendant or a photographer: role, shifts, the Staff Schedule and open sessions. */
+/** Take admin access away at once, from an attendant or a photographer: role, the Staff Schedule and open sessions. */
 export async function removeStaff(db: Db, userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const changed = await tx
@@ -122,7 +121,6 @@ export async function removeStaff(db: Db, userId: string): Promise<void> {
       .where(and(eq(users.id, userId), inArray(users.role, [...STAFF_ROLES])))
       .returning({ id: users.id });
     if (changed.length === 0) return;
-    await tx.delete(staffShifts).where(eq(staffShifts.userId, userId));
     // Off the Staff Schedule too: their shifts and the times they marked.
     await tx.delete(staffScheduleShifts).where(eq(staffScheduleShifts.userId, userId));
     await tx.delete(staffUnavailable).where(eq(staffUnavailable.userId, userId));

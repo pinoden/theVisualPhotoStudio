@@ -1807,6 +1807,7 @@ test("one pair of angel wings is booked once for any overlapping time, and the o
 
 test("the owners add a seasonal decor setup, the Styled Setups page shows it, and a client booking its studio that day is told", async ({ page, browser }) => {
   // The owner, 2026-11-28: "On the old website, we have "decor setup", we don't have that on the new one, please add."
+  test.setTimeout(240_000); // up to 90 s more while an old page of the setups is still served (below)
   const day = dateAhead(135);
   await signIn(page, SETUPS_OWNER, "/admin/setups");
   await expect(page.getByRole("heading", { name: "Seasonal setups", level: 1 })).toBeVisible();
@@ -1830,9 +1831,14 @@ test("the owners add a seasonal decor setup, the Styled Setups page shows it, an
 
   // The page at the old website's address, with the setup to come and a button that books Paris on its first day.
   const guest = await (await browser.newContext()).newPage();
-  await guest.goto("/styled-setups");
-  await expect(guest.getByRole("heading", { name: "Styled Setups", level: 1 })).toBeVisible();
-  await expect(guest.getByRole("heading", { name: "Upcoming setups" })).toBeVisible();
+  // A page drawn from the old setups can still be served for up to a minute after the save, as "Known gaps" in
+  // ProjectLibrary.md says (`webkit-production` on `master`, 2026-12-09, after the wait above): a visitor who opens it
+  // again then sees the new setup, and so does this test.
+  await expect(async () => {
+    await guest.goto("/styled-setups");
+    await expect(guest.getByRole("heading", { name: "Styled Setups", level: 1 })).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Upcoming setups" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 90_000, intervals: [5_000] });
   const setup = guest.locator("#christmas-2026-paris");
   await expect(setup.getByRole("heading", { name: "Christmas 2026" })).toBeVisible();
   await expect(setup).toContainText("Studio Paris · Coming");

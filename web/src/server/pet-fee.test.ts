@@ -406,7 +406,6 @@ describe("the pet did not come", () => {
 
   it("is the owners' decision: staff and customers cannot, and staff are not shown it", async () => {
     const booked = expectOk(await withPet());
-    await world.db.execute(`insert into staff_shifts (user_id, day) values ('${sam.id}', '${NEAR}')`);
     expect(await givePetFeeCredit(world.db, sam, booked.ref, deps())).toMatchObject({ ok: false, reason: "forbidden" });
     expect((await getAppointment(world.db, sam, booked.ref, NOW))!.petFee).toBeNull();
     expect(await codes()).toHaveLength(0);
