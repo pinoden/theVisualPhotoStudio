@@ -40,6 +40,10 @@ test("an owner sets up two-factor sign-in, signs in with a recovery code, and a 
   // Until then the admin is not theirs: any of its pages leads here.
   await page.goto("/admin/staff");
   await page.waitForURL(/\/account\/two-factor\?next=%2Fadmin%2Fstaff$/);
+  // The account page keeps the way in, and the admin's own address leads here too (an owner found neither, 2026-12-09).
+  await page.goto("/account");
+  await page.locator(".account-who").getByRole("link", { name: "Admin", exact: true }).click();
+  await page.waitForURL(/\/account\/two-factor\?next=%2Fadmin$/);
   // The same key, however often the page is opened.
   expect((await page.locator(".two-factor-secret").innerText()).replace(/\s+/g, "")).toBe(secret);
   await byLabel(page, "Code from the app").fill("000000");
@@ -51,7 +55,9 @@ test("an owner sets up two-factor sign-in, signs in with a recovery code, and a 
   const recovery = await page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem").allInnerTexts();
   expect(recovery).toHaveLength(10);
   await page.getByRole("link", { name: "I have kept them: continue" }).click();
-  await page.waitForURL((url) => url.pathname === "/admin/staff");
+  await page.waitForURL((url) => url.pathname === "/admin");
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  await page.goto("/admin/staff");
   await expect(page.locator("#owners-two-factor")).toContainText("Two-factor sign-in: set up");
 
   // Another browser: the app's code is asked for; a recovery code does instead, and the device is remembered.

@@ -11,7 +11,7 @@ import { resolveEmailTransport } from "@/server/email";
 import { SCHEDULER_STALE_MINUTES, schedulerLastRun, schedulerState } from "@/server/heartbeat";
 import { resolvePayments } from "@/server/payments";
 import { listRefundSuggestions } from "@/server/refund-suggestions";
-import { requireUser } from "@/server/session";
+import { pendingSecondStep, requireUser } from "@/server/session";
 import { otherMoneyNotice } from "@/server/test-mode";
 import { formatInstant, localDateOf } from "@/server/tz";
 import { approveRefundSuggestionAction, declineRefundSuggestionAction, recordRefundMadeInSquareAction } from "./actions";
@@ -32,6 +32,8 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
   // The Overview is the owners'. An attendant or a photographer who types the admin's own address is sent to the page they
   // work from, the calendar, in place of "This page could not be found" (the owners' decision of 2026-11-27; the
   // preview test of 2026-11-21, point 7). Anyone else gets "not found", as on every page of the owners.
+  // The admin's second step first (question 173), as on every other admin page.
+  if (await pendingSecondStep()) redirect(`/account/two-factor?next=${encodeURIComponent("/admin")}`);
   const user = await requireUser("/admin");
   if (user.role !== "owner" && worksInAdmin(user.role)) redirect("/admin/calendar");
   if (user.role !== "owner") notFound();

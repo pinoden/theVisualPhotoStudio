@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { pendingSecondStep } from "@/server/session";
 
 /** The pages of a customer's account. */
 export const ACCOUNT_TABS = [
@@ -14,8 +15,11 @@ export const ACCOUNT_TABS = [
  * The top of every account page: who is signed in, the way out, and the
  * account's own menu. Rendered by each page after its own `requireUser`, never
  * from a layout, so nothing of an account reaches someone who is not signed in.
+ *
+ * Someone who works in the admin and has not passed its second step in this session (question 173) is a client to
+ * every page, `user` included, but keeps the way into the admin here: its pages send them to the second step first.
  */
-export function AccountFrame({
+export async function AccountFrame({
   user,
   active,
   children,
@@ -24,18 +28,19 @@ export function AccountFrame({
   active: (typeof ACCOUNT_TABS)[number]["href"];
   children: ReactNode;
 }) {
+  const role = (await pendingSecondStep())?.user.role ?? user.role;
   return (
     <>
       <div className="notice account-who">
         <span>
           Signed in as <strong>{user.email}</strong>
-          {user.role === "staff" && (
+          {role === "staff" && (
             <>
               {" · "}
               <Link href="/staff">Staff day sheet</Link>
             </>
           )}
-          {(user.role === "manager" || user.role === "photographer") && (
+          {(role === "manager" || role === "photographer") && (
             <>
               {" · "}
               <Link href="/admin/calendar">Studio calendar</Link>
@@ -43,7 +48,7 @@ export function AccountFrame({
               <Link href="/staff">Day sheet</Link>
             </>
           )}
-          {user.role === "owner" && (
+          {role === "owner" && (
             <>
               {" · "}
               <Link href="/admin">Admin</Link>
