@@ -65,7 +65,9 @@ describe("cancelling a booking that has a pet fee", () => {
 
     const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
     // $78 of studio less 5%; the $40 stays off the card, and the fee is not taken on it.
-    expect(result).toMatchObject({ refundCents: 7410, feeCents: 390, creditCents: 4000, refund: "sent" });
+    expect(result).toMatchObject({ refundCents: 7410, feeCents: 390, creditCents: 4000, refund: "none" });
+    // Suggested to an owner, who sends it (question 178).
+    expect(expectOk(await world.makeSuggestedRefund(booked.ref)).refund).toBe("sent");
     expect(world.refundCalls.map((call) => call.amountCents)).toEqual([7410]);
 
     const [credit] = await codes();
@@ -80,7 +82,8 @@ describe("cancelling a booking that has a pet fee", () => {
     expect(credit.code).toMatch(/^[A-Z]{1,3}-SC-\d{4}(-\d+)?$/);
 
     const [mail] = await world.emails("booking_cancelled");
-    expect(mail.body).toContain("A refund of $74.10 is on its way to your card ($3.90 processing fee kept)");
+    expect(mail.body).toContain("A refund of $74.10 is due to your card ($3.90 processing fee kept). The studio sends each refund itself");
+    expect((await world.emails("refund_sent"))[0].body).toContain("A refund of $74.10 is on its way to your card.");
     expect(mail.body).toContain("The pet fee of $40 is not refunded to a card. It is returned to you as studio credit:");
     // Nothing else came of this cancellation: no line about money paid at the studio or a code given back.
     expect(mail.body).not.toContain("paid at the studio");

@@ -8,6 +8,7 @@ import type { PaymentProvider } from "./payments";
 import {
   cancelBooking,
   cancelOutcomeText,
+  declineRefundSuggestion,
   processRefund,
   getManageChoices,
   getManageOptions,
@@ -46,66 +47,54 @@ const byToken = (token: string): Actor => ({ kind: "token", token });
 const NEAR_START = new Date("2026-11-18T15:00:00Z"); // NEAR at 10:00 local
 
 describe("cancelling", () => {
-  it("7 or more days ahead: refunds the card automatically, less the 5% fee, and frees the slot", async () => {
+  it("7 or more days ahead: suggests the refund, less the 5% fee, for an owner to make, and frees the slot (question 178)", async () => {
     const booked = expectOk(await world.book({ date: FAR })); // $176
     const row = await bookingRow(booked.ref);
 
     const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
-    expect(result).toMatchObject({ refundCents: 16720, feeCents: 880, refund: "sent" });
+    expect(result).toMatchObject({ refundCents: 16720, feeCents: 880, refund: "none" });
     expect(result.message).toBe("You will be refunded $167.20 to your card. The 5% processing fee ($8.80) is not refundable.");
 
-    // The processor was asked once, for the right payment and amount.
-    const [refundRow] = await world.db.select().from(refunds);
-    expect(world.refundCalls).toEqual([
-      { paymentId: `mock_${row.id}`, amountCents: 16720, idempotencyKey: refundRow.id, reason: `Cancellation of ${booked.ref}` },
-    ]);
-    expect(refundRow).toMatchObject({ status: "succeeded", automatic: true, amountCents: 16720 });
-    expect((await world.db.select().from(payments))[0].refundedCents).toBe(16720);
-
-    expect(await bookingRow(booked.ref)).toMatchObject({ status: "cancelled", cancelReason: "customer" });
+    // Nothing is refunded by itself: the refund waits for an owner, with why.
+    expect(world.refundCalls).toEqual([]);
+    expect(await world.db.select().from(refunds)).toEqual([]);
+    const cancelled = await bookingRow(booked.ref);
+    expect(cancelled).toMatchObject({ status: "cancelled", cancelReason: "customer", refundSuggestedCents: 16720 });
+    expect(cancelled.refundSuggestedNote).toContain(`The client cancelled booking ${booked.ref}`);
+    expect(cancelled.refundSuggestedNote).toContain("the policies give back $167.20 to the card, less the 5% processing fee ($8.80)");
     expect((await world.db.select().from(studioHolds)).every((hold) => !hold.active)).toBe(true);
     expect((await world.book({ date: FAR, customer: { name: "Next", email: "next@example.com", phone: "5550100100" } })).ok).toBe(true);
 
     const [toCustomer] = await world.emails("booking_cancelled");
     expect(toCustomer.toEmail).toBe("jane@example.com");
-    expect(toCustomer.body).toContain("A refund of $167.20 is on its way to your card ($8.80 processing fee kept)");
-    const [toOwner] = await world.emails("owner_refund_notice");
-    expect(toOwner.toEmail).toBe(OWNER_EMAIL);
-    expect(toOwner.body).toContain(`An automatic refund of $167.20 was sent for booking ${booked.ref}`);
+    expect(toCustomer.body).toContain("A refund of $167.20 is due to your card ($8.80 processing fee kept). The studio sends each refund itself");
+    expect(toCustomer.body).not.toContain("on its way to your card");
+    const [review] = await world.emails("owner_refund_review");
+    expect(review.toEmail).toBe(OWNER_EMAIL);
+    expect(review.subject).toBe(`ACTION NEEDED: $167.20 refund to review for ${booked.ref}`);
+
+    // The owner makes it, from the Overview: the processor is asked once, for the right payment and amount.
+    expect(expectOk(await world.makeSuggestedRefund(booked.ref)).refund).toBe("sent");
+    const [refundRow] = await world.db.select().from(refunds);
+    expect(world.refundCalls).toEqual([{ paymentId: `mock_${row.id}`, amountCents: 16720, idempotencyKey: refundRow.id, reason: expect.stringContaining(`The client cancelled booking ${booked.ref}`) }]);
+    expect(refundRow).toMatchObject({ status: "succeeded", automatic: false, amountCents: 16720 });
+    expect((await world.db.select().from(payments).where(eq(payments.bookingId, row.id)))[0].refundedCents).toBe(16720);
+    expect((await bookingRow(booked.ref)).refundSuggestedCents).toBe(0);
   });
 
-  it("in time, with a card refund that does not go through: the email says it has not reached the card, as the screen does", async () => {
-    const booked = expectOk(await world.book({ date: FAR }));
-    world.failRefunds = "The card account is closed";
-    const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
-    expect(result.refund).toBe("pending");
-    const [mail] = await world.emails("booking_cancelled");
-    expect(mail.body).toContain(
-      "A refund of $167.20 is due to your card ($8.80 processing fee kept), and has not reached it yet: the studio has been told, and will see that it does.",
-    );
-    expect(mail.body).not.toContain("on its way");
-    expect(await world.emails("refund_not_yet")).toHaveLength(0);
-  });
+  it("an owner may refund another amount than the one suggested, or decide not to refund", async () => {
+    const first = expectOk(await world.book({ date: FAR }));
+    expectOk(await cancelBooking(world.db, first.ref, byToken(first.manageToken), world.manageDeps()));
+    expect(expectOk(await world.makeSuggestedRefund(first.ref, { cents: 10000 })).refundCents).toBe(10000);
+    expect((await world.db.select().from(refunds))[0].amountCents).toBe(10000);
+    expect((await bookingRow(first.ref)).refundSuggestedCents).toBe(0);
 
-  it("with a card refund that fails after its email has left: a second email puts it right", async () => {
-    const booked = expectOk(await world.book({ date: FAR }));
-    const deps = world.manageDeps();
-    // The scheduled task takes the cancellation's email on its way while the processor is still answering, and the refund fails.
-    const payments = {
-      ...deps.payments!,
-      refund: async () => {
-        await world.db.update(emailOutbox).set({ attempts: 1 }).where(eq(emailOutbox.kind, "booking_cancelled"));
-        return { ok: false as const, message: "The card account is closed" };
-      },
-    };
-    expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), { ...deps, payments }));
-    expect((await world.emails("booking_cancelled"))[0].body).toContain("is on its way to your card");
-    const [followUp] = await world.emails("refund_not_yet");
-    expect(followUp.toEmail).toBe("jane@example.com");
-    expect(followUp.subject).toBe(`Refund update for booking ${booked.ref}`);
-    expect(followUp.body).toContain(
-      `About your cancelled booking ${booked.ref}: A refund of $167.20 is due to your card ($8.80 processing fee kept), and has not reached it yet: the studio has been told, and will see that it does.`,
-    );
+    const second = expectOk(await world.book({ date: FAR, startMinute: 15 * 60 }));
+    expectOk(await cancelBooking(world.db, second.ref, byToken(second.manageToken), world.manageDeps()));
+    expect(await declineRefundSuggestion(world.db, second.ref, OWNER_EMAIL, NOW)).toBe(true);
+    expect(await declineRefundSuggestion(world.db, second.ref, OWNER_EMAIL, NOW)).toBe(false);
+    expect((await bookingRow(second.ref)).refundSuggestedCents).toBe(0);
+    expect(await world.db.select().from(refunds)).toHaveLength(1);
   });
 
   it("inside 7 days: cancels without a refund and says why", async () => {
@@ -128,14 +117,14 @@ describe("cancelling", () => {
     expect(expectOk(await cancelBooking(world.db, tenDays.ref, byToken(tenDays.manageToken), world.manageDeps()))).toMatchObject({
       refundCents: 17600 - 880,
       feeCents: 880,
-      refund: "sent",
+      refund: "none",
     });
     // Exactly 7 days before the start is still in time: Saturday 10:00 for a booking on Saturday the 21st at 10:00.
     const onTheLine = expectOk(await world.book({ date: "2026-11-21" }));
     expect(expectOk(await cancelBooking(world.db, onTheLine.ref, byToken(onTheLine.manageToken), world.manageDeps()))).toMatchObject({
       refundCents: 19000 - 950,
       feeCents: 950,
-      refund: "sent",
+      refund: "none",
     });
     // A quarter of an hour closer is too late.
     const tooLate = expectOk(await world.book({ date: "2026-11-21", startMinute: h(10) - 15 }));
@@ -152,7 +141,7 @@ describe("cancelling", () => {
     ]);
     const booked = expectOk(await world.book({ date: NEAR })); // 4 days ahead
     const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
-    expect(result).toMatchObject({ refundCents: 17600, feeCents: 0, refund: "sent" });
+    expect(result).toMatchObject({ refundCents: 17600, feeCents: 0, refund: "none" });
     expect(result.message).toBe("You will be refunded $176 to your card.");
   });
 
@@ -170,7 +159,7 @@ describe("cancelling", () => {
     expect((await cancelBooking(world.db, booked.ref, { kind: "customer", email: "JANE@example.com" }, deps)).ok).toBe(true);
   });
 
-  it("refunds once when cancelled twice, even at the same moment", async () => {
+  it("suggests the refund once when cancelled twice, even at the same moment", async () => {
     const booked = expectOk(await world.book({ date: FAR }));
     const actor = byToken(booked.manageToken);
     const results = await Promise.all([
@@ -180,9 +169,14 @@ describe("cancelling", () => {
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok && r.code === "not_confirmed")).toHaveLength(2);
+    expect((await bookingRow(booked.ref)).refundSuggestedCents).toBe(16720);
+    expect(await world.emails("owner_refund_review")).toHaveLength(1);
+    expect(await world.emails("booking_cancelled")).toHaveLength(1);
+    // Made once, however many ask at once.
+    const made = await Promise.all([world.makeSuggestedRefund(booked.ref), world.makeSuggestedRefund(booked.ref).catch(() => null)]);
+    expect(made.filter((one) => one?.ok)).toHaveLength(1);
     expect(await world.db.select().from(refunds)).toHaveLength(1);
     expect(world.refundCalls).toHaveLength(1);
-    expect(await world.emails("booking_cancelled")).toHaveLength(1);
   });
 
   it("is not possible once the booking has started", async () => {
@@ -216,7 +210,7 @@ describe("cancelling", () => {
     expect(await left()).toBe(5000);
     // The email says it too, beside the card refund.
     const mail = (await world.emails("booking_cancelled")).at(-1)!.body;
-    expect(mail).toContain("A refund of $119.70 is on its way to your card");
+    expect(mail).toContain("A refund of $119.70 is due to your card");
     expect(mail).toContain("The code you used for this booking can be used again.");
   });
 
@@ -324,7 +318,9 @@ describe("when a refund cannot be sent", () => {
     const booked = expectOk(await world.book({ date: FAR }));
     world.failRefunds = "Card network down";
 
-    const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    // An owner makes the suggested refund (question 178), and the processor refuses it.
+    const result = expectOk(await world.makeSuggestedRefund(booked.ref));
     expect(result).toMatchObject({ refundCents: 16720, refund: "pending" });
     expect((await bookingRow(booked.ref)).status).toBe("cancelled");
     expect((await world.db.select().from(refunds))[0]).toMatchObject({ status: "failed", error: "Card network down" });
@@ -352,7 +348,8 @@ describe("when a refund cannot be sent", () => {
 
   it("records the refund as waiting when no processor is configured, and sends it later", async () => {
     const booked = expectOk(await world.book({ date: FAR }));
-    const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps({ payments: null })));
+    expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps({ payments: null })));
+    const result = expectOk(await world.makeSuggestedRefund(booked.ref, { deps: { payments: null } }));
     expect(result.refund).toBe("waiting");
     expect((await world.db.select().from(refunds))[0].status).toBe("pending");
     // The money is already spoken for: it cannot be refunded a second time.
@@ -450,6 +447,7 @@ describe("a refund the processor accepted without completing it", () => {
     const booked = expectOk(await world.book({ date: FAR }));
     world.pendingRefunds = true;
     expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    expectOk(await world.makeSuggestedRefund(booked.ref));
     expect((await world.db.select().from(refunds))[0]).toMatchObject({ status: "succeeded", settledAt: null });
 
     world.refundAnswer = { state: "pending" };
@@ -466,6 +464,7 @@ describe("a refund the processor accepted without completing it", () => {
     const booked = expectOk(await world.book({ date: FAR }));
     world.pendingRefunds = true;
     expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    expectOk(await world.makeSuggestedRefund(booked.ref));
     expect((await world.db.select().from(payments))[0].refundedCents).toBe(16720);
 
     world.refundAnswer = { state: "rejected", message: "Square marked the refund REJECTED" };
@@ -494,6 +493,7 @@ describe("a refund the processor accepted without completing it", () => {
   it("is never asked about when the processor completed it at once, or when there is no processor", async () => {
     const booked = expectOk(await world.book({ date: FAR }));
     expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    expectOk(await world.makeSuggestedRefund(booked.ref));
     expect((await world.db.select().from(refunds))[0].settledAt).toEqual(NOW);
     world.refundAnswer = { state: "rejected", message: "Square marked the refund REJECTED" };
     expect(await checkUnsettledRefunds(world.db, world.manageDeps())).toEqual({ settled: 0, rejected: 0 });
@@ -851,9 +851,10 @@ describe("the reschedule code", () => {
       requestRescheduleCode(world.db, booked.ref, actor, world.manageDeps()),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    const refunded = (await world.db.select().from(refunds)).length;
+    // A refund suggested for an owner (question 178), or a code: never both.
+    const suggested = (await bookingRow(booked.ref)).refundSuggestedCents > 0 ? 1 : 0;
     const credited = (await world.db.select().from(promoCodes)).length;
-    expect(refunded + credited).toBe(1);
+    expect(suggested + credited).toBe(1);
   });
 });
 
@@ -1051,6 +1052,8 @@ describe("the owner", () => {
     // The customer cancels early: the policy refund is based on what the card still holds.
     const cancelled = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
     expect(cancelled).toMatchObject({ refundCents: 12600 - 630, feeCents: 630 });
+    expect((await bookingRow(booked.ref)).refundSuggestedCents).toBe(11970);
+    expectOk(await world.makeSuggestedRefund(booked.ref));
     const total = (await world.db.select().from(refunds)).reduce((sum, r) => sum + r.amountCents, 0);
     expect(total).toBe(5000 + 11970);
     expect((await world.db.select().from(payments))[0].refundedCents).toBe(16970);
@@ -1500,11 +1503,11 @@ describe("test mode and the live account", () => {
   it("leaves a refund of the other Square account's payment waiting, says why, and tells the owner once", async () => {
     // Paid through the live account; then the sandbox is set up by mistake for a while.
     const booked = expectOk(await world.book({ date: FAR }, { payments: live() }));
-    const cancelled = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps({ payments: sandbox() })));
-    expect(cancelled.refund).toBe("waiting");
+    expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps({ payments: sandbox() })));
+    expect(expectOk(await world.makeSuggestedRefund(booked.ref, { deps: { payments: sandbox() } })).refund).toBe("waiting");
     expect(world.refundCalls).toEqual([]);
     // The client is told it has not reached their card, and not that it is tried again: it is not, until that processor is back.
-    const [told] = await world.emails("booking_cancelled");
+    const [told] = await world.emails("refund_sent");
     expect(told.body).toContain("has not reached it yet: the studio has been told, and will see that it does.");
     expect(told.body).not.toContain("tried again");
     const waiting =

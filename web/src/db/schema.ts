@@ -667,6 +667,17 @@ export const bookings = pgTable(
      */
     moneyKind: text("money_kind", { enum: ["test", "live"] }).notNull(),
     cancelReason: cancelReason("cancel_reason"),
+    /**
+     * A refund the site worked out by the studio's policies and left for an owner to make (the owners' answers of
+     * 2026-12-08, 20: "all refunds manual"; question 178 in ProjectLibrary.md): what a cancellation gives back to the
+     * card, or a payment that arrived after the booking ended. Listed under Overview → Refunds → Action required, where
+     * an owner refunds it, with the amount changed if they like, or decides not to; either clears it, as does any
+     * refund an owner makes for the booking. Nothing is sent by itself.
+     */
+    refundSuggestedCents: integer("refund_suggested_cents").notNull().default(0),
+    /** Why, in a line for the owners: "Cancelled by the client 9 days ahead: the terms refund 95%". */
+    refundSuggestedNote: text("refund_suggested_note").notNull().default(""),
+    refundSuggestedAt: ts("refund_suggested_at"),
     /** Hash of the secret in the customer's manage link. */
     manageTokenHash: text("manage_token_hash").notNull(),
     /**

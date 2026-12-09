@@ -479,7 +479,7 @@ export function bookingChangedEmail(input: {
  * the card processor its payment was taken through. Either way the studio was
  * told, and the client is told no more than that.
  */
-export type RefundState = "sent" | "not_yet";
+export type RefundState = "sent" | "not_yet" | "review";
 
 /** What a client reads of a card refund that has not reached their card: true whatever keeps it back. */
 const REFUND_NOT_YET = "the studio has been told, and will see that it does.";
@@ -487,9 +487,13 @@ const REFUND_NOT_YET = "the studio has been told, and will see that it does.";
 /** A card refund, in a sentence: what the customer can expect. */
 function refundSentence(refund: { cents: number; feeCents: number; state: RefundState }): string {
   const fee = refund.feeCents > 0 ? ` (${money(refund.feeCents)} processing fee kept)` : "";
-  return refund.state === "sent"
-    ? `A refund of ${money(refund.cents)} is on its way to your card${fee}. Banks usually show it within 5 to 10 business days.`
-    : `A refund of ${money(refund.cents)} is due to your card${fee}, and has not reached it yet: ${REFUND_NOT_YET}`;
+  // Every refund is made by a person (the owners' answers of 2026-12-08, 20): a cancellation says what is due, and the
+  // studio sends it.
+  return refund.state === "review"
+    ? `A refund of ${money(refund.cents)} is due to your card${fee}. The studio sends each refund itself, and will let you know when it is on its way. Banks usually show it within 5 to 10 business days after that.`
+    : refund.state === "sent"
+      ? `A refund of ${money(refund.cents)} is on its way to your card${fee}. Banks usually show it within 5 to 10 business days.`
+      : `A refund of ${money(refund.cents)} is due to your card${fee}, and has not reached it yet: ${REFUND_NOT_YET}`;
 }
 
 export function cancellationEmail(input: {
@@ -535,6 +539,22 @@ export function cancellationEmail(input: {
       by_studio: input.byStudio ? "The studio cancelled it. Please contact us with any questions." : "",
       outcome: outcome.join("\n"),
       pet_credit: petCredit.join("\n"),
+    },
+  );
+}
+
+/**
+ * A refund the site suggested, once an owner has sent it (question 178): the cancellation email told the client the
+ * studio would let them know. `sent` false when the processor has not completed it yet.
+ */
+export function suggestedRefundSentEmail(input: { to: string; name: string; ref: string; cents: number; sent: boolean }): QueuedEmail {
+  return written(
+    "refund_update",
+    { to: input.to, kind: "refund_sent" },
+    {
+      name: input.name,
+      reference: input.ref,
+      refund: `About your booking ${input.ref}: ${refundSentence({ cents: input.cents, feeCents: 0, state: input.sent ? "sent" : "not_yet" })}`,
     },
   );
 }
@@ -651,7 +671,9 @@ export function latePaymentEmail(input: { to: string; name: string; ref: string;
   const back =
     input.state === "sent"
       ? "so it is refunded to your card in full. Banks usually show a refund within 5 to 10 business days."
-      : `so it is due back to your card in full. It has not reached your card yet: ${REFUND_NOT_YET}`;
+      : input.state === "review"
+        ? "so it is due back to your card in full. The studio sends each refund itself, and will let you know when it is on its way."
+        : `so it is due back to your card in full. It has not reached your card yet: ${REFUND_NOT_YET}`;
   return written(
     "refund_update",
     { to: input.to, kind: "late_payment_refunded" },
@@ -701,6 +723,15 @@ export function ownerRefundOwedNotice(input: { to: string; ref: string; customer
     "owner_refund_owed",
     { to: input.to, kind: "owner_refund_owed" },
     { customer: input.customer, reference: input.ref, amount: money(input.cents), change: input.change, appointment_link: input.appointmentUrl },
+  );
+}
+
+/** A refund the site worked out and left for the owners to make (question 178): the studio is told where to make it. */
+export function ownerRefundReviewNotice(input: { to: string; ref: string; customer: string; cents: number; why: string; overviewUrl: string }): QueuedEmail {
+  return written(
+    "owner_refund_review",
+    { to: input.to, kind: "owner_refund_review" },
+    { customer: input.customer, reference: input.ref, amount: money(input.cents), why: input.why, overview_link: input.overviewUrl },
   );
 }
 

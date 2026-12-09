@@ -24,6 +24,7 @@ import { WEEKDAYS_ONLY } from "@/lib/domain/promo-days";
 import type { AuthUser } from "./auth";
 import { isBookingRef } from "@/lib/booking-ref";
 import { tokenMatches } from "./bookings";
+import { clearRefundSuggestion, suggestRefund } from "./refund-suggestions";
 import {
   cancellationEmail,
   codeRefundEmail,
@@ -33,6 +34,7 @@ import {
   ownerUnseenLinkNotice,
   queueEmail,
   refundNotYetEmail,
+  suggestedRefundSentEmail,
   replaceQueuedEmail,
   rescheduleCodeEmail,
   type RefundState,
@@ -888,6 +890,38 @@ export async function recordRefundMadeInSquare(db: Db, viewer: AuthUser, refundI
   });
 }
 
+/**
+ * An owner decides not to make the refund the site suggested (question 178): it is taken off the list, and the
+ * booking's history says so. Answers false when there was none.
+ */
+export async function declineRefundSuggestion(db: Db, ref: string, actor: string, now: Date): Promise<boolean> {
+  if (!isBookingRef(ref)) return false;
+  return db.transaction(async (tx) => {
+    const [booking] = await tx.select().from(bookings).where(eq(bookings.ref, ref)).for("update").limit(1);
+    if (!booking) return false;
+    const was = await clearRefundSuggestion(tx, booking.id);
+    if (!was) return false;
+    const label = labelOf(booking);
+    await recordEvent(tx, { bookingId: booking.id, from: label, to: label, actor, at: now, note: `Suggested refund of ${formatCents(was.cents)} not made: decided by the studio` });
+    return true;
+  });
+}
+
+/** Why a cancellation suggests the refund it does, in a line for the owners (`suggestRefund`). */
+function suggestionWhy(
+  booking: { ref: string; startAt: Date },
+  decision: Extract<CancelOutcome, { allowed: true }>,
+  terms: Pick<Settings, "refundFeePercent">,
+  byStudio: boolean,
+  now: Date,
+): string {
+  const hoursAhead = Math.max(0, Math.floor((booking.startAt.getTime() - now.getTime()) / 3_600_000));
+  const ahead = hoursAhead >= 48 ? `${Math.floor(hoursAhead / 24)} days` : `${hoursAhead} hours`;
+  const fee = decision.feeCents > 0 ? `, less the ${terms.refundFeePercent}% processing fee (${formatCents(decision.feeCents)})` : "";
+  const beyond = decision.beyondCents ? `; of it, ${formatCents(decision.beyondCents)} was paid beyond the booking's price and comes back in full` : "";
+  return `${byStudio ? "The studio cancelled" : "The client cancelled"} booking ${booking.ref} ${ahead} before it starts: the policies give back ${formatCents(decision.refundCents)} to the card${fee}${beyond}.`;
+}
+
 /** Record refunds of `totalCents` against a booking's payments, newest payment first. */
 async function recordRefunds(
   tx: DbLike,
@@ -1246,7 +1280,8 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
       actor: actor.kind === "owner" ? BY_STUDIO : BY_CUSTOMER,
       at: deps.now,
       note: [
-        decision.refundCents > 0 ? `Refund ${formatCents(decision.refundCents)}` : "No refund",
+        // Suggested for an owner to send, never sent from here (question 178).
+        decision.refundCents > 0 ? `Refund ${formatCents(decision.refundCents)} suggested` : "No refund",
         ...(decision.beyondCents ? [`of it ${formatCents(decision.beyondCents)} paid beyond the booking's price, given back in full`] : []),
         ...(decision.beyondByHandCents ? [`${formatCents(decision.beyondByHandCents)} paid ${place} beyond the booking's price is to be given back by hand, in full`] : []),
         ...(lateCode ? [`what was paid, ${formatCents(decision.codeCents!)}, given as credit code ${lateCode.code}`] : []),
@@ -1270,10 +1305,14 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
       ].join("; "),
     });
 
-    const refundIds = await recordRefunds(tx, booking.id, decision.refundCents, `Cancellation of ${booking.ref}`, true, decision.beyondCents ?? 0);
+    // What the terms give back to the card is left for an owner to make (question 178): nothing is refunded by itself.
+    if (decision.refundCents > 0) {
+      await suggestRefund(tx, booking, decision.refundCents, suggestionWhy(booking, decision, terms, byStudio, deps.now), deps);
+    }
+    const refundIds: string[] = [];
     const codeLines = lateCode ? lateCodeLines(lateCode) : [];
     const message = [said, ...(codeBack ? [CODE_BACK] : []), ...codeLines].join(" ");
-    // The whole outcome. The card refund is said as sent: if it does not go through, the email is put right (`refundNotSent`).
+    // The whole outcome. The card refund is said as due, for the studio to send (`RefundState` "review").
     const email: CancellationNotice = {
       to: booking.customerEmail,
       name: booking.customerName,
@@ -1301,7 +1340,7 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
           }
         : {}),
     };
-    const emailId = await queueEmail(tx, noticeEmail(email, "sent"));
+    const emailId = await queueEmail(tx, noticeEmail(email, "review"));
     // Money taken at the studio that the terms say goes back: only a person can give it back.
     if (afterFee(decision.byHandCents, terms.refundFeePercent) > 0 && deps.ownerEmail) {
       await queueEmail(
@@ -1533,15 +1572,22 @@ function unconfirmedLinkText(unseen: Unseen, link: PayLinkView, deps: ManageDeps
 async function ownerRefundable(
   db: DbLike,
   bookingId: string,
-): Promise<{ available: number; returned: number; petFee: number; code: RescheduleCode | null }> {
+  /**
+   * The refund the site suggests for the booking (question 178). On a booking released for a code it is always money
+   * paid after the release (a late payment, or an amount taken late), which never went onto the code: it is refunded
+   * apart from the code.
+   */
+  suggestedCents = 0,
+): Promise<{ available: number; returned: number; petFee: number; code: RescheduleCode | null; offCode: number }> {
   const held = await netCardPaidCents(db, bookingId);
   // The card's part of the pet fee's credit: the credit may be only part of the fee.
   const returned = Math.min(held, await petFeeReturnedCents(db, bookingId));
   const petFee = await petFeeCentsOf(db, bookingId);
   // Released for a reschedule code: its money is on the code, and a refund comes off it.
   const code = await rescheduleCodeOf(db, bookingId);
-  const available = code ? Math.min(held - returned, code.valueCents) : held - returned;
-  return { available, returned, petFee, code };
+  const offCode = code ? Math.min(held - returned, suggestedCents) : 0;
+  const available = code ? Math.min(held - returned, code.valueCents + offCode) : held - returned;
+  return { available, returned, petFee, code, offCode };
 }
 
 function tooMuchText(outcome: { available: number; returned: number; petFee: number; code: { code: string; valueCents: number } | null }): string {
@@ -1603,6 +1649,7 @@ export async function ownerCancelBooking(
       .where(eq(bookings.id, booking.id));
     await releaseHolds(tx, booking.id);
     const refundIds = await recordRefunds(tx, booking.id, input.refundCents, `Cancelled by the studio: ${booking.ref}`, false);
+    await clearRefundSuggestion(tx, booking.id);
     // Money taken at the studio cannot be sent back from here: the studio gives back by hand what it owes of it, the
     // pet fee aside when it was already returned as studio credit.
     const { cents: atStudio, petReturnedCents: petAside } = await studioRefundableCents(tx, booking.id);
@@ -1699,21 +1746,24 @@ export async function ownerRefund(
   const outcome = await db.transaction(async (tx) => {
     const [booking] = await tx.select().from(bookings).where(eq(bookings.ref, ref)).for("update").limit(1);
     if (!booking) return { kind: "not_found" as const };
-    const refundable = await ownerRefundable(tx, booking.id);
+    const refundable = await ownerRefundable(tx, booking.id, booking.refundSuggestedCents);
     if (input.amountCents > refundable.available) return { kind: "bad_amount" as const, ...refundable };
+    // What comes off the code: the money that was on it, and not what was paid after the release.
+    const fromCode = Math.max(0, input.amountCents - refundable.offCode);
     const reason = input.reason.slice(0, 180);
     // What a released booking refunds comes off the code its money went into: the money comes back once. The client is
     // told, and told again should the refund not go through.
-    if (refundable.code && !(await takeOffRescheduleCode(tx, refundable.code.id, input.amountCents))) return { kind: "bad_amount" as const, ...refundable };
-    const told = refundable.code
+    const code = fromCode > 0 ? refundable.code : null;
+    if (code && !(await takeOffRescheduleCode(tx, code.id, fromCode))) return { kind: "bad_amount" as const, ...refundable };
+    const told = code
       ? {
           to: booking.customerEmail,
           name: booking.customerName,
           ref: booking.ref,
-          code: refundable.code.code,
-          cents: input.amountCents,
-          leftCents: refundable.code.valueCents - input.amountCents,
-          usable: spendable(refundable.code, deps.now),
+          code: code.code,
+          cents: fromCode,
+          leftCents: code.valueCents - fromCode,
+          usable: spendable(code, deps.now),
           byHand: false,
         }
       : null;
@@ -1722,6 +1772,8 @@ export async function ownerRefund(
     // that part again, and not the rest, which is the studio's goodwill (`paidTowardPriceCentsByBooking`).
     const creditLeft = (await creditLeftCentsByBooking(tx, [booking])).get(booking.id) ?? 0;
     const refundIds = await recordRefunds(tx, booking.id, input.amountCents, reason || `Refund for ${booking.ref}`, false, creditLeft);
+    // An owner's refund settles what the site suggested for the booking, whatever its amount (question 178).
+    const settled = await clearRefundSuggestion(tx, booking.id);
     const label = labelOf(booking);
     await recordEvent(tx, {
       bookingId: booking.id,
@@ -1730,16 +1782,19 @@ export async function ownerRefund(
       actor: input.actor || BY_STUDIO,
       at: deps.now,
       note: `Refund ${formatCents(input.amountCents)} to the card${reason ? `: ${reason}` : ""}${
-        refundable.code
-          ? `; taken off the reschedule code ${refundable.code.code}, which has ${formatCents(refundable.code.valueCents - input.amountCents)} left`
+        code
+          ? `; ${fromCode < input.amountCents ? `${formatCents(fromCode)} of it ` : ""}taken off the reschedule code ${code.code}, which has ${formatCents(code.valueCents - fromCode)} left`
           : ""
       }`,
     });
-    return { kind: "done" as const, refundIds, told, toldId };
+    const client = settled && !told ? { to: booking.customerEmail, name: booking.customerName, ref: booking.ref } : null;
+    return { kind: "done" as const, refundIds, told, toldId, client };
   });
   if (outcome.kind === "not_found") return { ok: false, status: 404, code: "not_found", message: "Booking not found." };
   if (outcome.kind === "bad_amount") return { ok: false, status: 400, code: "bad_amount", message: tooMuchText(outcome) };
   const refund = await sendRefunds(db, outcome.refundIds, deps);
+  // The client was told the studio would let them know (question 178).
+  if (outcome.client) await queueEmail(db, suggestedRefundSentEmail({ ...outcome.client, cents: input.amountCents, sent: refund === "sent" }));
   if ((refund === "pending" || refund === "waiting") && outcome.told && outcome.toldId) {
     const notYet = codeRefundEmail({ ...outcome.told, state: "not_yet" });
     if (!(await replaceQueuedEmail(db, outcome.toldId, notYet))) await queueEmail(db, notYet);

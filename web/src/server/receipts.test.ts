@@ -107,9 +107,10 @@ describe("a receipt", () => {
     expect(receipt).toMatchObject({ paidCents: 17600, refundedCents: 2000, netCents: 15600, status: "partly_refunded" });
     expect(receipt.payments[0].refunds).toMatchObject([{ amountCents: 2000, state: "made", reason: "Lights failed for a while" }]);
 
-    // The customer cancels in time. The processor is down, so the refund is recorded and waits.
+    // The customer cancels in time, and an owner sends the refund suggested. The processor is down, so it waits.
     world.failRefunds = "Square is not answering";
     expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    expectOk(await world.makeSuggestedRefund(booked.ref));
     receipt = (await getReceipt(world.db, JANE, booked.ref))!;
     expect(receipt.bookingStatus).toBe("Cancelled");
     // Owed and listed, and not counted as refunded until it is made: what was left, less the 5% fee.

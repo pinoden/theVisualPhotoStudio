@@ -5,11 +5,11 @@
  */
 import { desc, eq, sql } from "drizzle-orm";
 import { createMemoryDb, type Db } from "@/db/client";
-import { emailOutbox, studios, users } from "@/db/schema";
+import { bookings, emailOutbox, studios, users } from "@/db/schema";
 import { seed } from "@/db/seed";
 import type { Role } from "./auth";
 import { createBooking, type BookingDeps, type BookingInput } from "./bookings";
-import type { ManageDeps } from "./manage";
+import { ownerRefund, type ManageDeps } from "./manage";
 import {
   MOCK_TOKEN_OK,
   mockProvider,
@@ -110,6 +110,11 @@ export interface TestWorld {
   /** Emails queued so far, oldest first, optionally of one kind. */
   emails(kind?: string): Promise<{ toEmail: string; subject: string; body: string; kind: string }[]>;
   addUser(email: string, role: Role, name?: string): Promise<{ id: string; email: string; name: string; role: Role }>;
+  /**
+   * Make the refund the site suggested for a booking, as an owner does from the Overview (question 178): the whole
+   * suggested amount, or `cents`. Fails the test when there is none.
+   */
+  makeSuggestedRefund(ref: string, options?: { cents?: number; deps?: Partial<ManageDeps> }): ReturnType<typeof ownerRefund>;
 }
 
 export async function createTestWorld(): Promise<TestWorld> {
@@ -294,6 +299,12 @@ export async function createTestWorld(): Promise<TestWorld> {
         .where(kind ? eq(emailOutbox.kind, kind) : undefined)
         .orderBy(desc(emailOutbox.createdAt));
       return rows.reverse();
+    },
+
+    async makeSuggestedRefund(ref, options = {}) {
+      const [row] = await db.select({ cents: bookings.refundSuggestedCents, note: bookings.refundSuggestedNote }).from(bookings).where(eq(bookings.ref, ref));
+      if (!row || row.cents <= 0) throw new Error(`No refund is suggested for ${ref}.`);
+      return ownerRefund(db, ref, { amountCents: options.cents ?? row.cents, reason: row.note, actor: OWNER_EMAIL }, world.manageDeps(options.deps));
     },
 
     async addUser(email, role, name = "") {

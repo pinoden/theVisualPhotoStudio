@@ -35,7 +35,7 @@ import { CATALOG_TAG } from "@/server/cached";
 import { deleteSale, endSale, saveSale } from "@/server/sales";
 import { localDateOf } from "@/server/tz";
 import { FREE_HOUR_MINUTES } from "@/server/loyalty";
-import { ownerCancelBooking, ownerRefund, recordRefundMadeInSquare, type RefundsState } from "@/server/manage";
+import { declineRefundSuggestion, ownerCancelBooking, ownerRefund, recordRefundMadeInSquare, type RefundsState } from "@/server/manage";
 import { resolvePayments } from "@/server/payments";
 import { flushEmailsSoon, manageDeps } from "@/server/runtime";
 import { notFound } from "next/navigation";
@@ -520,6 +520,27 @@ export async function ownerRefundAction(formData: FormData): Promise<void> {
   flushEmailsSoon();
   if (!result.ok) failed(back, result.message);
   done(back, refundNote(result.refund, result.refundCents));
+}
+
+/**
+ * A refund the site suggested, made from the Overview (question 178): the amount the owner left or typed, with the
+ * suggestion's reason in the booking's history.
+ */
+export async function approveRefundSuggestionAction(formData: FormData): Promise<void> {
+  const owner = await requireOwner("/admin");
+  const amountCents = dollarsToCents(text(formData, "amount"));
+  if (amountCents === null || amountCents <= 0) failed("/admin", "Enter the refund as an amount above zero, for example 25 or 25.50.");
+  const result = await ownerRefund(await getDb(), text(formData, "ref"), { amountCents, reason: text(formData, "reason"), actor: owner.email }, await manageDeps());
+  flushEmailsSoon();
+  if (!result.ok) failed("/admin", result.message);
+  done("/admin", refundNote(result.refund, result.refundCents));
+}
+
+/** The owner decides not to make a suggested refund: it leaves the list (question 178). */
+export async function declineRefundSuggestionAction(formData: FormData): Promise<void> {
+  const owner = await requireOwner("/admin");
+  if (!(await declineRefundSuggestion(await getDb(), text(formData, "ref"), owner.email, new Date()))) failed("/admin", "That refund was already dealt with.");
+  done("/admin", "Not refunded. The booking's history says so.");
 }
 
 // ── Codes ────────────────────────────────────────────────────────────────────

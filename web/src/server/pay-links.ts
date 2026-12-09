@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { bookings, paymentLinks, payments, refunds, studioHolds, studios } from "@/db/schema";
+import { suggestRefund } from "./refund-suggestions";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, type Db, type DbLike } from "@/db/client";
 import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
@@ -323,9 +324,16 @@ async function lateRefundOf(db: DbLike, paymentId: string, ref: string): Promise
   const [refund] = await db
     .select({ status: refunds.status })
     .from(refunds)
-    .where(and(eq(refunds.paymentId, paymentId), eq(refunds.automatic, true), sql`starts_with(${refunds.reason}, ${lateReason(ref, "")})`))
+    .where(and(eq(refunds.paymentId, paymentId), sql`starts_with(${refunds.reason}, ${lateReason(ref, "")})`))
     .limit(1);
-  return refund ? { made: refund.status === "succeeded" } : null;
+  if (refund) return { made: refund.status === "succeeded" };
+  // Since 2026-12-08 it waits for an owner first (question 178): due back, not made yet.
+  const [waiting] = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(and(eq(bookings.ref, ref), sql`${bookings.refundSuggestedCents} > 0`, sql`strpos(${bookings.refundSuggestedNote}, ${lateReason(ref, "")}) > 0`))
+    .limit(1);
+  return waiting ? { made: false } : null;
 }
 
 /**
@@ -346,7 +354,14 @@ async function closeUnpaid(db: Db, link: Pick<LinkRow, "id" | "bookingId" | "amo
   });
 }
 
-async function settle(db: Db, link: LinkRow, paid: { paymentId: string; amountCents: number }, now: Date): Promise<{ settled: boolean; late?: LateRefund }> {
+async function settle(
+  db: Db,
+  link: LinkRow,
+  paid: { paymentId: string; amountCents: number },
+  now: Date,
+  /** Where the owners are told of a refund to review (question 178). */
+  notice: { ownerEmail?: string | null; baseUrl?: string } = {},
+): Promise<{ settled: boolean; late?: LateRefund }> {
   return db.transaction(async (tx) => {
     const claimed = await tx
       .update(paymentLinks)
@@ -374,22 +389,25 @@ async function settle(db: Db, link: LinkRow, paid: { paymentId: string; amountCe
     if (!ACTIVE.includes(booking.status)) {
       const released = booking.cancelReason === "rescheduled";
       const ended = released ? "was released for a reschedule code" : "was cancelled";
-      const [refund] = await tx
-        .insert(refunds)
-        .values({ paymentId: payment.id, amountCents: paid.amountCents, reason: lateReason(booking.ref, ended), automatic: true, status: "pending" })
-        .returning({ id: refunds.id });
+      // The client's in full, and given back by an owner (question 178): left for them under Refunds, Action required.
+      await suggestRefund(
+        tx,
+        booking,
+        paid.amountCents,
+        `${lateReason(booking.ref, ended)}: the payment of ${formatCents(paid.amountCents)} through the payment link came after it ended, so it is the client's in full.`,
+        { now, ...notice },
+      );
       await recordEvent(tx, {
         bookingId: booking.id,
         from: label,
         to: label,
         actor: BY_SYSTEM,
         at: now,
-        note: `Payment of ${formatCents(paid.amountCents)} received through the payment link after the booking ${ended}; it is refunded to the card in full`,
+        note: `Payment of ${formatCents(paid.amountCents)} received through the payment link after the booking ${ended}; it is due back to the card in full, for the studio to refund`,
       });
-      // Said as sent; put right if the refund does not go through (`giveBackLate`).
       const email = { to: booking.customerEmail, name: booking.customerName, ref: booking.ref, amountCents: paid.amountCents, released };
-      const emailId = await queueEmail(tx, latePaymentEmail({ ...email, state: "sent" }));
-      return { settled: true, late: { refundId: refund.id, emailId, email } };
+      await queueEmail(tx, latePaymentEmail({ ...email, state: "review" }));
+      return { settled: true };
     }
 
     const dueCents = await dueCentsOf(tx, booking, now);
@@ -554,7 +572,7 @@ export async function checkPayLink(db: Db, linkId: string, deps: PayLinkDeps): P
   const state = await deps.payments.payLinkState({ linkId: link.providerLinkId, orderId: link.providerOrderId });
   await db.update(paymentLinks).set({ checkedAt: deps.now }).where(eq(paymentLinks.id, link.id));
   if (state.state === "paid") {
-    const { late } = await settle(db, link, state, deps.now);
+    const { late } = await settle(db, link, state, deps.now, deps);
     await giveBackLate(db, late, deps);
     return "paid";
   }
@@ -874,7 +892,7 @@ export async function fakePayLink(db: Db, linkId: string, deps: PayLinkDeps): Pr
   if (!provider?.offersFakePayment) return false;
   const link = await linkToPay(db, linkId, provider.name, deps.now);
   if (!link) return false;
-  const result = await settle(db, link, { paymentId: `${FAKE_ID_PREFIX}link_${link.id}`, amountCents: link.amountCents }, deps.now);
+  const result = await settle(db, link, { paymentId: `${FAKE_ID_PREFIX}link_${link.id}`, amountCents: link.amountCents }, deps.now, deps);
   if (!result.settled) return false;
   await giveBackLate(db, result.late, deps);
   await provider.cancelPayLink(link.providerLinkId);

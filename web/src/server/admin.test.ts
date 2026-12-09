@@ -305,6 +305,7 @@ describe("the bookings list", () => {
     const booked = expectOk(await world.book({ date: FAR }));
     world.failRefunds = "Card network down";
     await cancelBooking(world.db, booked.ref, { kind: "token", token: booked.manageToken }, world.manageDeps());
+    await world.makeSuggestedRefund(booked.ref);
     expect(await listRefundProblems(world.db)).toMatchObject([
       { ref: booked.ref, customerName: "Jane Smith", amountCents: 16720, status: "failed", error: "Card network down" },
     ]);
