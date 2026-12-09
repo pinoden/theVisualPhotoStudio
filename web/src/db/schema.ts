@@ -539,6 +539,12 @@ export const promoCodes = pgTable("promo_codes", {
   /** The booking this code was issued for (the visit rewarded, or the booking moved). */
   originBookingId: uuid("origin_booking_id"),
   /**
+   * A reschedule code whose booking still stands (question 175: the client picks the new time first, and keeps the old
+   * one until the new one is confirmed). The booking is released when a booking paid with the code is confirmed, and
+   * this turns false; until then the code works only while that booking is still to come.
+   */
+  releasesOrigin: boolean("releases_origin").notNull().default(false),
+  /**
    * For a free hour earned by visits: which one of this customer's it is (1 for their first, 2 for their
    * second). The database allows each number once per customer, so the same reward cannot be sent twice,
    * also when it was earned through a correction and no single visit stands for it.

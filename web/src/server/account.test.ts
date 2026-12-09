@@ -4,7 +4,7 @@ import { bookings, settings } from "@/db/schema";
 import { customerStatus, filterPast, loadAppointments, parsePastFilter, studiosOf } from "./account";
 import { moveBooking, setLabel } from "./appointments";
 import type { AuthUser } from "./auth";
-import { cancelBooking, requestRescheduleCode } from "./manage";
+import { cancelBooking } from "./manage";
 import { completeVisits } from "./tasks";
 import { BASE_URL, createTestWorld, expectOk, FAR, h, hoursAfter, NEAR, NOW, type TestWorld } from "./testing";
 
@@ -74,7 +74,7 @@ describe("a customer's appointments", () => {
 
   it("keep a booking the customer released for a reschedule code, beside the new one", async () => {
     const first = expectOk(await world.book({ date: FAR }));
-    const credit = expectOk(await requestRescheduleCode(world.db, first.ref, byToken(first.manageToken), world.manageDeps()));
+    const credit = (await world.releaseForCode(first.ref));
     const second = expectOk(await world.book({ date: "2026-12-10", promoCode: credit.code, paymentToken: undefined }));
     const { upcoming, past } = await appointments();
     expect(upcoming.map((booking) => booking.ref)).toEqual([second.ref]);
@@ -114,7 +114,7 @@ describe("narrowing the past", () => {
     const cancelled = expectOk(await world.book({ date: FAR, studioIds: [world.ids.paris], durationMinutes: 60 }));
     const moved = expectOk(await world.book({ date: "2026-12-10", studioIds: [world.ids.blanche, world.ids.paris], durationMinutes: 60 }));
     expectOk(await cancelBooking(world.db, cancelled.ref, byToken(cancelled.manageToken), world.manageDeps()));
-    expectOk(await requestRescheduleCode(world.db, moved.ref, byToken(moved.manageToken), world.manageDeps()));
+    (await world.releaseForCode(moved.ref));
     await setLabel(world.db, owner, missed.ref, "no_show", new Date("2026-11-19T16:00:00Z"));
     await completeVisits(world.db, new Date("2026-11-20T03:00:00Z"), BASE_URL);
     const { past } = await appointments(new Date("2026-11-20T04:00:00Z"));

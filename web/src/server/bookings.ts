@@ -54,7 +54,9 @@ import {
 import { loadAccessInstructions } from "./settings";
 import { acceptancesOf, checkForms, initialedOf, recordForms, type AcceptedItem, type CheckedForms, type InitialedItem } from "./booking-forms";
 import type { AuthUser } from "./auth";
+import { closePayLinkOf } from "./pay-links";
 import { propsProblem } from "./props";
+import { releaseOriginOf } from "./reschedule-release";
 import { carryNotes, writerName } from "./booking-notes";
 import { termsAtBooking } from "./terms";
 import { moneyKindNow, moneyKindOf, moneyKindOfCode, OTHER_MONEY_CODE } from "./test-mode";
@@ -527,6 +529,8 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
 
   // ── Hold the slot ──────────────────────────────────────────────────────────
   let bookingId = "";
+  /** The booking a reschedule code moved, released once this one is confirmed (`releaseOriginOf`). */
+  let releasedId: string | null = null;
   let ref = "";
   for (let attempt = 0; ; attempt++) {
     ref = newRef();
@@ -716,6 +720,8 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
         .returning({ id: bookings.id });
       if (!confirmed) return false;
       await recordEvent(tx, { bookingId, from: "new", to: "confirmed", at: now, ...booked });
+      // A reschedule's old booking is released now that the new one is confirmed (question 175).
+      if (spendsCode) releasedId = await releaseOriginOf(tx, promo!, { id: bookingId, ref }, now);
       return true;
     });
     if (!stands) {
@@ -738,8 +744,11 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
     await db.transaction(async (tx) => {
       await tx.update(bookings).set({ status: "confirmed", holdExpiresAt: null }).where(eq(bookings.id, bookingId));
       await recordEvent(tx, { bookingId, from: "new", to: "confirmed", at: now, ...booked });
+      if (spendsCode) releasedId = await releaseOriginOf(tx, promo!, { id: bookingId, ref }, now);
     });
   }
+  // The old booking's open payment link is withdrawn, as a release always did (`requestRescheduleCode`).
+  if (releasedId) await closePayLinkOf(db, releasedId, deps).catch(() => undefined);
 
   // ── Confirmation email (queued; a failure here never undoes the booking) ──
   try {

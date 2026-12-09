@@ -9,7 +9,7 @@ import { loadDayAvailability } from "./availability";
 import { quoteSelection, toBookingViews } from "./bookings";
 import { loadCalendar } from "./calendar";
 import { loadCatalog } from "./catalog";
-import { cancelBooking, getManageChoices, requestRescheduleCode } from "./manage";
+import { cancelBooking, getManageChoices } from "./manage";
 import { MOCK_TOKEN_DECLINED } from "./payments";
 import {
   blockPhotographer,
@@ -161,7 +161,7 @@ describe("booking a photography session", () => {
     const manual = (await issuePromo(world.db, { ...forJane, kind: "amount", value: 4000, source: "manual" }))!;
     const pet = (await issuePromo(world.db, { ...forJane, kind: "amount", value: 4000, source: "pet_fee" }))!;
     const paid = expectOk(await world.book({ date: FAR }));
-    const credit = expectOk(await requestRescheduleCode(world.db, paid.ref, byToken(paid.manageToken), world.manageDeps()));
+    const credit = (await world.releaseForCode(paid.ref));
     const refusal = { ok: false, status: 422, code: "invalid_code", message: PROMO_MISFIT_TEXT.photography };
     for (const { code } of [percent, freeHour, manual, pet, credit]) {
       expect(await session({ promoCode: code })).toEqual(refusal);
@@ -449,9 +449,9 @@ describe("after a session is booked", () => {
 
   it("frees the photographer and sends a credit to rebook photography when a customer reschedules", async () => {
     const booked = expectOk(await session());
-    const credit = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    const credit = (await world.releaseForCode(booked.ref));
     expect(await world.db.select().from(photographerHolds).where(eq(photographerHolds.active, true))).toHaveLength(0);
-    expect(credit.bookPath).toBe("/book/photography");
+    expect(credit.bookPath).toMatch(/^\/book\/photography\?/);
     expect((await world.emails("reschedule_code"))[0].body).toContain("https://studio.test/book/photography");
     expect(await rental({ promoCode: credit.code })).toMatchObject({ ok: false, message: PROMO_MISFIT_TEXT.rental });
     expect(expectOk(await session({ date: NEXT_DAY, promoCode: credit.code })).totalCents).toBe(0);

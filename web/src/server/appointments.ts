@@ -774,7 +774,7 @@ export async function moveBooking(
  * (`waitToEnd` in manage.ts): the client gave the time up, and what they asked for is decided once the site knows.
  */
 function waitingBlocksMove(request: "cancel" | "reschedule"): string {
-  return `The client has asked to ${request === "cancel" ? "cancel this booking" : "release this booking for a reschedule code"}, and that waits until the site knows whether its payment link was paid, so it cannot be moved meanwhile. See the payment link on this page.`;
+  return `The client has asked to ${request === "cancel" ? "cancel this booking" : "have a reschedule code for this booking"}, and that waits until the site knows whether its payment link was paid, so it cannot be moved meanwhile. See the payment link on this page.`;
 }
 
 /** After `count` moves: whether the client can move the booking again online (while free moves are left), and what the studio's move costs them once they cannot. */

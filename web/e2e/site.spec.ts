@@ -592,30 +592,31 @@ test("a customer signs in, sees their booking, and turns it into a reschedule co
 
   await card.getByRole("button", { name: "Reschedule" }).click();
   // Booked for a weekday, so the code is for weekdays (the owner, 2026-11-28): said before the release, and with the code.
-  await expect(byText(card, /you will get a code worth \$115, valid for 90 days.* The code is for a booking on a weekday \(Monday to Friday, not a holiday\)/)).toBeVisible();
-  await card.getByRole("button", { name: "Yes, release it and send my code" }).click();
-  await expect(byText(card, /Your code is worth \$115 .* The code is for a booking on a weekday/)).toBeVisible();
+  // The new time is chosen first (question 175): the booking keeps its time until the new one is confirmed.
+  await expect(
+    byText(card, /You will get a code worth \$115, valid for 90 days, to book your new time with\. This booking keeps its time until the new booking is confirmed; then it is released\..* The code is for a booking on a weekday \(Monday to Friday, not a holiday\)/),
+  ).toBeVisible();
+  await card.getByRole("button", { name: "Yes, send my code" }).click();
+  await expect(byText(card, /Your booking keeps its time until you book the new one.* Your code is worth \$115 .* The code is for a booking on a weekday/)).toBeVisible();
   rescheduleCode = (await card.locator(".booking-ref").innerText()).trim();
   expect(rescheduleCode).toMatch(/^[A-Z]{1,3}-RS-\d{4}(-\d+)?$/);
   await shot(page, "10-reschedule-code");
 
+  // The way on: the booking screen with her studios, the length and the code chosen for her.
+  const bookNew = card.getByRole("link", { name: "Book your new time" });
+  await expect(bookNew).toHaveAttribute("href", new RegExp(`^/book\\?studio=dayglow%2Cparis&duration=60&code=${rescheduleCode}$`));
+
   const mail = await latestEmail(page, "reschedule_code", jane.email);
   expect(mail.body).toContain(`Reschedule code: ${rescheduleCode}`);
+  expect(mail.body).toContain("keeps its time until you book the new one with this code");
 
-  // The booking that was released keeps its record, under Past, and can be found by its status.
-  await page.getByRole("link", { name: /^Past/ }).click();
-  await expect(page.getByRole("link", { name: "Past (1)" })).toBeVisible();
-  const released = onScreen(page.locator("details.past-item", { hasText: "Studio Dayglow + Studio Paris" }));
-  await expect(released).toContainText("Released for rescheduling");
-  await byLabel(page, "Status").selectOption({ label: "Completed" });
-  await page.getByRole("button", { name: "Show", exact: true }).click();
-  await expect(byText(page, "No past appointment matches. Change the dates, the studio or the status.")).toBeVisible();
-  await byLabel(page, "Status").selectOption({ label: "Rescheduled" });
-  await byLabel(page, "Studio").selectOption({ label: "Studio Dayglow" });
-  await page.getByRole("button", { name: "Show", exact: true }).click();
-  await expect(byText(page, "1 appointment of 1 shown.")).toBeVisible();
-  await expect(onScreen(page.locator("details.past-item"))).toHaveCount(1);
-  expect(await accessibilityProblems(page), "past appointments, filtered").toEqual([]);
+  // Until then her booking stands, and its page says the code waits.
+  await page.reload();
+  await expect(card).toContainText("Confirmed");
+  await card.getByRole("button", { name: "Reschedule" }).click();
+  await expect(byText(card, `You asked to reschedule this booking: your code ${rescheduleCode} is worth $115.`)).toBeVisible();
+  await card.getByRole("button", { name: "Keep my booking" }).click();
+
 
   // The code is listed in the account from now on: it is credit, not a reward.
   await page.getByRole("link", { name: "My Rewards", exact: true }).click();
@@ -625,30 +626,6 @@ test("a customer signs in, sees their booking, and turns it into a reschedule co
   await expect(byText(page, /You have not earned a reward yet\. Your first free studio hour comes with your 5th stamp\./)).toBeVisible();
   expect(await accessibilityProblems(page), "My Rewards, with credit").toEqual([]);
 
-  // What she paid has a receipt, on the screen and as a PDF file, and the year's payments are added up.
-  await page.getByRole("link", { name: "Receipts & Payments", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Receipts & Payments", level: 1 })).toBeVisible();
-  const year = todayInStudio().slice(0, 4);
-  const summary = onScreen(page.locator(".admin-card", { hasText: `Your payments in ${year}` }));
-  await expect(summary).toContainText("$115");
-  await shot(page, "10a-account-receipts");
-  expect(await accessibilityProblems(page), "Receipts & Payments, with a payment").toEqual([]);
-  await page.getByRole("link", { name: "View", exact: true }).click();
-  const receipt = onScreen(page.locator("article.receipt"));
-  await expect(receipt).toContainText("Studio Dayglow + Studio Paris");
-  await expect(receipt).not.toContainText("Discount for booking several studios");
-  await expect(receipt).toContainText("$115");
-  await expect(receipt).toContainText("Card, online");
-  await expect(receipt).toContainText("Released for rescheduling");
-  await shot(page, "10b-account-receipt");
-  expect(await accessibilityProblems(page), "a receipt").toEqual([]);
-  const ref = /VS-[0-9A-Z]{6}/.exec(page.url())![0];
-  for (const path of [`/account/receipts/${ref}/pdf`, `/account/receipts/year/${year}/pdf`]) {
-    const file = await page.request.get(path);
-    expect(file.status(), path).toBe(200);
-    expect(file.headers()["content-type"], path).toBe("application/pdf");
-    expect((await file.body()).subarray(0, 5).toString("latin1"), path).toBe("%PDF-");
-  }
   // Nobody else's receipt can be opened, and a year with no payments has no file.
   expect((await page.request.get("/account/receipts/VS-NOPE22/pdf")).status()).toBe(404);
   expect((await page.request.get("/account/receipts/year/1999/pdf")).status()).toBe(404);
@@ -681,6 +658,49 @@ test("the released time is bookable again, and the code pays for a new booking w
   await shot(page, "11-pay-with-code");
   await confirmAndGetRef(page, "Confirm booking");
   await expect(byText(page, "Paid with reschedule code")).toBeVisible();
+  const newBooking = page.url();
+
+  // Confirmed: the booking she moved is released now (question 175). It keeps its record, under Past.
+  await signIn(page, jane.email, "/account/appointments");
+  await page.getByRole("link", { name: /^Past/ }).click();
+  await expect(page.getByRole("link", { name: "Past (1)" })).toBeVisible();
+  const released = onScreen(page.locator("details.past-item", { hasText: "Studio Dayglow + Studio Paris" }));
+  await expect(released).toContainText("Released for rescheduling");
+  await byLabel(page, "Status").selectOption({ label: "Completed" });
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(byText(page, "No past appointment matches. Change the dates, the studio or the status.")).toBeVisible();
+  await byLabel(page, "Status").selectOption({ label: "Rescheduled" });
+  await byLabel(page, "Studio").selectOption({ label: "Studio Dayglow" });
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(byText(page, "1 appointment of 1 shown.")).toBeVisible();
+  await expect(onScreen(page.locator("details.past-item"))).toHaveCount(1);
+  expect(await accessibilityProblems(page), "past appointments, filtered").toEqual([]);
+
+  // What she paid has a receipt, on the screen and as a PDF file, and the year's payments are added up.
+  await page.getByRole("link", { name: "Receipts & Payments", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Receipts & Payments", level: 1 })).toBeVisible();
+  const year = todayInStudio().slice(0, 4);
+  const summary = onScreen(page.locator(".admin-card", { hasText: `Your payments in ${year}` }));
+  await expect(summary).toContainText("$115");
+  await shot(page, "10a-account-receipts");
+  expect(await accessibilityProblems(page), "Receipts & Payments, with a payment").toEqual([]);
+  await page.getByRole("link", { name: "View", exact: true }).click();
+  const receipt = onScreen(page.locator("article.receipt"));
+  await expect(receipt).toContainText("Studio Dayglow + Studio Paris");
+  await expect(receipt).not.toContainText("Discount for booking several studios");
+  await expect(receipt).toContainText("$115");
+  await expect(receipt).toContainText("Card, online");
+  await expect(receipt).toContainText("Released for rescheduling");
+  await shot(page, "10b-account-receipt");
+  expect(await accessibilityProblems(page), "a receipt").toEqual([]);
+  const ref = /VS-[0-9A-Z]{6}/.exec(page.url())![0];
+  for (const path of [`/account/receipts/${ref}/pdf`, `/account/receipts/year/${year}/pdf`]) {
+    const file = await page.request.get(path);
+    expect(file.status(), path).toBe(200);
+    expect(file.headers()["content-type"], path).toBe("application/pdf");
+    expect((await file.body()).subarray(0, 5).toString("latin1"), path).toBe("%PDF-");
+  }
+  await page.goto(newBooking);
 
   // Three weeks ahead would normally be refundable. A moved booking is not.
   await page.getByRole("button", { name: "Cancel booking" }).click();
@@ -2487,9 +2507,9 @@ test("a booking made with a discount code is moved without paying the discount a
   // Moving it gives a code for the whole $68: the discount code is used up and checkout takes one code.
   await page.getByRole("button", { name: "Reschedule" }).click();
   await expect(
-    byText(page, /you will get a code worth \$68, valid for 90 days.* That is what you paid plus the \$6\.80 your discount code took off\./),
+    byText(page, /You will get a code worth \$68, valid for 90 days.* That is what you paid plus the \$6\.80 your discount code took off\./),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Yes, release it and send my code" }).click();
+  await page.getByRole("button", { name: "Yes, send my code" }).click();
   await expect(byText(page, /Your code is worth \$68 /)).toBeVisible();
   const moveCode = (await onScreen(page.locator(".notice .booking-ref")).innerText()).trim();
   expect(moveCode).toMatch(/^[A-Z]{1,3}-RS-\d{4}(-\d+)?$/);
@@ -3494,7 +3514,7 @@ test("the owners list their equipment beside the paid add-ons, a client reserves
   await expect(onScreen(page.locator(".admin-main"))).toContainText("11:00 AM");
 });
 
-test("a client reserves equipment from their booking's page after booking, pays the premium one there, and is told a release lets it go", async ({ page }) => {
+test("a client reserves equipment from their booking's page after booking, pays the premium one there, and it is chosen again when she moves it", async ({ page }) => {
   // Question 155, part 2: complimentary equipment at once, premium for its price, paid by card from the page; the
   // studio's team is told; and the reschedule says the equipment goes with the booking released.
   const quinn = { name: "Quinn Reed", email: "quinn.e2e@example.com", phone: "407-555-0178" };
@@ -3523,7 +3543,22 @@ test("a client reserves equipment from their booking's page after booking, pays 
   await expect(page.getByRole("button", { name: /now by card$/ })).toHaveCount(0);
   await expect(section).toContainText("What you paid for is taken off by the studio.");
 
-  // Releasing it for a code says, before it is confirmed, that the equipment goes with it.
+  // Moving it says, before it is confirmed, that the equipment goes with it (question 168).
   await page.getByRole("button", { name: "Reschedule" }).click();
-  await expect(byText(page, /The equipment you reserved is released with it/)).toBeVisible();
+  await expect(byText(page, "The equipment you reserved is chosen again for your new time; if an item is not free then, you are told before you book.")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, send my code" }).click();
+  const code = (await onScreen(page.locator(".notice .booking-ref")).innerText()).trim();
+  // The booking screen opens with her studio, the length, her equipment and the code (question 175).
+  await page.getByRole("link", { name: "Book your new time" }).click();
+  await expect(page).toHaveURL(/\/book\?studio=blanche&duration=60&addons=.+&code=/);
+  await next(page);
+  await byLabel(page, "Date").fill(dateAhead(157));
+  await page.getByRole("button", { name: "11:00 AM", exact: true }).click();
+  await next(page);
+  await fillDetails(page, quinn);
+  await expect(onScreen(page.locator(".price-row", { hasText: "Amaran 150c" }))).toBeVisible();
+  await expect(byLabel(page, "Have a code?")).toHaveValue(code);
+  // Her old booking keeps its time meanwhile.
+  await page.goto(booking);
+  await expect(page.getByRole("heading", { name: "Booking Cancelled" })).toHaveCount(0);
 });

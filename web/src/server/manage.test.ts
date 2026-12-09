@@ -20,7 +20,7 @@ import {
   retryOpenRefunds,
   type Actor,
 } from "./manage";
-import { issuePromo } from "./promos";
+import { findUsablePromo, issuePromo } from "./promos";
 import { lapseReserved, settleReservedPayments } from "./reserved";
 import { listRefundProblems } from "./admin";
 import { createAdminBooking } from "./appointments";
@@ -600,7 +600,7 @@ describe("the reschedule code", () => {
     const released = expectOk(await requestRescheduleCode(world.db, first.ref, byToken(first.manageToken), world.manageDeps()));
     expect(released.weekdaysOnly).toBe(true);
     expect((await world.db.select().from(promoCodes).where(eq(promoCodes.code, released.code)))[0].bookingDays).toEqual({ from: null, until: null, weekdays: [1, 2, 3, 4, 5], notOnSpecialDates: true });
-    expect((await world.emails("reschedule_code")).at(-1)!.body).toContain(`is now a credit of $176. ${WEEKDAY_WORDS}`);
+    expect((await world.emails("reschedule_code")).at(-1)!.body).toContain(`What you paid is a credit of $176. ${WEEKDAY_WORDS}`);
     // On a Saturday it is refused, with the days it works for; on a weekday it pays.
     expect(await world.book({ date: SATURDAY, promoCode: released.code, paymentToken: undefined })).toMatchObject({
       ok: false,
@@ -634,7 +634,7 @@ describe("the reschedule code", () => {
     expect((await world.book({ date: SATURDAY, promoCode: released.code })).ok).toBe(true);
   });
 
-  it("releases the booking and emails a code worth what was paid", async () => {
+  it("keeps the booking until a new one paid with its code is confirmed, then releases it (question 175)", async () => {
     const booked = expectOk(await world.book({ date: NEAR })); // inside the refund window
     const row = await bookingRow(booked.ref);
 
@@ -642,10 +642,14 @@ describe("the reschedule code", () => {
     expect(result.code).toMatch(/^[A-Z]{1,3}-RS-\d{4}(-\d+)?$/);
     expect(result.valueCents).toBe(17600);
     expect(result.expiresAt).toEqual(daysAfter(NOW, 90));
+    // The booking screen with the booking's choices and the code (question 168: its add-ons too).
+    expect(result.bookPath).toMatch(/^\/book\?studio=[a-z-]+&duration=120&code=/);
+    expect(result.bookPath).toContain(`code=${result.code}`);
 
-    expect(await bookingRow(booked.ref)).toMatchObject({ status: "cancelled", cancelReason: "rescheduled" });
-    expect((await world.db.select().from(studioHolds)).every((hold) => !hold.active)).toBe(true);
-    expect(world.refundCalls).toHaveLength(0); // no money goes back to the card
+    // The booking keeps its time, and nothing goes back to the card.
+    expect(await bookingRow(booked.ref)).toMatchObject({ status: "confirmed" });
+    expect((await world.db.select().from(studioHolds)).every((hold) => hold.active)).toBe(true);
+    expect(world.refundCalls).toHaveLength(0);
     expect(await world.db.select().from(refunds)).toHaveLength(0);
 
     const [code] = await world.db.select().from(promoCodes);
@@ -657,13 +661,50 @@ describe("the reschedule code", () => {
       email: "jane@example.com",
       rescheduleGeneration: 1,
       originBookingId: row.id,
+      releasesOrigin: true,
     });
 
     const [mail] = await world.emails("reschedule_code");
     expect(mail.toEmail).toBe("jane@example.com");
     expect(mail.body).toContain(`Reschedule code: ${result.code}`);
+    expect(mail.body).toContain(`Your booking ${booked.ref} keeps its time until you book the new one with this code`);
     expect(mail.body).toContain("credit of $176");
-    expect(mail.body).toContain("https://studio.test/book");
+    expect(mail.body).toContain("https://studio.test/book?studio=");
+
+    // Asked again: the same code, not a second one.
+    expect(expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps())).code).toBe(result.code);
+    expect(await world.db.select().from(promoCodes)).toHaveLength(1);
+
+    // The new time, booked with the code: confirmed, and the old booking released in the same step.
+    const moved = expectOk(await world.book({ date: FAR, promoCode: result.code }));
+    expect(moved.totalCents).toBe(0);
+    expect(await bookingRow(moved.ref)).toMatchObject({ status: "confirmed", rescheduledCount: 1 });
+    expect(await bookingRow(booked.ref)).toMatchObject({ status: "cancelled", cancelReason: "rescheduled" });
+    const holds = await world.db.select().from(studioHolds);
+    expect(holds.filter((hold) => hold.bookingId === row.id).every((hold) => !hold.active)).toBe(true);
+    expect((await world.db.select().from(promoCodes))[0]).toMatchObject({ releasesOrigin: false, value: 0 });
+    const notes = (await world.db.select({ note: bookingEvents.note }).from(bookingEvents).where(eq(bookingEvents.bookingId, row.id))).map((event) => event.note);
+    expect(notes.at(-1)).toBe(`Rescheduled to ${moved.ref}, booked with its reschedule code ${result.code}: released now that the new booking is confirmed`);
+  });
+
+  it("goes with its booking: refused once the booking was cancelled or has started", async () => {
+    const booked = expectOk(await world.book({ date: FAR }));
+    const asked = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    // Once the booking has started, the code moves nothing.
+    const started = new Date((await bookingRow(booked.ref)).startAt.getTime() + 60_000);
+    expect(await findUsablePromo(world.db, asked.code, "jane@example.com", started)).toEqual({ ok: false, problem: "booking_gone" });
+    expect(await findUsablePromo(world.db, asked.code, "jane@example.com", NOW)).toMatchObject({ ok: true });
+    // The booking's page says the code waits, and a cancellation says it goes with the booking.
+    const choices = (await getManageChoices(world.db, booked.ref, byToken(booked.manageToken), NOW))!;
+    expect(choices.reschedule.text).toBe(
+      `You asked to reschedule this booking: your code ${asked.code} is worth $176. Book your new time with it; this booking keeps its time until the new one is confirmed.`,
+    );
+    expect(choices.cancel.text).toMatch(/Its reschedule code is cancelled with it\.$/);
+    // Cancelled instead: the code is cancelled with it.
+    expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps(), choices.cancel.text));
+    expect(await findUsablePromo(world.db, asked.code, "jane@example.com", NOW)).toEqual({ ok: false, problem: "not_found" });
+    expect((await world.db.select().from(promoCodes))[0]).toMatchObject({ releasesOrigin: false, originBookingId: null });
+    expect(await world.book({ date: FAR, startMinute: h(15), promoCode: asked.code })).toMatchObject({ ok: false });
   });
 
   it("carries what a discount code took off, so the same booking at a new time costs nothing more", async () => {
@@ -676,12 +717,12 @@ describe("the reschedule code", () => {
       allowed: true,
       offered: true,
       contact: false,
-      text: "This booking will be released and you will get a code worth $176, valid for 90 days, to book a new time. That is what you paid plus the $17.60 your discount code took off. The code is for a booking on a weekday (Monday to Friday, not a holiday): a booking made for a weekday is not moved to a weekend. A booking made with the code cannot be refunded. The new booking cannot be moved online again: the studio moves it for you, for $20 each time.",
+      text: "You will get a code worth $176, valid for 90 days, to book your new time with. This booking keeps its time until the new booking is confirmed; then it is released. That is what you paid plus the $17.60 your discount code took off. The code is for a booking on a weekday (Monday to Friday, not a holiday): a booking made for a weekday is not moved to a weekend. A booking made with the code cannot be refunded. The new booking cannot be moved online again: the studio moves it for you, for $20 each time.",
     });
     const moved = expectOk(await requestRescheduleCode(world.db, first.ref, byToken(first.manageToken), world.manageDeps()));
     expect(moved.valueCents).toBe(17600);
     const [mail] = await world.emails("reschedule_code");
-    expect(mail.body).toContain("What you paid, plus the $17.60 your discount code took off, is now a credit of $176.");
+    expect(mail.body).toContain("What you paid, plus the $17.60 your discount code took off, is a credit of $176.");
 
     // The discount code stays spent. The credit alone pays for the same booking at the new time.
     expect((await world.db.select().from(promoCodes).where(eq(promoCodes.id, promo.id)))[0].usedCount).toBe(1);
@@ -818,7 +859,8 @@ describe("the reschedule code", () => {
       requestRescheduleCode(world.db, booked.ref, actor, world.manageDeps()),
       requestRescheduleCode(world.db, booked.ref, actor, world.manageDeps()),
     ]);
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    // Both answered with the one code: the booking still stands, and the second asks for what the first made.
+    expect(new Set(results.map((r) => (r.ok ? r.code : r.code)))).toHaveProperty("size", 1);
     expect(await world.db.select().from(promoCodes)).toHaveLength(1);
     expect(await world.emails("reschedule_code")).toHaveLength(1);
   });
@@ -850,18 +892,18 @@ describe("the reschedule code", () => {
       cancelBooking(world.db, booked.ref, actor, world.manageDeps()),
       requestRescheduleCode(world.db, booked.ref, actor, world.manageDeps()),
     ]);
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
-    // A refund suggested for an owner (question 178), or a code: never both.
-    const suggested = (await bookingRow(booked.ref)).refundSuggestedCents > 0 ? 1 : 0;
-    const credited = (await world.db.select().from(promoCodes)).length;
-    expect(suggested + credited).toBe(1);
+    // The cancellation stands either way (question 175: a code asked for leaves the booking standing, and goes with it):
+    // a refund suggested for an owner (question 178), and no code that can be spent.
+    expect(results[0].ok).toBe(true);
+    expect((await bookingRow(booked.ref)).refundSuggestedCents).toBeGreaterThan(0);
+    expect(await world.db.select().from(promoCodes).where(isNull(promoCodes.voidedAt))).toHaveLength(0);
   });
 });
 
 describe("a booking released for a reschedule code", () => {
   it("refunds only what is left on its code, and the refund comes off the code: the money comes back once", async () => {
     const booked = expectOk(await world.book({ date: FAR })); // $176 by card
-    const moved = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    const moved = await world.releaseForCode(booked.ref);
     const code = async () => (await world.db.select().from(promoCodes).where(eq(promoCodes.code, moved.code)))[0];
     expect((await code()).value).toBe(17600);
     // All of it as well as the code: refused, and the reason named.
@@ -890,7 +932,7 @@ describe("a booking released for a reschedule code", () => {
 describe("a booking released for a reschedule code that an owner cancelled", () => {
   it("still refunds only what was left on the code: what was spent of it stays spent", async () => {
     const booked = expectOk(await world.book({ date: FAR })); // $176 by card
-    const moved = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    const moved = await world.releaseForCode(booked.ref);
     expectOk(await world.book({ date: FAR, startMinute: h(15), durationMinutes: 60, promoCode: moved.code, paymentToken: undefined })); // $88 of it
     const [code] = await world.db.select().from(promoCodes).where(eq(promoCodes.code, moved.code));
     await world.db.update(promoCodes).set({ voidedAt: NOW }).where(eq(promoCodes.id, code.id));
@@ -913,7 +955,7 @@ describe("a booking released for a reschedule code that an owner cancelled", () 
 describe("a refund off a reschedule code that does not go through", () => {
   it("puts the client's email right: it has not reached the card yet", async () => {
     const booked = expectOk(await world.book({ date: FAR })); // $176 by card
-    const moved = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    const moved = await world.releaseForCode(booked.ref);
     world.failRefunds = "The card account is closed";
     expect(await ownerRefund(world.db, booked.ref, { amountCents: 5000, reason: "" }, world.manageDeps())).toMatchObject({ ok: true, refund: "pending" });
     const told = await world.emails("reschedule_code_refund");
@@ -925,7 +967,7 @@ describe("a refund off a reschedule code that does not go through", () => {
 
   it("follows an email that has already left with one that says so", async () => {
     const booked = expectOk(await world.book({ date: FAR }));
-    expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    await world.releaseForCode(booked.ref);
     // Every message waiting goes out at the moment the refund is sent, before its answer comes back.
     const sending: PaymentProvider = {
       ...world.provider,
@@ -1638,7 +1680,7 @@ describe("an amount reserved on a card that lapsed before it was taken", () => {
 describe("a client's change of a booking that stopped being confirmed while their page was open", () => {
   it("is refused with what became of the booking", async () => {
     const moved = expectOk(await world.book({ date: FAR }));
-    expectOk(await requestRescheduleCode(world.db, moved.ref, byToken(moved.manageToken), world.manageDeps()));
+    await world.releaseForCode(moved.ref);
     expect(await cancelBooking(world.db, moved.ref, byToken(moved.manageToken), world.manageDeps())).toMatchObject({
       ok: false,
       code: "not_confirmed",

@@ -9,7 +9,6 @@ import { loadDayAvailability } from "./availability";
 import { quoteSelection, toBookingViews } from "./bookings";
 import { loadCalendar } from "./calendar";
 import { loadCatalog } from "./catalog";
-import { requestRescheduleCode } from "./manage";
 import { loadMonthFits } from "./month-availability";
 import { addPhotoPackage, blockPhotographerDays, listPhotoPackages, loadPhotographer, savePhotographerHours } from "./photography";
 import { createTestWorld, expectOk, h, NOW, type TestWorld } from "./testing";
@@ -36,7 +35,6 @@ beforeEach(async () => {
 
 /** A Wednesday 18 days ahead, past the two weeks' notice of a session. */
 const DAY = "2026-12-02";
-const byToken = (token: string) => ({ kind: "token", token }) as const;
 const content = (overrides: Parameters<TestWorld["book"]>[0] = {}) =>
   world.book({ photography: true, service: "content", studioIds: [world.ids.paris], date: DAY, durationMinutes: 60, ...overrides });
 const photoSession = (overrides: Parameters<TestWorld["book"]>[0] = {}) => world.book({ photography: true, date: DAY, durationMinutes: 60, ...overrides });
@@ -132,8 +130,8 @@ describe("Content Creation", () => {
     expect(booked.totalCents).toBe(12000);
 
     // Moved for a code: a credit for sessions, and its link leads to content creation's booking page.
-    const credit = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
-    expect(credit.bookPath).toBe("/book/content");
+    const credit = (await world.releaseForCode(booked.ref));
+    expect(credit.bookPath).toMatch(/^\/book\/content\?/);
     expectOk(await content({ startMinute: h(14), promoCode: credit.code }));
   });
 

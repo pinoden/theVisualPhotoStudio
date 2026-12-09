@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
 import { SERVICE_WORDS, type BookPath } from "@/lib/domain/services";
-import { addons, bookingAddons, bookingEvents, bookings, membershipMinutes, payments, promoCodes, refunds } from "@/db/schema";
+import { addons, bookingAddons, bookingEvents, bookings, membershipMinutes, payments, promoCodes, refunds, studioHolds, studios } from "@/db/schema";
 import type { Db, DbLike } from "@/db/client";
 import { labelOf } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/pricing";
@@ -55,7 +55,7 @@ import {
 } from "./pay-links";
 import type { PaymentProvider } from "./payments";
 import { issuePetCredit, petCreditOf, petFeeCentsOf, petFeeReturnedCents, studioRefundableCents } from "./pet-fee";
-import { issuePromo, rescheduleCodeOf, restorePromo, spendable, takeOffRescheduleCode, type RescheduleCode } from "./promos";
+import { issuePromo, pendingRescheduleCodeOf, rescheduleCodeOf, restorePromo, spendable, takeOffRescheduleCode, takeOffPendingRescheduleCode, voidPendingRescheduleCode, type RescheduleCode } from "./promos";
 import { loadSettings, type Settings } from "./settings";
 import { termsFor } from "./terms";
 import { formatInstant } from "./tz";
@@ -313,7 +313,8 @@ function rescheduleOfferText(
       ? ` The new booking cannot be moved online again: the studio moves it for you, for ${formatCents(outcome.nextFeeCents)} each time.`
       : " The new booking cannot be moved online again.";
   const days = outcome.weekdaysOnly ? ` ${WEEKDAYS_ONLY_TEXT}` : "";
-  return `This booking will be released and you will get a code worth ${formatCents(outcome.creditCents)}, valid for ${count(settings.creditValidDays, "day")}, to book a new time.${discount}${days} A booking made with the code cannot be refunded.${next}`;
+  // The new time is chosen first (question 175): the booking keeps its time until the new one is confirmed.
+  return `You will get a code worth ${formatCents(outcome.creditCents)}, valid for ${count(settings.creditValidDays, "day")}, to book your new time with. This booking keeps its time until the new booking is confirmed; then it is released.${discount}${days} A booking made with the code cannot be refunded.${next}`;
 }
 
 /** What cancelling or moving would do, in words. A page asks `noticeBookingPayments` first, so that this counts a link just paid. */
@@ -332,6 +333,18 @@ export async function getManageChoices(db: DbLike, ref: string, actor: Actor, no
   // Equipment it reserved is released with it (question 155): the client is told before they confirm, and reserves it
   // again with the new booking, where what is free at the new time is shown.
   const equipment = choices.reschedule.allowed && (await holdsEquipment(db, context.booking.id));
+  // A code asked for already (question 175): the same one is shown again, and the booking keeps its time.
+  const pending = choices.reschedule.allowed ? await pendingRescheduleCodeOf(db, context.booking.id) : null;
+  if (pending) {
+    return {
+      ...choices,
+      cancel: choices.cancel.allowed ? { ...choices.cancel, text: [choices.cancel.text, ...more, PENDING_CODE_ON_CANCEL].filter(Boolean).join(" ") } : choices.cancel,
+      reschedule: {
+        ...choices.reschedule,
+        text: `You asked to reschedule this booking: your code ${pending.code} is worth ${formatCents(pending.value)}. Book your new time with it; this booking keeps its time until the new one is confirmed.`,
+      },
+    };
+  }
   return {
     ...choices,
     cancel: more.length > 0 ? { ...choices.cancel, text: [choices.cancel.text, ...more].filter(Boolean).join(" ") } : choices.cancel,
@@ -339,9 +352,32 @@ export async function getManageChoices(db: DbLike, ref: string, actor: Actor, no
   };
 }
 
-/** Said before a client releases a booking with reserved equipment for a code. */
+/**
+ * Where a client books the new time of a reschedule (questions 175 and 168): the booking screen with the booking's
+ * studios, length and add-ons chosen, and its code filled in. The screen shows what of them is not free at the new time.
+ */
+async function rescheduleLink(db: DbLike, bookingId: string, bookPath: BookPath, code: string): Promise<string> {
+  const held = await db
+    .selectDistinct({ slug: studios.slug })
+    .from(studioHolds)
+    .innerJoin(studios, eq(studios.id, studioHolds.studioId))
+    .where(eq(studioHolds.bookingId, bookingId));
+  const [booking] = await db.select({ minutes: bookings.durationMinutes }).from(bookings).where(eq(bookings.id, bookingId)).limit(1);
+  const taken = await db.select({ id: bookingAddons.addonId, quantity: bookingAddons.quantity }).from(bookingAddons).where(eq(bookingAddons.bookingId, bookingId));
+  const query = new URLSearchParams();
+  if (held.length > 0) query.set("studio", held.map((row) => row.slug).sort().join(","));
+  if (booking) query.set("duration", String(booking.minutes));
+  if (taken.length > 0) query.set("addons", taken.map((row) => `${row.id}:${row.quantity}`).join(","));
+  query.set("code", code);
+  return `${bookPath}?${query.toString()}`;
+}
+
+/** Said before a client cancels a booking whose reschedule code was asked for and not used yet. */
+const PENDING_CODE_ON_CANCEL = "Its reschedule code is cancelled with it.";
+
+/** Said before a client moves a booking with reserved equipment (question 168): it is chosen again for the new time. */
 export const EQUIPMENT_RELEASED_TEXT =
-  "The equipment you reserved is released with it: reserve it again when you book your new time, as it may not be free then.";
+  "The equipment you reserved is chosen again for your new time; if an item is not free then, you are told before you book.";
 
 /** Whether a booking holds complimentary or premium equipment, which a release lets go (`EQUIPMENT_RELEASED_TEXT`). */
 async function holdsEquipment(db: DbLike, bookingId: string): Promise<boolean> {
@@ -1013,19 +1049,23 @@ const unseenOf = (look: LinkLook): Unseen | null => (look === "unanswered" || lo
 
 /** What the client is told when what they asked for waits (`waitToEnd`). */
 function waitingText(kind: EndRequest, unseen: Unseen): string {
-  const notYet = kind === "cancel" ? "your cancellation is not finished yet" : "your booking is not released yet";
-  const code = kind === "reschedule" ? " your code" : "";
+  // A reschedule's code is worth what was paid: it waits, and the booking keeps its time anyway (question 175).
+  if (kind === "reschedule") {
+    return unseen === "foreign"
+      ? "The site cannot check the payment link for this booking itself, so your reschedule code is not ready yet: the studio will look the link up. Your booking keeps its time. Then we email you your code, worth what you paid under the terms that applied when you asked."
+      : "We could not confirm with the card processor just now whether the payment link for this booking was paid, so your reschedule code is not ready yet. Your booking keeps its time. As soon as we know, we email you your code, worth what you paid under the terms that applied when you asked.";
+  }
   return unseen === "foreign"
-    ? `The site cannot check the payment link for this booking itself, so ${notYet}: the studio will look the link up. Your booking stays reserved until then, and is then ${kind === "cancel" ? "cancelled" : "released"} under the terms that applied when you asked. We will email you${code}.`
-    : `We could not confirm with the card processor just now whether the payment link for this booking was paid, so ${notYet}. Your booking stays reserved until it is. As soon as we know, we ${kind === "cancel" ? "cancel" : "release"} it under the terms that applied when you asked, and email you${code}.`;
+    ? "The site cannot check the payment link for this booking itself, so your cancellation is not finished yet: the studio will look the link up. Your booking stays reserved until then, and is then cancelled under the terms that applied when you asked. We will email you."
+    : "We could not confirm with the card processor just now whether the payment link for this booking was paid, so your cancellation is not finished yet. Your booking stays reserved until it is. As soon as we know, we cancel it under the terms that applied when you asked, and email you.";
 }
 
 /** What the booking's page and the client's account say while what the client asked for waits. */
 export function endRequestText(request: { kind: EndRequest; at: Date }): string {
-  const asked = `You asked on ${formatInstant(request.at)} to ${request.kind === "cancel" ? "cancel this booking" : "release this booking for a reschedule code"}.`;
+  const asked = `You asked on ${formatInstant(request.at)} to ${request.kind === "cancel" ? "cancel this booking" : "reschedule this booking"}.`;
   return request.kind === "cancel"
     ? `${asked} It is not finished yet, because we could not yet confirm whether its payment link was paid. Your booking stays reserved until we can. It is then cancelled under the terms that applied when you asked, and we will email you.`
-    : `${asked} It is not done yet, because we could not yet confirm whether its payment link was paid. Your booking stays reserved until we can. It is then released under the terms that applied when you asked, and we will email you your code.`;
+    : `${asked} Your reschedule code is not ready yet, because we could not yet confirm whether its payment link was paid. Your booking keeps its time. Once we can, we email you your code, worth what you paid under the terms that applied when you asked.`;
 }
 
 /** Said to the client of a request that waited and is now done. */
@@ -1248,7 +1288,9 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
     const place = decision.byHandCents > 0 || decision.beyondByHandCents ? await handPaidPlaceOf(tx, booking.id) : "at the studio";
     // A code or credit the cancellation uses up: said before, with the rest, and in the email.
     const codeText = codeOnCancelText(booking, facts, terms, asOf, byStudio, decision.why === "code");
-    const said = [cancelOutcomeText(decision, terms, {}, heldCents, place), minutesText, codeText].filter(Boolean).join(" ");
+    // A reschedule code asked for and not used yet is cancelled with the booking (question 175).
+    const pendingText = (await pendingRescheduleCodeOf(tx, booking.id)) ? PENDING_CODE_ON_CANCEL : "";
+    const said = [cancelOutcomeText(decision, terms, {}, heldCents, place), minutesText, codeText, pendingText].filter(Boolean).join(" ");
     if (!askedAt && seen !== undefined && seen !== said) return { kind: "changed" as const };
     // The processor could not say whether the open link was paid: nothing is cancelled until the site knows.
     const unseenLink = unseen ? await openPayLinkOf(tx, booking.id) : null;
@@ -1261,6 +1303,8 @@ export async function cancelBooking(db: Db, ref: string, actor: Actor, deps: Man
       .update(bookings)
       .set({ status: "cancelled", cancelledAt: deps.now, cancelReason: actor.kind === "owner" ? "owner" : "customer", endRequest: null, endRequestedAt: null })
       .where(eq(bookings.id, booking.id));
+    // A reschedule asked for and not booked yet ends with the booking (question 175).
+    await voidPendingRescheduleCode(tx, booking.id, deps.now);
     await releaseHolds(tx, booking.id);
 
     const codeBack = await giveCodeBack(tx, booking, byStudio ? "studio" : "customer", codeComesBack(facts, asOf, terms));
@@ -1393,7 +1437,8 @@ export type RescheduleResult =
   | {
       ok: true;
       code: string;
-      bookPath: BookPath;
+      /** The booking screen with the booking's choices and the code (`rescheduleLink`). */
+      bookPath: string;
       valueCents: number;
       expiresAt: Date;
       /** The code is for weekdays only (`RescheduleOutcome.weekdaysOnly`). */
@@ -1422,6 +1467,20 @@ export async function requestRescheduleCode(db: Db, ref: string, actor: Actor, d
     if (!booking || !mayAct(booking, actor)) return { kind: "not_found" as const };
     // A cancellation waits already: not a release on top of it.
     if (booking.endRequest === "cancel") return { kind: "other_waits" as const, message: otherWaitsText(booking) };
+    // Asked already, and the booking still stands (question 175): the same code, not a second one.
+    const pending = await pendingRescheduleCodeOf(tx, booking.id);
+    if (pending) {
+      const service = await sessionServiceOf(tx, booking.photographerId);
+      return {
+        kind: "done" as const,
+        code: pending.code,
+        bookPath: (service ? SERVICE_WORDS[service].bookPath : "/book") as BookPath,
+        valueCents: pending.value,
+        expiresAt: pending.expiresAt ?? deps.now,
+        bookingId: booking.id,
+        weekdaysOnly: pending.weekdaysOnly,
+      };
+    }
     // A release that waited is done as it was asked for: under the terms as they stood then, whatever the page said since.
     const askedAt = booking.endRequest === "reschedule" ? booking.endRequestedAt : null;
     const asOf = askedAt ?? deps.now;
@@ -1450,21 +1509,9 @@ export async function requestRescheduleCode(db: Db, ref: string, actor: Actor, d
       return { kind: "waits" as const, message: waitingText("reschedule", unseen) };
     }
 
-    await tx
-      .update(bookings)
-      .set({ status: "cancelled", cancelledAt: deps.now, cancelReason: "rescheduled", endRequest: null, endRequestedAt: null })
-      .where(eq(bookings.id, booking.id));
-    await releaseHolds(tx, booking.id);
-
-    const released = `Released for a reschedule code worth ${formatCents(decision.creditCents)}`;
-    await recordEvent(tx, {
-      bookingId: booking.id,
-      from: labelOf(booking),
-      to: "cancelled",
-      actor: actor.kind === "owner" ? BY_STUDIO : BY_CUSTOMER,
-      at: deps.now,
-      note: askedAt ? `${released}; asked for on ${formatInstant(askedAt)}, and done once the site knew whether the payment link was paid` : released,
-    });
+    // The booking keeps its time until a booking paid with the code is confirmed, which releases it
+    // (`releaseOriginOf`; the owners' answers of 2026-12-08, 15: question 175).
+    if (askedAt) await tx.update(bookings).set({ endRequest: null, endRequestedAt: null }).where(eq(bookings.id, booking.id));
 
     const expiresAt = new Date(deps.now.getTime() + terms.creditValidDays * 86_400_000);
     // A session's credit is for sessions of either kind; its link leads to the booking page of its own kind.
@@ -1482,11 +1529,22 @@ export async function requestRescheduleCode(db: Db, ref: string, actor: Actor, d
       maxUses: 1_000_000, // limited by the money left on it, not by a count
       rescheduleGeneration: booking.rescheduledCount + 1,
       originBookingId: booking.id,
+      releasesOrigin: true,
       note: `Credit from ${booking.ref}`,
       issuedAt: deps.now,
       bookingDays: decision.weekdaysOnly ? WEEKDAYS_ONLY : null,
     });
     if (!issued) throw new Error(`A reschedule code already exists for ${booking.ref}.`);
+    const asked = `Asked to reschedule: reschedule code ${issued.code} worth ${formatCents(decision.creditCents)}. The booking keeps its time until a new one paid with the code is confirmed`;
+    const label = labelOf(booking);
+    await recordEvent(tx, {
+      bookingId: booking.id,
+      from: label,
+      to: label,
+      actor: actor.kind === "owner" ? BY_STUDIO : BY_CUSTOMER,
+      at: deps.now,
+      note: askedAt ? `${asked}; asked for on ${formatInstant(askedAt)}, and done once the site knew whether the payment link was paid` : asked,
+    });
 
     await queueEmail(
       tx,
@@ -1500,7 +1558,7 @@ export async function requestRescheduleCode(db: Db, ref: string, actor: Actor, d
         saleCents: decision.saleCents,
         weekdaysOnly: decision.weekdaysOnly === true,
         expires: formatInstant(expiresAt),
-        bookUrl: `${deps.baseUrl.replace(/\/$/, "")}${bookPath}`,
+        bookUrl: `${deps.baseUrl.replace(/\/$/, "")}${await rescheduleLink(tx, booking.id, bookPath, issued.code)}`,
         note: askedAt ? askedOn(askedAt) : null,
       }),
     );
@@ -1522,9 +1580,8 @@ export async function requestRescheduleCode(db: Db, ref: string, actor: Actor, d
   if (outcome.kind === "changed") return { ok: false, status: 409, code: "changed", message: LOOK_AGAIN };
   if (outcome.kind === "other_waits") return { ok: false, status: 409, code: "waiting", message: outcome.message };
   if (outcome.kind === "waits") return { ok: false, status: 202, code: "waiting", message: outcome.message };
-  // Withdrawn now that the processor has said it was not paid (see `cancelBooking`).
-  await closePayLinkOf(db, outcome.bookingId, deps);
-  return { ok: true, code: outcome.code, bookPath: outcome.bookPath, valueCents: outcome.valueCents, expiresAt: outcome.expiresAt, weekdaysOnly: outcome.weekdaysOnly };
+  // The booking still stands: its open payment link is withdrawn when it is released (`createBooking`).
+  return { ok: true, code: outcome.code, bookPath: await rescheduleLink(db, outcome.bookingId, outcome.bookPath, outcome.code), valueCents: outcome.valueCents, expiresAt: outcome.expiresAt, weekdaysOnly: outcome.weekdaysOnly };
 }
 
 // ── Owner actions ────────────────────────────────────────────────────────────
@@ -1647,6 +1704,7 @@ export async function ownerCancelBooking(
       .update(bookings)
       .set({ status: "cancelled", cancelledAt: deps.now, cancelReason: "owner", endRequest: null, endRequestedAt: null })
       .where(eq(bookings.id, booking.id));
+    await voidPendingRescheduleCode(tx, booking.id, deps.now);
     await releaseHolds(tx, booking.id);
     const refundIds = await recordRefunds(tx, booking.id, input.refundCents, `Cancelled by the studio: ${booking.ref}`, false);
     await clearRefundSuggestion(tx, booking.id);
@@ -1772,6 +1830,8 @@ export async function ownerRefund(
     // that part again, and not the rest, which is the studio's goodwill (`paidTowardPriceCentsByBooking`).
     const creditLeft = (await creditLeftCentsByBooking(tx, [booking])).get(booking.id) ?? 0;
     const refundIds = await recordRefunds(tx, booking.id, input.amountCents, reason || `Refund for ${booking.ref}`, false, creditLeft);
+    // A reschedule code asked for while the booking stands is worth what the booking holds: less this refund.
+    await takeOffPendingRescheduleCode(tx, booking.id, input.amountCents);
     // An owner's refund settles what the site suggested for the booking, whatever its amount (question 178).
     const settled = await clearRefundSuggestion(tx, booking.id);
     const label = labelOf(booking);

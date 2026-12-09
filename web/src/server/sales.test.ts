@@ -7,7 +7,6 @@ import { moveBooking } from "./appointments";
 import type { AuthUser } from "./auth";
 import { quoteSelection, toBookingViews } from "./bookings";
 import { loadCatalog, salesAround } from "./catalog";
-import { requestRescheduleCode } from "./manage";
 import { saveSetting } from "./settings";
 import { issuePromo } from "./promos";
 import { deleteSale, endSale, listSales, saveSale, type SaleInput } from "./sales";
@@ -186,11 +185,11 @@ describe("a sale the owners set (the owner, 2026-11-27; question 87)", () => {
   it("gives a booking released for a reschedule code a code worth the studio time it stood for", async () => {
     expectOk(await saveSale(world.db, null, blackFriday()));
     const booked = expectOk(await world.book());
-    const released = expectOk(await requestRescheduleCode(world.db, booked.ref, { kind: "token", token: booked.manageToken }, world.manageDeps()));
+    const released = (await world.releaseForCode(booked.ref));
     // The $132 paid and the $44 the sale took off: the same two hours at a new time, after the sale, cost nothing more.
     expect(released.valueCents).toBe(17600);
     const mail = (await world.emails("reschedule_code")).at(-1)!;
-    expect(mail.body).toContain("What you paid, plus the $44 the sale price took off, is now a credit of $176.");
+    expect(mail.body).toContain("What you paid, plus the $44 the sale price took off, is a credit of $176.");
   });
 
   it("is ended by the owners when they say so, and a page is told only of the sales near its day", async () => {

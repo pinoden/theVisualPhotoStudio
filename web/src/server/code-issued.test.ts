@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { addons, bookings, payments, promoCodes } from "@/db/schema";
+import { addons, bookingEvents, bookings, payments, promoCodes } from "@/db/schema";
 import { MOCK_TOKEN_DECLINED } from "./payments";
 import { createAdminBooking } from "./appointments";
 import type { AuthUser } from "./auth";
-import { cancelBooking, ownerCancelBooking, ownerRefund, requestRescheduleCode, retryOpenRefunds } from "./manage";
+import { cancelBooking, ownerCancelBooking, ownerRefund, retryOpenRefunds } from "./manage";
 import { givePetFeeCredit } from "./pet-fee";
 import { issuePromo } from "./promos";
 import { recordStudioPayment } from "./studio-payments";
@@ -67,11 +67,11 @@ describe("what a code was issued for, worked out by migration 0024", () => {
     // A pet credit spent by a booking that was then released for a reschedule code: the money went on into that code.
     const spentThenMoved = await petCredit(h(9));
     const moved = expectOk(await world.book({ date: FAR, startMinute: h(11), durationMinutes: 60, promoCode: spentThenMoved, customer: dana }));
-    expectOk(await requestRescheduleCode(world.db, moved.ref, byToken(moved.manageToken), world.manageDeps()));
+    (await world.releaseForCode(moved.ref));
 
     // A reschedule code part-spent by a booking its client cancelled: nothing comes back to a reschedule code then.
     const first = expectOk(await world.book({ date: FAR, startMinute: h(13), durationMinutes: 120 })); // $176 by card
-    const partSpent = expectOk(await requestRescheduleCode(world.db, first.ref, byToken(first.manageToken), world.manageDeps())).code;
+    const partSpent = (await world.releaseForCode(first.ref)).code;
     const spender = expectOk(await world.book({ date: FAR, startMinute: h(9), durationMinutes: 60, promoCode: partSpent, paymentToken: undefined, studioIds: [world.ids.paris] }));
     expectOk(await cancelBooking(world.db, spender.ref, byToken(spender.manageToken), world.manageDeps()));
 
@@ -83,7 +83,7 @@ describe("what a code was issued for, worked out by migration 0024", () => {
 
     // A reschedule code a refund came off.
     const second = expectOk(await world.book({ date: FAR, startMinute: h(17), durationMinutes: 60, studioIds: [world.ids.blanche] }));
-    const refundedOff = expectOk(await requestRescheduleCode(world.db, second.ref, byToken(second.manageToken), world.manageDeps())).code;
+    const refundedOff = (await world.releaseForCode(second.ref)).code;
     expectOk(await ownerRefund(world.db, second.ref, { amountCents: 5000, reason: "" }, world.manageDeps()));
 
     // Studio credit given by hand, spent by a booking its client cancelled in time: it came back whole.
@@ -135,7 +135,10 @@ describe("what a code was issued for, worked out by migration 0024", () => {
     world.failRefunds = "The card account is closed";
     expectOk(await ownerRefund(world.db, refundedBefore.ref, { amountCents: 5000, reason: "" }, world.manageDeps()));
     world.failRefunds = null;
-    const heldBack = expectOk(await requestRescheduleCode(world.db, refundedBefore.ref, byToken(refundedBefore.manageToken), world.manageDeps())).code;
+    const heldBack = (await world.releaseForCode(refundedBefore.ref)).code;
+    // The history line a release wrote before question 175, which migration 0025 reads: these migrations ran on such data.
+    const [refundedRow] = await world.db.select().from(bookings).where(eq(bookings.ref, refundedBefore.ref));
+    await world.db.insert(bookingEvents).values({ bookingId: refundedRow.id, at: NOW, fromLabel: "confirmed", toLabel: "cancelled", actor: "customer", note: "Released for a reschedule code worth $126" });
     expect(await retryOpenRefunds(world.db, world.manageDeps({ now: hoursAfter(NOW, 2) }))).toEqual({ succeeded: 1, failed: 0 });
 
     // A percent code: what it was issued for is its percent.
