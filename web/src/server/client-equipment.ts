@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { addons, bookingAddons, bookings, studioHolds } from "@/db/schema";
 import type { Db, DbLike } from "@/db/client";
@@ -5,13 +6,15 @@ import { formatCents } from "@/lib/domain/pricing";
 import { specsOf, type EquipmentCategory } from "@/lib/equipment";
 import { loadCatalog } from "./catalog";
 import { isBookingRef } from "@/lib/booking-ref";
-import { changeAddonsAs, type EditResult } from "./edit-booking";
+import { changeAddonsAs, type CardStep, type EditResult } from "./edit-booking";
 import { ownerEquipmentChangedNotice, queueEmail } from "./email";
 import { BY_CUSTOMER } from "./history";
 import { mayAct, type Actor } from "./manage";
 import type { Picture } from "./media";
 import { owedCents } from "./money";
 import { propsFree } from "./props";
+import { RESERVE_HOURS } from "./payments";
+import { takeReserved } from "./reserved";
 import { withdrawClientLink, type PayLinkDeps } from "./pay-links";
 import type { OwnerNotice } from "./refund-owed";
 import { formatInstant } from "./tz";
@@ -25,9 +28,12 @@ import { formatInstant } from "./tz";
  *   cannot have its add-ons changed at all (a photography session, one paid with membership hours, one with extra
  *   charges, one whose cancellation waits for the card processor: `whyNotEditable` in edit-booking.ts).
  * - Only complimentary and premium equipment the booking's studios can have; its other add-ons stay as they are.
- * - Complimentary equipment is reserved at once. Premium equipment is reserved at once too, and its price added to the
- *   booking, which then owes it: the page offers to pay it at once by card (a payment link of the client's own), and
- *   what is not paid is taken at the studio, as any amount a booking owes.
+ * - Complimentary equipment is reserved at once. Premium equipment is reserved only once it is paid, by card, in the same
+ *   step (question 171, the owners' answer of 2026-12-08: "Equipment should only be reserved once payment is received.
+ *   Availability should be checked again before payment is completed."): the page first asks what the change costs,
+ *   then the client pays that by card, and the server checks again that the equipment is free, and locks it, before the
+ *   card is charged (`CardStep` in edit-booking.ts). What the booking owed before (a payment link, or at the studio)
+ *   stays as it was: "Pay now" opens a payment link for it.
  * - Equipment that was paid for is not taken off online: that would be a refund, which the studio gives. Equipment
  *   still to be paid for, and complimentary equipment, can be.
  * - Each change is checked against what is free at the booking's time (with the turnaround, `props.ts`), written in
@@ -112,7 +118,19 @@ export async function getClientEquipment(db: DbLike, ref: string, actor: Actor, 
 
 export type ClientEquipmentResult =
   | { ok: true; message: string; owedCents: number }
-  | { ok: false; message: string };
+  /** `payCents`: the change is paid by card first, that much; nothing was changed. */
+  | { ok: false; message: string; payCents?: number };
+
+/** The client's card, to pay a change with: its one-time token, and the amount they were shown. */
+export interface EquipmentCard {
+  token: string;
+  expectCents: number;
+}
+
+/** The same card token makes the same request to the processor, so that a press sent again charges once. */
+function idempotencyKeyOf(bookingId: string, token: string): string {
+  return `eq-${createHash("sha256").update(`${bookingId}:${token}`).digest("hex").slice(0, 40)}`;
+}
 
 /** "Projector × 2 ($20)"; "none". */
 function equipmentText(rows: { name: string; quantity: number; unitCents: number }[]): string {
@@ -130,6 +148,8 @@ export async function reserveClientEquipment(
   actor: Actor,
   wanted: { addonId: string; quantity: number }[],
   deps: PayLinkDeps,
+  /** The card that pays the change, once the client was shown what it costs. Without it, a change that costs more is not made. */
+  card?: EquipmentCard,
 ): Promise<ClientEquipmentResult> {
   const now = deps.now;
   const notice: OwnerNotice = { ownerEmail: deps.ownerEmail ?? null, baseUrl: deps.baseUrl };
@@ -182,8 +202,54 @@ export async function reserveClientEquipment(
     ...others.map((row) => ({ addonId: row.addonId, quantity: row.quantity })),
     ...after.filter((item) => item.quantity > 0).map((item) => ({ addonId: item.id, quantity: item.quantity })),
   ];
-  const result: EditResult = await changeAddonsAs(db, { email: BY_CUSTOMER, mode: "client" }, ref, addonsNow, now, notice);
+  const editor = { email: BY_CUSTOMER, mode: "client" as const };
+  if (!card) {
+    // What the change costs by card: shown to the client first, and nothing is reserved until it is paid.
+    const quoted = await changeAddonsAs(db, editor, ref, addonsNow, now, notice, { quoteOnly: true });
+    if (!quoted.ok) return quoted;
+    if (quoted.cardCents > 0) {
+      return {
+        ok: false,
+        payCents: quoted.cardCents,
+        message: `Premium equipment is reserved once it is paid: ${formatCents(quoted.cardCents)} by card. It is checked again that it is free just before your card is charged.`,
+      };
+    }
+  }
+  const provider = deps.payments;
+  const step: CardStep = {
+    expectCents: card?.expectCents ?? 0,
+    async reserve(amountCents) {
+      if (!card || !provider) return { ok: false, message: "Online payment is not available right now, so premium equipment cannot be reserved here. Please contact the studio." };
+      const charge = await provider.charge({
+        amountCents,
+        token: card.token,
+        customerInitiated: true,
+        idempotencyKey: idempotencyKeyOf(booking.id, card.token),
+        reference: booking.ref,
+        note: `${booking.ref} equipment, ${booking.customerName}`,
+        buyerEmail: booking.customerEmail,
+        reserve: true,
+      });
+      if (charge.ok) return { ok: true, provider: provider.name, providerPaymentId: charge.paymentId };
+      return {
+        ok: false,
+        message: charge.unknown
+          ? `${charge.message} Nothing was reserved, and your card was not charged. If an amount appears as held on your card, it is released by itself within ${RESERVE_HOURS} hours.`
+          : `Payment failed: ${charge.message} Nothing was reserved, and your card was not charged.`,
+      };
+    },
+    giveBack: (providerPaymentId) => provider!.release(providerPaymentId),
+  };
+  const result: EditResult = await changeAddonsAs(db, editor, ref, addonsNow, now, notice, step);
   if (!result.ok) return result;
+  // Paid: the amount reserved is taken now. Should that not go through, the scheduled task tries again while the booking stands.
+  if (result.reserved && provider) {
+    await takeReserved(
+      db,
+      { id: result.reserved.paymentId, providerPaymentId: result.reserved.providerPaymentId, amountCents: result.reserved.amountCents, error: null, ref: booking.ref, customer: booking.customerName, createdAt: now },
+      { now, payments: provider, ownerEmail: notice.ownerEmail },
+    );
+  }
 
   const priceWords =
     result.nowCents === result.wasCents
@@ -191,6 +257,7 @@ export async function reserveClientEquipment(
       : result.nowCents > result.wasCents
         ? `The price is ${formatCents(result.nowCents - result.wasCents)} more.`
         : `The price is ${formatCents(result.wasCents - result.nowCents)} less.`;
+  const paidWords = result.cardCents > 0 ? ` ${formatCents(result.cardCents)} was paid by card.` : "";
   const owedWords = result.owedCents > 0 ? ` The booking owes ${formatCents(result.owedCents)}.` : "";
   if (notice.ownerEmail) {
     await queueEmail(
@@ -202,7 +269,7 @@ export async function reserveClientEquipment(
         when: formatInstant(booking.startAt),
         before: equipmentText(choices.items.filter((item) => item.reserved > 0).map((item) => ({ name: item.name, quantity: item.reserved, unitCents: item.priceCents }))),
         after: equipmentText(after.filter((item) => item.quantity > 0).map((item) => ({ name: item.name, quantity: item.quantity, unitCents: item.priceCents }))),
-        money: `${priceWords}${owedWords}`,
+        money: `${priceWords}${paidWords}${owedWords}`,
         appointmentUrl: `${notice.baseUrl.replace(/\/$/, "")}/admin/appointments/${booking.ref}`,
       }),
     );
@@ -210,6 +277,6 @@ export async function reserveClientEquipment(
   return {
     ok: true,
     owedCents: result.owedCents,
-    message: `Your equipment is saved. ${priceWords}${result.owedCents > 0 ? ` Your booking owes ${formatCents(result.owedCents)}: pay it now below, or at the studio.` : ""}`,
+    message: `Your equipment is ${result.cardCents > 0 ? "paid for and reserved" : "saved"}. ${priceWords}${paidWords}${result.owedCents > 0 ? ` Your booking still owes ${formatCents(result.owedCents)}: pay it now below, or at the studio.` : ""}`,
   };
 }

@@ -7,7 +7,8 @@ import { changeAddons } from "./edit-booking";
 import type { AuthUser } from "./auth";
 import { getClientEquipment, reserveClientEquipment } from "./client-equipment";
 import { EQUIPMENT_RELEASED_TEXT, getManageChoices, requestRescheduleCode } from "./manage";
-import { checkOpenPayLinks, checkPayLink, clientPayLink, getPayPage, pretendToPay, sendPayLink, type PayLinkDeps } from "./pay-links";
+import { checkOpenPayLinks, clientPayLink, getPayPage, pretendToPay, sendPayLink, type PayLinkDeps } from "./pay-links";
+import { MOCK_TOKEN_DECLINED, MOCK_TOKEN_OK } from "./payments";
 import { BASE_URL, createTestWorld, expectOk, h, hoursAfter, NOW, OWNER_EMAIL, type TestWorld } from "./testing";
 
 let world: TestWorld;
@@ -36,11 +37,15 @@ const bob = { name: "Bob Brown", email: "bob@example.com", phone: "407-555-0101"
 
 /** Equipment reserved by the client after booking, from their booking's page: question 155, part 2. */
 describe("equipment reserved after booking", () => {
-  it("reserves complimentary equipment at once and premium equipment for its price, tells the studio, and the client pays it by card", async () => {
+  it("reserves complimentary equipment at once, and premium equipment once it is paid by card, and tells the studio", async () => {
     const softbox = expectOk(await item("Octa softbox", "complimentary", 0, 2));
     const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
     const booked = expectOk(await world.book({ studioIds: [world.ids.blanche], startMinute: h(10), durationMinutes: 60 }));
     const client = { kind: "token", token: booked.manageToken } as const;
+    const [row] = await world.db.select().from(bookings).where(eq(bookings.ref, booked.ref));
+    // The booking's own payment.
+    const before = world.charges.length;
+    const capturedBefore = world.captures.length;
 
     const offered = (await getClientEquipment(world.db, booked.ref, client, NOW))!;
     expect(offered.blocked).toBeNull();
@@ -51,41 +56,53 @@ describe("equipment reserved after booking", () => {
     // Someone else's link is not this booking's.
     expect(await getClientEquipment(world.db, booked.ref, { kind: "token", token: "nope" }, NOW)).toBeNull();
 
-    const saved = expectOk(
-      await reserveClientEquipment(
-        world.db,
-        booked.ref,
-        client,
-        [
-          { addonId: softbox.id, quantity: 2 },
-          { addonId: amaran.id, quantity: 1 },
-        ],
-        payDeps(),
-      ),
-    );
-    expect(saved.owedCents).toBeGreaterThanOrEqual(1500);
-    expect(saved.message).toContain("The price is $15 more.");
+    // Complimentary equipment alone: reserved at once.
+    expectOk(await reserveClientEquipment(world.db, booked.ref, client, [{ addonId: softbox.id, quantity: 2 }], payDeps()));
+    const chosen = [
+      { addonId: softbox.id, quantity: 2 },
+      { addonId: amaran.id, quantity: 1 },
+    ];
+    // Premium equipment: what it costs is said first, and nothing is reserved or charged.
+    const asked = await reserveClientEquipment(world.db, booked.ref, client, chosen, payDeps());
+    expect(asked).toMatchObject({ ok: false, message: expect.stringContaining("Premium equipment is reserved once it is paid") });
+    const payCents = (asked as { payCents: number }).payCents;
+    expect(payCents).toBeGreaterThanOrEqual(1500);
+    expect((await getClientEquipment(world.db, booked.ref, client, NOW))!.items.find((entry) => entry.id === amaran.id)).toMatchObject({ reserved: 0 });
+    expect(world.charges).toHaveLength(before);
+
+    // A card that is refused: nothing reserved.
+    expect(await reserveClientEquipment(world.db, booked.ref, client, chosen, payDeps(), { token: MOCK_TOKEN_DECLINED, expectCents: payCents })).toEqual({
+      ok: false,
+      message: "Payment failed: Card declined. Nothing was reserved, and your card was not charged.",
+    });
+    expect((await getAppointment(world.db, owner, booked.ref, NOW))!.equipment.reserved.map((entry) => entry.name)).toEqual(["Octa softbox"]);
+    // Another amount than the client was shown: nothing charged.
+    expect(await reserveClientEquipment(world.db, booked.ref, client, chosen, payDeps(), { token: MOCK_TOKEN_OK, expectCents: payCents - 1 })).toEqual({
+      ok: false,
+      message: "The price of this change is different now, so nothing was charged. Please look at it again.",
+    });
+    expect(world.charges).toHaveLength(before);
+
+    const saved = expectOk(await reserveClientEquipment(world.db, booked.ref, client, chosen, payDeps(), { token: MOCK_TOKEN_OK, expectCents: payCents }));
+    expect(saved.owedCents).toBe(0);
+    expect(saved.message).toContain("Your equipment is paid for and reserved. The price is $15 more.");
+    expect(world.charges.slice(before).map((charge) => [charge.amountCents, charge.reserve, charge.reference])).toEqual([[payCents, true, booked.ref]]);
+    // Taken at once, and the booking's money says so.
+    expect(world.captures).toHaveLength(capturedBefore + 1);
+    expect((await world.db.select().from(payments).where(eq(payments.bookingId, row.id))).map((payment) => [payment.amountCents, payment.status])).toContainEqual([payCents, "succeeded"]);
     const appointment = (await getAppointment(world.db, owner, booked.ref, NOW))!;
     expect(appointment.equipment.reserved).toEqual([
       { name: "Amaran 150c", quantity: 1, category: "premium", totalCents: 1500 },
       { name: "Octa softbox", quantity: 2, category: "complimentary", totalCents: 0 },
     ]);
-    const [told] = await world.emails("owner_equipment_changed");
+    const told = (await world.emails("owner_equipment_changed")).at(-1)!;
     expect(told.toEmail).toBe(OWNER_EMAIL);
-    expect(told.body).toContain("Before: none");
+    expect(told.body).toContain("Before: Octa softbox × 2");
     expect(told.body).toContain("Now: Octa softbox × 2, Amaran 150c ($15)");
+    expect(told.body).toContain("was paid by card");
     expect(told.body).toContain(`/admin/appointments/${booked.ref}`);
-    const events = await world.db.select().from(bookingEvents).where(eq(bookingEvents.bookingId, (await world.db.select().from(bookings).where(eq(bookings.ref, booked.ref)))[0].id));
+    const events = await world.db.select().from(bookingEvents).where(eq(bookingEvents.bookingId, row.id));
     expect(events.find((event) => event.note?.startsWith("Changed from"))).toMatchObject({ actor: "customer" });
-
-    // Paid by card on the processor's page, through a link of the client's own.
-    const link = expectOk(await clientPayLink(world.db, booked.ref, client, payDeps()));
-    expect(world.links).toHaveLength(1);
-    expect(world.links[0].request.amountCents).toBe(saved.owedCents);
-    // Asked again, the same link.
-    expect(expectOk(await clientPayLink(world.db, booked.ref, client, payDeps())).linkId).toBe(link.linkId);
-    world.links[0].state = { state: "paid", paymentId: "mock_pay_equipment", amountCents: saved.owedCents };
-    expect(await checkPayLink(world.db, link.linkId, payDeps())).toBe("paid");
     expect(await clientPayLink(world.db, booked.ref, client, payDeps())).toEqual({ ok: false, message: "Nothing is owed for this booking." });
 
     // What was paid for is not taken off online; complimentary equipment is.
@@ -99,6 +116,22 @@ describe("equipment reserved after booking", () => {
     expect((await getAppointment(world.db, owner, booked.ref, NOW))!.equipment.reserved.map((entry) => entry.name)).toEqual(["Amaran 150c"]);
   });
 
+  it("checks again that premium equipment is free before the card is charged", async () => {
+    const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
+    const booked = expectOk(await world.book({ studioIds: [world.ids.blanche], startMinute: h(10), durationMinutes: 60 }));
+    const client = { kind: "token", token: booked.manageToken } as const;
+    const asked = await reserveClientEquipment(world.db, booked.ref, client, [{ addonId: amaran.id, quantity: 1 }], payDeps());
+    const payCents = (asked as { payCents: number }).payCents;
+    // Someone else books it while the client types their card.
+    expectOk(await world.book({ studioIds: [world.ids.dayglow], startMinute: h(10), durationMinutes: 60, addons: [{ addonId: amaran.id, quantity: 1 }], customer: bob }));
+    const chargedBefore = world.charges.length;
+    expect(await reserveClientEquipment(world.db, booked.ref, client, [{ addonId: amaran.id, quantity: 1 }], payDeps(), { token: MOCK_TOKEN_OK, expectCents: payCents })).toEqual({
+      ok: false,
+      message: "Amaran 150c is already reserved at your time.",
+    });
+    expect(world.charges).toHaveLength(chargedBefore);
+  });
+
   it("offers only what is free at the booking's time, and premium equipment not yet paid can be taken off", async () => {
     const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
     expectOk(await world.book({ studioIds: [world.ids.dayglow], startMinute: h(10), durationMinutes: 60, addons: [{ addonId: amaran.id, quantity: 1 }], customer: bob }));
@@ -110,9 +143,10 @@ describe("equipment reserved after booking", () => {
       message: "Amaran 150c is already reserved at your time.",
     });
 
+    // Added by the studio's team, and not paid yet: the client can take it off.
     const later = expectOk(await world.book({ studioIds: [world.ids.blanche], startMinute: h(14), durationMinutes: 60, customer: bob }));
     const bobs = { kind: "token", token: later.manageToken } as const;
-    expectOk(await reserveClientEquipment(world.db, later.ref, bobs, [{ addonId: amaran.id, quantity: 1 }], payDeps()));
+    expectOk(await changeAddons(world.db, owner, later.ref, [{ addonId: amaran.id, quantity: 1 }], NOW));
     const taken = expectOk(await reserveClientEquipment(world.db, later.ref, bobs, [{ addonId: amaran.id, quantity: 0 }], payDeps()));
     expect(taken.message).toContain("The price is $15 less.");
     expect(taken.owedCents).toBe(0);
@@ -149,7 +183,8 @@ describe("a payment link and a price that goes down", () => {
     const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
     const booked = expectOk(await world.book({ studioIds: [world.ids.blanche], startMinute: h(10), durationMinutes: 60 }));
     const client = { kind: "token", token: booked.manageToken } as const;
-    const saved = expectOk(await reserveClientEquipment(world.db, booked.ref, client, [{ addonId: amaran.id, quantity: 1 }], payDeps()));
+    // Added by the studio's team: the booking owes it (a client's own choice is paid at once, question 171).
+    const saved = expectOk(await changeAddons(world.db, owner, booked.ref, [{ addonId: amaran.id, quantity: 1 }], NOW));
     const [row] = await world.db.select().from(bookings).where(eq(bookings.ref, booked.ref));
     return { amaran, booked, client, owedCents: saved.owedCents, row };
   };

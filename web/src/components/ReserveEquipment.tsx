@@ -1,30 +1,39 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { payNowAction, reserveEquipmentAction, type EquipmentState } from "@/app/booking/actions";
 import { formatCents } from "@/lib/domain/pricing";
 import { CATEGORY_HEADINGS } from "@/lib/equipment";
 import { priceWords, QuantityRow } from "./AddonRows";
 import type { ClientEquipment } from "@/server/client-equipment";
+import { buyerVerification, useCardForm } from "./square-card";
+import { FAKE_PAYMENT_LABEL, FAKE_PAYMENT_NOTE, FAKE_PAYMENT_TOKEN } from "@/lib/fake-payment"; // FAKE PAYMENT
 
 const IDLE: EquipmentState = { status: "idle", message: "" };
 
+const CARD_CONTAINER = "equipment-card";
+
 /**
  * The equipment of a booking, reserved after booking from its page (the owners' request of 2026-12-03, question 155,
- * part 2): complimentary and premium equipment, each with how many the booking holds, saved together; then, when the
- * booking owes something, "Pay now" by card. src/server/client-equipment.ts holds the rules.
+ * part 2): complimentary and premium equipment, each with how many the booking holds, saved together. Premium equipment
+ * is paid by card in the same step, before it is reserved (question 171): "Save equipment" first says what the change
+ * costs, then the card pays it. When the booking owed something before, "Pay now" opens a payment link for it.
+ * src/server/client-equipment.ts holds the rules.
  */
 export function ReserveEquipment({
   bookingRef,
   token,
   equipment,
   dueCents,
+  customer,
 }: {
   bookingRef: string;
   token: string;
   equipment: ClientEquipment | null;
   /** What the booking owes now: "Pay now" is offered for it. */
   dueCents: number;
+  /** The client's name and address, which their card's bank is given when it checks them. */
+  customer: { name: string; email: string };
 }) {
   const [saved, save, saving] = useActionState(reserveEquipmentAction, IDLE);
   const [paid, pay, paying] = useActionState(payNowAction, IDLE);
@@ -55,9 +64,11 @@ export function ReserveEquipment({
               items={items}
               save={save}
               saving={saving}
+              state={saved}
+              customer={customer}
             />
           )}
-          {saved.message && (
+          {saved.message && saved.status !== "pay" && (
             <p className={saved.status === "error" ? "form-error" : "notice"} role={saved.status === "error" ? "alert" : "status"}>
               {saved.message}
             </p>
@@ -89,18 +100,57 @@ function EquipmentForm({
   items,
   save,
   saving,
+  state,
+  customer,
 }: {
   bookingRef: string;
   token: string;
   items: ClientEquipment["items"];
   save: (formData: FormData) => void;
   saving: boolean;
+  /** The last answer: `pay` when the change is paid by card first. */
+  state: EquipmentState;
+  customer: { name: string; email: string };
 }) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const countOf = (id: string, reserved: number) => counts[id] ?? reserved;
   const changed = items.some((item) => countOf(item.id, item.reserved) !== item.reserved);
+  const chosen = items.map((item) => `${item.id}:${countOf(item.id, item.reserved)}`).join(",");
+  // The choice the price was asked for: changed since, the card step goes until it is asked again.
+  const [quotedFor, setQuotedFor] = useState<string | null>(null);
+  const [cardError, setCardError] = useState("");
+  const paying = state.status === "pay" && state.payCents !== undefined && quotedFor === chosen;
+  const card = useCardForm(paying, CARD_CONTAINER);
+  // The answer there was when the card was last sent: one has come since, the attempt is over and the next press makes
+  // a new token; none has, and the press sends the same attempt again (`useCardForm`).
+  const sentAt = useRef<EquipmentState | null>(null);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCardError("");
+    const data = new FormData(event.currentTarget);
+    if (paying) {
+      if (sentAt.current && sentAt.current !== state) card.newAttempt();
+      sentAt.current = state;
+      // FAKE PAYMENT: which of the two buttons sent it.
+      const fake = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-fake-payment") ?? false;
+      const made = fake
+        ? { ok: true as const, token: FAKE_PAYMENT_TOKEN } // FAKE PAYMENT
+        : await card.token(buyerVerification({ amountCents: state.payCents!, intent: "CHARGE", name: customer.name, email: customer.email }));
+      if (!made.ok) {
+        setCardError(made.message);
+        return;
+      }
+      data.set("cardToken", made.token);
+      data.set("expectCents", String(state.payCents));
+    } else {
+      setQuotedFor(chosen);
+    }
+    startTransition(() => save(data));
+  }
+
   return (
-    <form action={save}>
+    <form onSubmit={submit}>
       <input type="hidden" name="ref" value={bookingRef} />
       <input type="hidden" name="token" value={token} />
       {(["complimentary", "premium"] as const).map((category) => {
@@ -123,9 +173,48 @@ function EquipmentForm({
           </div>
         );
       })}
-      <button type="submit" className="btn btn-dark mt-2" disabled={!changed || saving}>
-        {saving ? "Saving…" : "Save equipment"}
-      </button>
+      {paying ? (
+        <div className="client-equipment-pay">
+          <p className="notice" role="status">
+            {state.message}
+          </p>
+          {!card.config && !card.problem && <p>Loading payment form…</p>}
+          {card.config?.mode === "mock" && (
+            <div className="notice notice-warning">
+              <strong>Test mode.</strong> No card processor is connected, so no card will be charged.
+            </div>
+          )}
+          {card.config?.mode === "disabled" && <div className="notice notice-warning">Online payment is not available right now. Please contact the studio.</div>}
+          {card.config?.mode === "square" && (
+            <>
+              <span className="form-label">Card details</span>
+              <div id={CARD_CONTAINER} />
+              <p style={{ fontSize: ".75rem", marginTop: ".5rem" }}>Secured by Square. Card details never reach our servers.</p>
+            </>
+          )}
+          {(card.problem || cardError) && (
+            <p className="form-error" role="alert">
+              {card.problem || cardError}
+            </p>
+          )}
+          {/* FAKE PAYMENT: the wrapper holds the test button beside the real one, which stays first: Enter presses it. */}
+          <div className="wizard-actions-pay mt-2">
+            <button type="submit" className="btn btn-dark" disabled={saving || card.config?.mode === "disabled" || (card.config?.mode === "square" && !card.ready)}>
+              {saving ? "Paying…" : `Pay ${formatCents(state.payCents!)} and reserve`}
+            </button>
+            {card.config?.fakePayment && (
+              <button type="submit" className="btn btn-outline" data-fake-payment disabled={saving}>
+                {FAKE_PAYMENT_LABEL}
+              </button>
+            )}
+          </div>
+          {card.config?.fakePayment && <p className="fake-payment-note">{FAKE_PAYMENT_NOTE}</p>}
+        </div>
+      ) : (
+        <button type="submit" className="btn btn-dark mt-2" disabled={!changed || saving}>
+          {saving ? "Saving…" : "Save equipment"}
+        </button>
+      )}
     </form>
   );
 }
