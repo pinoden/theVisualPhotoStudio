@@ -211,18 +211,6 @@ export const emailChanges = pgTable(
   (t) => [index("email_changes_user_idx").on(t.userId, t.createdAt), index("email_changes_new_idx").on(t.newEmail)],
 );
 
-/** Dates a staff member is allowed to see. Staff see nothing outside these. */
-export const staffShifts = pgTable(
-  "staff_shifts",
-  {
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    day: date("day", { mode: "string" }).notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.day] })],
-);
-
 /**
  * The Staff Schedule (question 163, the owners' request of 2026-12-03): kept apart from what clients can book, so
  * nothing here blocks an appointment. A time a staff member can't work, marked by them or for them: a whole day when

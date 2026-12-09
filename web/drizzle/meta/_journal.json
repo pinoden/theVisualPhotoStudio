@@ -806,6 +806,13 @@
       "when": 1796788274323,
       "tag": "0114_two_factor_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796795793369,
+      "tag": "0115_drop_staff_shifts",
+      "breakpoints": true
     }
   ]
 }

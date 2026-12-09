@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { bundleTables } from "@/lib/catalog-view";
 import { combinedStarts } from "@/lib/domain/availability";
 import { bookableDurations } from "@/lib/domain/pricing";
-import { bundlePrices, priceRules, sessions, staffShifts, users } from "@/db/schema";
+import { bundlePrices, priceRules, sessions, users } from "@/db/schema";
 import {
   addStaff,
   countUpcoming,
@@ -98,9 +98,8 @@ describe("staff", () => {
     expect(await addStaff(world.db, "not-an-email", "")).toEqual({ ok: false, message: "Enter a valid email address." });
   });
 
-  it("removes access at once: the open session, the shifts and the day sheet", async () => {
+  it("removes access at once: the open session and the day sheet", async () => {
     const staff = expectOk(await addStaff(world.db, "sam@studio.test", "Sam", "photographer"));
-    await world.db.insert(staffShifts).values({ userId: staff.id, day: NEAR });
     await requestLoginCode(world.db, "sam@studio.test", NOW);
     const code = /code: (\d{6})/.exec((await world.emails("login_code"))[0].subject)![1];
     const session = expectOk(await verifyLoginCode(world.db, "sam@studio.test", code, { now: NOW, ownerEmails: [] }));
@@ -109,7 +108,6 @@ describe("staff", () => {
     await removeStaff(world.db, staff.id);
     expect(await getSessionUser(world.db, session.sessionToken, NOW)).toBeNull();
     expect(await world.db.select().from(sessions)).toHaveLength(0);
-    expect(await world.db.select().from(staffShifts)).toHaveLength(0);
     expect(await listStaff(world.db)).toEqual([]);
   });
 });
