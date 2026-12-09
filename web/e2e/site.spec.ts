@@ -2912,13 +2912,28 @@ test("staff mark the times they can't work, and the owners assign, change and re
   await owner.getByRole("button", { name: `Remove the shift of Mia on ${longDateLabel(day)}` }).click();
   await expect(byText(owner, "Shift removed.")).toBeVisible();
   await expect(cell(owner)).not.toContainText("Mia: shift");
-  await ownerContext.close();
 
-  // Pat sees the shift.
+  // Pat sees the shift, and only her own schedule, until the owner lets her manage it: one person at a time, on the
+  // Staff page (the owners' answers of 2026-12-08, 19; question 179).
   const patContext = await browser.newContext();
   const pat = await patContext.newPage();
   await signIn(pat, PHOTOGRAPHER, "/admin/schedule");
   await expect(onScreen(pat.locator("#shifts"))).toContainText(`${longDateLabel(day)}, 9:00 am - 3:00 pm`);
+  await expect(pat.getByRole("button", { name: "Assign shift" })).toHaveCount(0);
+  await owner.goto("/admin/staff");
+  const patCard = owner.locator(".admin-card", { hasText: PHOTOGRAPHER });
+  await patCard.getByLabel(/Manages the Staff Schedule/).check();
+  await patCard.getByRole("button", { name: /^Save who manages the Staff Schedule/ }).click();
+  await expect(byText(owner, "Saved. They can now manage the Staff Schedule.")).toBeVisible();
+  await expect(owner.locator(".admin-card", { hasText: PHOTOGRAPHER }).getByLabel(/Manages the Staff Schedule/)).toBeChecked();
+  await pat.reload();
+  await expect(pat.getByRole("button", { name: "Assign shift" })).toBeVisible();
+  await expect(cell(pat)).toContainText("Mia");
+  // And back: the next tests expect her as she was.
+  await owner.locator(".admin-card", { hasText: PHOTOGRAPHER }).getByLabel(/Manages the Staff Schedule/).uncheck();
+  await owner.locator(".admin-card", { hasText: PHOTOGRAPHER }).getByRole("button", { name: /^Save who manages the Staff Schedule/ }).click();
+  await expect(byText(owner, "Saved. They now see only their own schedule.")).toBeVisible();
+  await ownerContext.close();
   await patContext.close();
 });
 

@@ -27,6 +27,7 @@ import {
   saveStudioHours,
   setAddonActive,
   setSpecialDate,
+  setManagesSchedule,
   setStaffLevel,
   voidCode,
 } from "@/server/admin";
@@ -123,6 +124,14 @@ export async function setStaffLevelAction(formData: FormData): Promise<void> {
     failed("/admin/staff", "Couldn't change the access level. Please try again.");
   }
   done("/admin/staff", `Saved. They're now a ${ADMIN_LEVELS[level]}.`);
+}
+
+/** Whether one attendant or photographer manages the Staff Schedule (question 179): the box on their card. */
+export async function setManagesScheduleAction(formData: FormData): Promise<void> {
+  await requireOwner("/admin/staff");
+  const manages = formData.get("managesSchedule") !== null;
+  if (!(await setManagesSchedule(await getDb(), text(formData, "userId"), manages))) failed("/admin/staff", "Couldn't save. Please try again.");
+  done("/admin/staff", manages ? "Saved. They can now manage the Staff Schedule." : "Saved. They now see only their own schedule.");
 }
 
 /** The owners' switches for one level: Studio Attendants or Photographers (the form's `level`). A box not ticked is off. */

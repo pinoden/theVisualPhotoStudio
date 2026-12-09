@@ -27,7 +27,6 @@ export const MANAGER_SWITCHES = {
   managerSeesCustomers: "View the client list and each client's bookings, stamps and rewards",
   managerCorrectsLoyalty: "Adjust loyalty stamps and rewards",
   managerBlocksTime: "Block off studio time",
-  managerSchedulesStaff: "Manage the Staff Schedule: see everyone's availability, and assign, change and remove shifts",
   managerEditsDesign: "Edit the website's design, header, menu and footer (saved as drafts until published)",
   managerEditsPages: "Add and edit website pages (saved as drafts until published)",
   managerPublishesWebsite: "Publish website changes, take pages offline, and restore earlier versions",
@@ -61,8 +60,6 @@ export type Ability =
   | "correctLoyalty"
   | "refund"
   | "blockTime"
-  /** Everyone's availability on the Staff Schedule, and assigning shifts. Each person's own is always theirs. */
-  | "scheduleStaff"
   | "editDesign"
   | "editPages"
   | "publishWebsite";
@@ -82,7 +79,6 @@ const RULE: Record<Ability, ManagerSwitch | boolean> = {
   correctLoyalty: "managerCorrectsLoyalty",
   refund: "managerRefunds",
   blockTime: "managerBlocksTime",
-  scheduleStaff: "managerSchedulesStaff",
   editDesign: "managerEditsDesign",
   editPages: "managerEditsPages",
   publishWebsite: "managerPublishesWebsite",

@@ -1,10 +1,9 @@
 import { and, asc, eq, gte, inArray, ne } from "drizzle-orm";
 import { staffScheduleShifts, staffUnavailable, users } from "@/db/schema";
 import type { Db, DbLike } from "@/db/client";
-import { can, worksInAdmin } from "@/lib/abilities";
+import { worksInAdmin } from "@/lib/abilities";
 import { isIsoDate, type IsoDate } from "@/lib/domain/time";
 import type { AuthUser } from "./auth";
-import { loadSettings } from "./settings";
 
 /**
  * The Staff Schedule (question 163, the owners' request of 2026-12-03): "a very simple scheduling system, not a full
@@ -12,7 +11,7 @@ import { loadSettings } from "./settings";
  *
  *  - Each staff member marks the days, or the hours of a day, when they can't work, with a note if they like, and
  *    removes them again. Several days at once.
- *  - The owners, and attendants or photographers they allow (`scheduleStaff`), see everyone on one calendar and
+ *  - The owners, and the attendants or photographers they choose one by one (`users.manages_schedule`), see everyone on one calendar and
  *    assign, change and remove shifts: a day and its hours.
  *  - Everyone sees their own upcoming shifts.
  *
@@ -65,6 +64,18 @@ export interface ScheduleView {
   shifts: Shift[];
 }
 
+/**
+ * Whether the viewer manages the Staff Schedule: an owner always; an attendant or a photographer the owners chose on the
+ * Staff page (the owners' answers of 2026-12-08, 19, question 179 in ProjectLibrary.md). Read at each request, so a
+ * change applies at once.
+ */
+async function managesSchedule(db: DbLike, viewer: AuthUser): Promise<boolean> {
+  if (viewer.role === "owner") return true;
+  if (!worksInAdmin(viewer.role)) return false;
+  const [row] = await db.select({ manages: users.managesSchedule }).from(users).where(eq(users.id, viewer.id)).limit(1);
+  return row?.manages === true;
+}
+
 /** Everyone who can be scheduled: attendants and photographers, by name, then email. */
 async function scheduleMembers(db: DbLike): Promise<ScheduleMember[]> {
   const rows = await db
@@ -83,7 +94,7 @@ async function scheduleMembers(db: DbLike): Promise<ScheduleMember[]> {
  */
 export async function loadSchedule(db: DbLike, viewer: AuthUser, span: { from: IsoDate; today: IsoDate }): Promise<ScheduleView | null> {
   if (!worksInAdmin(viewer.role)) return null;
-  const manages = can(viewer, "scheduleStaff", await loadSettings(db));
+  const manages = (await managesSchedule(db, viewer));
   const everyone = await scheduleMembers(db);
   const onSchedule = everyone.some((member) => member.id === viewer.id);
   const members = manages ? everyone : everyone.filter((member) => member.id === viewer.id);
@@ -156,7 +167,7 @@ export async function markUnavailable(
   now: { today: IsoDate },
 ): Promise<ScheduleResult> {
   if (!worksInAdmin(viewer.role)) return { ok: false, message: "Only staff can use the schedule." };
-  const manages = can(viewer, "scheduleStaff", await loadSettings(db));
+  const manages = (await managesSchedule(db, viewer));
   const member = await memberFor(db, viewer, input.userId, manages);
   if (!member) return { ok: false, message: manages ? "Choose someone on the schedule." : "You can only change your own availability." };
   const days = cleanDays(input.days, now.today);
@@ -198,7 +209,7 @@ export async function markUnavailable(
 /** Take a marked time away again: one's own, or anyone's for someone who manages the schedule. */
 export async function removeUnavailable(db: Db, viewer: AuthUser, id: string): Promise<boolean> {
   if (!worksInAdmin(viewer.role) || !/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const manages = can(viewer, "scheduleStaff", await loadSettings(db));
+  const manages = (await managesSchedule(db, viewer));
   const removed = await db
     .delete(staffUnavailable)
     .where(and(eq(staffUnavailable.id, id), manages ? undefined : eq(staffUnavailable.userId, viewer.id)))
@@ -241,7 +252,7 @@ export async function assignShifts(
   input: { userId: string; days: string[]; startMinute: number | null; endMinute: number | null; note: string },
   now: { today: IsoDate },
 ): Promise<ScheduleResult> {
-  if (!can(viewer, "scheduleStaff", await loadSettings(db))) return { ok: false, message: "You can't assign shifts." };
+  if (!(await managesSchedule(db, viewer))) return { ok: false, message: "You can't assign shifts." };
   const member = await memberFor(db, viewer, input.userId, true);
   if (!member) return { ok: false, message: "Choose who works the shift." };
   const days = cleanDays(input.days, now.today);
@@ -266,7 +277,7 @@ export async function updateShift(
   input: { id: string; userId: string; day: string; startMinute: number | null; endMinute: number | null; note: string },
   now: { today: IsoDate; at: Date },
 ): Promise<ScheduleResult> {
-  if (!can(viewer, "scheduleStaff", await loadSettings(db))) return { ok: false, message: "You can't change shifts." };
+  if (!(await managesSchedule(db, viewer))) return { ok: false, message: "You can't change shifts." };
   if (!/^[0-9a-f-]{36}$/i.test(input.id)) return { ok: false, message: "That shift was not found." };
   const member = await memberFor(db, viewer, input.userId, true);
   if (!member) return { ok: false, message: "Choose who works the shift." };
@@ -290,7 +301,7 @@ export async function updateShift(
 
 /** Remove a shift. Only for those who manage the schedule. */
 export async function removeShift(db: Db, viewer: AuthUser, id: string): Promise<boolean> {
-  if (!can(viewer, "scheduleStaff", await loadSettings(db)) || !/^[0-9a-f-]{36}$/i.test(id)) return false;
+  if (!(await managesSchedule(db, viewer)) || !/^[0-9a-f-]{36}$/i.test(id)) return false;
   const removed = await db.delete(staffScheduleShifts).where(eq(staffScheduleShifts.id, id)).returning({ id: staffScheduleShifts.id });
   return removed.length > 0;
 }

@@ -70,6 +70,12 @@ export const users = pgTable("users", {
   name: text("name").notNull().default(""),
   phone: text("phone").notNull().default(""),
   role: userRole("role").notNull().default("customer"),
+  /**
+   * An attendant or a photographer the owners let manage the Staff Schedule: everyone's availability, and assigning,
+   * changing and removing shifts (the owners' answers of 2026-12-08, 19: chosen people, not a whole level). Owners
+   * always may; everyone else sees and marks only their own.
+   */
+  managesSchedule: boolean("manages_schedule").notNull().default(false),
   createdAt: createdAt(),
 });
 
