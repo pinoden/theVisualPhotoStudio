@@ -81,7 +81,7 @@ export function ManageBooking({
             </div>
             <p style={{ marginBottom: 0 }}>
               <Link href={result.bookPath} className="btn btn-dark">
-                Book a new time
+                Book your new time
               </Link>
             </p>
           </>
@@ -163,7 +163,7 @@ export function ManageBooking({
             <input type="hidden" name="seen" value={choices.reschedule.text} />
             {choices.reschedule.allowed && (
               <button type="submit" className="btn btn-dark" disabled={busy}>
-                {moving ? "Working…" : "Yes, release it and send my code"}
+                {moving ? "Working…" : "Yes, send my code"}
               </button>
             )}
             <button type="button" className="btn btn-outline" onClick={() => setAsking(null)} disabled={busy}>
@@ -178,7 +178,7 @@ export function ManageBooking({
           <strong style={{ color: "var(--color-dark)" }}>Cancel this booking?</strong>
           <p>{choices.cancel.text}</p>
           {choices.cancel.allowed && choices.reschedule.allowed && (
-            <p style={{ fontSize: ".85rem" }}>You can also reschedule instead, for a code to book a new time.</p>
+            <p style={{ fontSize: ".85rem" }}>You can also reschedule instead: you choose the new time, and keep this one until it is booked.</p>
           )}
           <form action={cancelAction} style={{ display: "flex", gap: ".75rem", flexWrap: "wrap" }}>
             {hidden}

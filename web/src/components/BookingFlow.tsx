@@ -249,9 +249,22 @@ function BookingWizard({
   const [durationChoice, setDuration] = useState(() => (kept ? kept.duration : Number(searchParams.get("duration")) || 0));
   const [start, setStart] = useState<number | null>(kept?.start ?? null);
   /** How many of each add-on: 1 for one ticked, more for one taken in a quantity (an extra guest). */
+  /**
+   * The add-ons of a booking being moved (`?addons=id:2,id:1`, from a reschedule's link: questions 175 and 168): chosen
+   * again for the new time, and named when one is not free then.
+   */
+  const [movedAddons] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      (searchParams.get("addons") ?? "")
+        .split(",")
+        .map((pair) => pair.split(":"))
+        .map(([id, quantity]) => [id, Math.floor(Number(quantity))] as const)
+        .filter(([id, quantity]) => quantity > 0 && catalog.addons.some((addon) => addon.id === id)),
+    ),
+  );
   const [addonCounts, setAddonCounts] = useState<Record<string, number>>(() =>
     // An add-on the owners took away since is not brought back.
-    Object.fromEntries(Object.entries(kept?.addonCounts ?? {}).filter(([id]) => catalog.addons.some((addon) => addon.id === id))),
+    Object.fromEntries(Object.entries(kept?.addonCounts ?? movedAddons).filter(([id]) => catalog.addons.some((addon) => addon.id === id))),
   );
   const [name, setName] = useState(kept?.name ?? "");
   const [email, setEmail] = useState(kept?.email ?? "");
@@ -275,7 +288,8 @@ function BookingWizard({
   const [readToEnd, setReadToEnd] = useState(false);
   /** How many of each prop are free at the chosen time (the owner's admin brief of 2026-11-22, item 10), for `key`. */
   const [propsFreeNow, setPropsFreeNow] = useState<{ key: string; free: Record<string, number>; away: string[] } | null>(null);
-  const [codeInput, setCodeInput] = useState(kept?.codeInput ?? "");
+  // A reschedule's link fills its code in (question 175).
+  const [codeInput, setCodeInput] = useState(kept?.codeInput ?? searchParams.get("code") ?? "");
   const [applied, setApplied] = useState<AppliedCode | null>(kept?.applied ?? null);
   const [codeError, setCodeError] = useState("");
   const [checkingCode, setCheckingCode] = useState(false);
@@ -497,6 +511,8 @@ function BookingWizard({
   // Equipment (questions 155 and 156): what comes with these studios, what can be reserved, and the add-ons as before.
   const includedHere = includedFor(catalog.equipment ?? [], studioIds);
   const equipmentHere = availableAddons.filter((addon) => addon.category !== null);
+  /** What the booking being moved had that cannot all come along at the chosen time (question 168). */
+  const notMoved = catalog.addons.filter((addon) => (movedAddons[addon.id] ?? 0) > 0 && (!availableAddons.includes(addon) || mostOf(addon) < movedAddons[addon.id]));
   const plainAddons = availableAddons.filter((addon) => addon.category === null);
   const addonRow = (addon: (typeof catalog.addons)[number]) => (
     <AddonChoice
@@ -1313,6 +1329,13 @@ function BookingWizard({
                 ))}
               </ul>
             </div>
+          )}
+
+          {notMoved.length > 0 && (
+            <p className="flash flash-error" role="status">
+              Reserved with the booking you are moving, and not free at this time: {notMoved.map((addon) => addon.name).join(", ")}. Choose another time to keep
+              it, or go on without it.
+            </p>
           )}
 
           {equipmentHere.length > 0 && (

@@ -31,15 +31,18 @@ export interface UsablePromo extends PromoDef {
   rescheduleGeneration: number;
   /** The booking it was issued for (a reschedule code's: the booking moved). */
   originBookingId?: string | null;
+  /** A reschedule code whose booking still stands: it is released once a booking paid with the code is confirmed (question 175). */
+  releasesOrigin?: boolean;
 }
 
-export type PromoProblem = "not_found" | "expired" | "used_up" | "wrong_email";
+export type PromoProblem = "not_found" | "expired" | "used_up" | "wrong_email" | "booking_gone";
 
 export const PROMO_PROBLEM_TEXT: Record<PromoProblem, string> = {
   not_found: "That code is not valid.",
   expired: "That code has expired.",
   used_up: "That code has already been used.",
   wrong_email: "That code belongs to a different email address. Use the address the code was sent to.",
+  booking_gone: "That code was for moving a booking that has started or was cancelled since, so it can no longer be used.",
 };
 
 export function normalizeCode(raw: unknown): string {
@@ -76,6 +79,8 @@ export async function findUsablePromo(
   if (row.email && row.email !== email.trim().toLowerCase()) return { ok: false, problem: "wrong_email" };
   if (row.expiresAt && row.expiresAt.getTime() <= now.getTime()) return { ok: false, problem: "expired" };
   if (row.kind === "amount" ? row.value <= 0 : row.usedCount >= row.maxUses) return { ok: false, problem: "used_up" };
+  // The booking it moves still stands (question 175): the code works while that booking is still to come.
+  if (row.releasesOrigin && row.originBookingId && !(await originStillToCome(db, row.originBookingId, now))) return { ok: false, problem: "booking_gone" };
   return {
     ok: true,
     promo: {
@@ -87,11 +92,48 @@ export async function findUsablePromo(
       source: row.source,
       rescheduleGeneration: row.rescheduleGeneration,
       originBookingId: row.originBookingId,
+      releasesOrigin: row.releasesOrigin,
       days: readPromoDays(row.bookingDays),
       forStudios: row.forStudios ?? null,
       forLengths: row.forLengths ?? null,
     },
   };
+}
+
+/** A refund of a booking that still stands with a reschedule code asked for comes off the code too: the money comes back once. */
+export async function takeOffPendingRescheduleCode(tx: DbLike, bookingId: string, cents: number): Promise<void> {
+  await tx
+    .update(promoCodes)
+    .set({ value: sql`greatest(${promoCodes.value} - ${cents}, 0)` })
+    .where(and(eq(promoCodes.originBookingId, bookingId), eq(promoCodes.source, "reschedule"), eq(promoCodes.releasesOrigin, true), isNull(promoCodes.voidedAt)));
+}
+
+/** Whether the booking a reschedule code moves is still confirmed and still to come. */
+async function originStillToCome(db: DbLike, bookingId: string, now: Date): Promise<boolean> {
+  const [origin] = await db.select({ status: bookings.status, startAt: bookings.startAt }).from(bookings).where(eq(bookings.id, bookingId)).limit(1);
+  return origin !== undefined && origin.status === "confirmed" && origin.startAt.getTime() > now.getTime();
+}
+
+/** The reschedule code a client asked for whose booking still stands (question 175), or null. */
+export async function pendingRescheduleCodeOf(
+  db: DbLike,
+  bookingId: string,
+): Promise<{ id: string; code: string; value: number; expiresAt: Date | null; weekdaysOnly: boolean } | null> {
+  const [row] = await db
+    .select({ id: promoCodes.id, code: promoCodes.code, value: promoCodes.value, expiresAt: promoCodes.expiresAt, days: promoCodes.bookingDays })
+    .from(promoCodes)
+    .where(and(eq(promoCodes.originBookingId, bookingId), eq(promoCodes.source, "reschedule"), eq(promoCodes.releasesOrigin, true), isNull(promoCodes.voidedAt)))
+    .limit(1);
+  return row ? { id: row.id, code: row.code, value: row.value, expiresAt: row.expiresAt, weekdaysOnly: row.days !== null } : null;
+}
+
+/** A booking that still stands with a reschedule code asked for is cancelled: the code goes with it (question 175). */
+export async function voidPendingRescheduleCode(tx: DbLike, bookingId: string, now: Date): Promise<void> {
+  await tx
+    .update(promoCodes)
+    // Taken off the booking too: its money never went into the code (`rescheduleCodeOf`).
+    .set({ voidedAt: now, releasesOrigin: false, originBookingId: null })
+    .where(and(eq(promoCodes.originBookingId, bookingId), eq(promoCodes.source, "reschedule"), eq(promoCodes.releasesOrigin, true), isNull(promoCodes.voidedAt)));
 }
 
 export interface CustomerCode extends PromoDef {
@@ -204,6 +246,8 @@ export interface IssuePromoInput {
   maxUses?: number;
   rescheduleGeneration?: number;
   originBookingId?: string | null;
+  /** A reschedule code whose booking still stands until a booking paid with it is confirmed (question 175). */
+  releasesOrigin?: boolean;
   /** For a free hour earned by visits: which one of the customer's it is. The database allows each once. */
   loyaltySeq?: number | null;
   note?: string;
@@ -287,6 +331,7 @@ export async function issuePromo(tx: DbLike, given: IssuePromoInput): Promise<{ 
         maxUses: input.maxUses ?? 1,
         rescheduleGeneration: input.rescheduleGeneration ?? 0,
         originBookingId: input.originBookingId ?? null,
+        releasesOrigin: input.releasesOrigin ?? false,
         loyaltySeq: input.loyaltySeq ?? null,
         note: input.note ?? "",
         bookingDays: isLimiting(input.bookingDays) ? input.bookingDays : null,
@@ -343,7 +388,8 @@ export async function rescheduleCodeOf(db: DbLike, bookingId: string): Promise<R
   const [code] = await db
     .select({ id: promoCodes.id, code: promoCodes.code, valueCents: promoCodes.value, voidedAt: promoCodes.voidedAt, expiresAt: promoCodes.expiresAt })
     .from(promoCodes)
-    .where(and(eq(promoCodes.originBookingId, bookingId), eq(promoCodes.source, "reschedule")))
+    // Not a code asked for whose booking still stands (question 175): that booking's money is still the booking's.
+    .where(and(eq(promoCodes.originBookingId, bookingId), eq(promoCodes.source, "reschedule"), eq(promoCodes.releasesOrigin, false)))
     .limit(1);
   return code ? { id: code.id, code: code.code, valueCents: code.valueCents, voided: code.voidedAt !== null, expiresAt: code.expiresAt } : null;
 }

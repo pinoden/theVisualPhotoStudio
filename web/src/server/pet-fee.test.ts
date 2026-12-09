@@ -4,7 +4,7 @@ import { addons, bookingAddons, bookings, payments, promoCodes, refunds, setting
 import { createAdminBooking, getAppointment } from "./appointments";
 import type { AuthUser } from "./auth";
 import { listBookings } from "./admin";
-import { cancelBooking, getManageChoices, ownerCancelBooking, ownerRefund, requestRescheduleCode } from "./manage";
+import { cancelBooking, getManageChoices, ownerCancelBooking, ownerRefund } from "./manage";
 import { givePetFeeCredit, petFeeCentsOf } from "./pet-fee";
 import { recordHandRefund, recordStudioPayment, voidStudioPayment } from "./studio-payments";
 import { saveSetting } from "./settings";
@@ -302,7 +302,7 @@ describe("cancelling a booking that has a pet fee", () => {
     const credit = expectOk(await givePetFeeCredit(world.db, owner, made.ref, deps()));
     // The credit pays part of another booking, which the client then moves: its money goes on into a reschedule code.
     const other = expectOk(await world.book({ date: FAR, startMinute: h(15), durationMinutes: 60, promoCode: credit.code, customer: dana }));
-    expectOk(await requestRescheduleCode(world.db, other.ref, byToken(other.manageToken), world.manageDeps()));
+    (await world.releaseForCode(other.ref));
     const [cash] = await world.db.select().from(payments).where(and(eq(payments.bookingId, (await row(made.ref)).id), eq(payments.provider, "manual")));
     expect(await voidStudioPayment(world.db, owner, cash.id, "", NOW)).toEqual({
       ok: false,
@@ -419,7 +419,7 @@ describe("the pet did not come", () => {
 
     // Released for a reschedule code: that code is worth everything paid, the pet fee included.
     const moved = expectOk(await withPet({ startMinute: h(14) }));
-    const code = expectOk(await requestRescheduleCode(world.db, moved.ref, byToken(moved.manageToken), world.manageDeps()));
+    const code = (await world.releaseForCode(moved.ref));
     expect(code.valueCents).toBe(11800);
     expect(await givePetFeeCredit(world.db, owner, moved.ref, deps())).toMatchObject({ ok: false, reason: "moved" });
     expect(await givePetFeeCredit(world.db, owner, "VS-NOPE22", deps())).toMatchObject({ ok: false, reason: "not_found" });
@@ -445,7 +445,7 @@ describe("the pet did not come", () => {
     const booked = expectOk(await withPet({ date: FAR }));
     expectOk(await givePetFeeCredit(world.db, owner, booked.ref, deps()));
     // The reschedule code carries the $78 of studio: the $40 came back already, as credit.
-    const moved = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    const moved = (await world.releaseForCode(booked.ref));
     expect(moved.valueCents).toBe(7800);
     expect((await codes()).map((code) => [code.source, code.value]).sort()).toEqual([
       ["pet_fee", 4000],

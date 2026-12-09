@@ -2,7 +2,6 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import type { BookPath } from "@/lib/domain/services";
 import { getDb } from "@/db/client";
 import { WEEKDAYS_ONLY_TEXT } from "@/lib/domain/policy";
 import { formatCents } from "@/lib/domain/pricing";
@@ -19,7 +18,8 @@ export interface ManageState {
   message: string;
   /** The reschedule code, shown once on screen as well as emailed. */
   code?: string;
-  bookPath?: BookPath;
+  /** The booking screen with the booking's choices and the code filled in (question 175). */
+  bookPath?: string;
 }
 
 /**
@@ -83,7 +83,8 @@ export async function rescheduleBookingAction(_previous: ManageState, formData: 
     status: "rescheduled",
     code: result.code,
     bookPath: result.bookPath,
-    message: `Your booking was released. Your code is worth ${formatCents(result.valueCents)} and is valid until ${formatInstant(result.expiresAt)}.${result.weekdaysOnly ? ` ${WEEKDAYS_ONLY_TEXT}` : ""} We also emailed it to you.`,
+    // The booking keeps its time until the new one is confirmed (question 175).
+    message: `Your booking keeps its time until you book the new one: once that is confirmed, this one is released. Your code is worth ${formatCents(result.valueCents)} and is valid until ${formatInstant(result.expiresAt)}.${result.weekdaysOnly ? ` ${WEEKDAYS_ONLY_TEXT}` : ""} We also emailed it to you.`,
   };
 }
 

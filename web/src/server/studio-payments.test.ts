@@ -5,7 +5,7 @@ import { listBookings } from "./admin";
 import { createAdminBooking, getAppointment } from "./appointments";
 import type { AuthUser } from "./auth";
 import { toBookingViews } from "./bookings";
-import { cancelBooking, getManageChoices, ownerRefund, requestRescheduleCode, retryOpenRefunds } from "./manage";
+import { cancelBooking, getManageChoices, ownerRefund, retryOpenRefunds } from "./manage";
 import { netCardPaidCents, paidAtStudioCents } from "./money";
 import { loadReceipts } from "./receipts";
 import { settleReservedPayments } from "./reserved";
@@ -169,7 +169,7 @@ describe("a booking made in the admin that has ended", () => {
     // Part paid, then released for a reschedule code.
     const released = await madeInAdmin(FAR, h(13));
     expectOk(await recordStudioPayment(world.db, owner, released.ref, cash(5000), NOW));
-    expectOk(await requestRescheduleCode(world.db, released.ref, dana, world.manageDeps()));
+    (await world.releaseForCode(released.ref));
     expect(await moneyOf(world.db, await row(released.ref))).toMatchObject({ receivedCents: 5000, dueCents: 0, ended: "released" });
     // The customer's page reads the same figures.
     const views = await toBookingViews(world.db, [await row(partPaid.ref), await row(released.ref)]);
@@ -250,7 +250,7 @@ describe("a payment record behind a code of studio credit", () => {
     const made = await madeInAdmin(FAR);
     expectOk(await recordStudioPayment(world.db, owner, made.ref, cash(17600), NOW));
     const [payment] = await world.db.select().from(payments);
-    const moved = expectOk(await requestRescheduleCode(world.db, made.ref, { kind: "customer", email: "dana@example.com" }, world.manageDeps()));
+    const moved = (await world.releaseForCode(made.ref));
     expect(await voidStudioPayment(world.db, owner, payment.id, "", NOW)).toEqual({
       ok: false,
       message: `This booking's money went into its reschedule code ${moved.code} ($176 left). Cancel that code under Codes first, then take this record back.`,
@@ -265,7 +265,7 @@ describe("a payment record behind a code of studio credit", () => {
     const made = await madeInAdmin(FAR);
     expectOk(await recordStudioPayment(world.db, owner, made.ref, cash(17600), NOW));
     const [payment] = await world.db.select().from(payments);
-    const moved = expectOk(await requestRescheduleCode(world.db, made.ref, { kind: "customer", email: "dana@example.com" }, world.manageDeps()));
+    const moved = (await world.releaseForCode(made.ref));
     expectOk(await world.book({ date: FAR, startMinute: h(16), durationMinutes: 60, promoCode: moved.code, paymentToken: undefined, customer: { name: "Dana Diaz", email: "dana@example.com", phone: "407-555-0133" } }));
     await world.db.update(promoCodes).set({ voidedAt: NOW }).where(eq(promoCodes.code, moved.code));
     expect(await voidStudioPayment(world.db, owner, payment.id, "", NOW)).toEqual({
@@ -384,7 +384,7 @@ describe("money taken at the studio and the site's own refunds", () => {
   it("moves with the booking: a reschedule code is worth what was paid at the studio", async () => {
     const made = await madeInAdmin(FAR);
     expectOk(await recordStudioPayment(world.db, owner, made.ref, cash(17600), NOW));
-    const code = expectOk(await requestRescheduleCode(world.db, made.ref, { kind: "customer", email: "dana@example.com" }, world.manageDeps()));
+    const code = (await world.releaseForCode(made.ref));
     expect(code.valueCents).toBe(17600);
     expect((await world.db.select().from(promoCodes))[0]).toMatchObject({ kind: "amount", value: 17600, source: "reschedule", email: "dana@example.com" });
   });

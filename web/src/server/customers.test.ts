@@ -6,7 +6,7 @@ import { createAdminBooking } from "./appointments";
 import type { AuthUser } from "./auth";
 import { getCustomer, listCustomers } from "./customers";
 import { FREE_HOUR_MINUTES } from "./loyalty";
-import { cancelBooking, requestRescheduleCode } from "./manage";
+import { cancelBooking } from "./manage";
 import { adjustStamps, cancelReward } from "./rewards";
 import { completeVisits } from "./tasks";
 import { BASE_URL, createTestWorld, expectOk, FAR, h, NEAR, NOW, type TestWorld } from "./testing";
@@ -100,7 +100,7 @@ describe("one customer's page", () => {
     const visited = expectOk(await world.book());
     const upcoming = expectOk(await world.book({ date: FAR, studioIds: [world.ids.paris], durationMinutes: 60 }));
     const moved = expectOk(await world.book({ date: "2026-12-10" }));
-    const credit = expectOk(await requestRescheduleCode(world.db, moved.ref, byToken(moved.manageToken), world.manageDeps()));
+    const credit = (await world.releaseForCode(moved.ref));
     await completeVisits(world.db, AFTER, BASE_URL);
     const made = await createManualCode(world.db, { kind: "free_hour", value: FREE_HOUR_MINUTES, email: JANE, validDays: 30, maxUses: 1, note: "Welcome back" }, NOW);
     expectOk(await adjustStamps(world.db, owner, { email: JANE, stamps: 2, reason: "Two visits before the site" }, { now: AFTER, baseUrl: BASE_URL }));

@@ -352,7 +352,7 @@ const TEMPLATES: readonly EmailTemplateSpec[] = [
     key: "reschedule_code",
     title: "Reschedule code",
     group: "Rescheduling and cancellations",
-    when: "When a client reschedules online. Their booking is released and its value becomes a code for a new booking.",
+    when: "When a client reschedules online. Their booking's value becomes a code for a new booking; the booking keeps its time until the new one is confirmed.",
     subject: "Your reschedule code for booking {{reference}}",
     body: lines(
       "Hi {{name}},",

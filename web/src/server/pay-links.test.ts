@@ -372,7 +372,7 @@ describe("a booking that stops being active", () => {
     const third = await madeInAdmin(FAR, h(9));
     expectOk(await recordStudioPayment(world.db, owner, third.ref, { amountCents: 8800, method: "cash", note: "" }, NOW));
     expectOk(await sendPayLink(world.db, owner, third.ref, deps()));
-    expectOk(await requestRescheduleCode(world.db, third.ref, dana, manage));
+    (await world.releaseForCode(third.ref, { deps: manage }));
 
     expect((await links()).map((link) => link.status)).toEqual(["cancelled", "cancelled", "cancelled"]);
     expect(world.links.map((link) => link.state.state)).toEqual(["cancelled", "cancelled", "cancelled"]);
@@ -412,7 +412,7 @@ describe("a booking that stops being active", () => {
     expectOk(await recordStudioPayment(world.db, owner, made.ref, { amountCents: 7600, method: "cash", note: "" }, NOW));
     expectOk(await sendPayLink(world.db, owner, made.ref, deps()));
     clientPays();
-    const moved = expectOk(await requestRescheduleCode(world.db, made.ref, dana, world.manageDeps({ payments: square })));
+    const moved = (await world.releaseForCode(made.ref, { deps: { payments: square } }));
     expect(moved.valueCents).toBe(17600);
     expect(await world.db.select().from(refunds)).toEqual([]);
   });
@@ -481,7 +481,7 @@ describe("a booking that stops being active", () => {
     const other = await madeInAdmin(FAR, h(9));
     expectOk(await sendPayLink(world.db, owner, other.ref, deps()));
     clientPays(1);
-    expectOk(await requestRescheduleCode(world.db, other.ref, dana, world.manageDeps({ payments: square })));
+    (await world.releaseForCode(other.ref, { deps: { payments: square } }));
     expectOk(await ownerRefund(world.db, other.ref, { amountCents: 2000, reason: "" }, world.manageDeps({ payments: square })));
     const second = (await links()).find((candidate) => candidate.bookingId === other.id)!;
     expect(await getPayPage(world.db, second.id, deps())).toMatchObject({ status: "paid", late: null });
@@ -542,7 +542,7 @@ describe("a booking that stops being active", () => {
     expectOk(await recordStudioPayment(world.db, owner, made.ref, { amountCents: 7600, method: "cash", note: "" }, NOW));
     expectOk(await sendPayLink(world.db, owner, made.ref, deps()));
     world.failLinks = "Could not reach the payment processor.";
-    const moved = expectOk(await requestRescheduleCode(world.db, made.ref, dana, world.manageDeps({ payments: square })));
+    const moved = (await world.releaseForCode(made.ref, { deps: { payments: square } }));
     world.failLinks = null;
     clientPays();
     expect(await checkOpenPayLinks(world.db, deps())).toEqual({ paid: 1, closed: 0 });
@@ -793,7 +793,7 @@ describe("when the processor cannot say whether a link was paid", () => {
       status: 202,
       code: "waiting",
       message:
-        "We could not confirm with the card processor just now whether the payment link for this booking was paid, so your booking is not released yet. Your booking stays reserved until it is. As soon as we know, we release it under the terms that applied when you asked, and email you your code.",
+        "We could not confirm with the card processor just now whether the payment link for this booking was paid, so your reschedule code is not ready yet. Your booking keeps its time. As soon as we know, we email you your code, worth what you paid under the terms that applied when you asked.",
     });
     expect(await row(made.ref)).toMatchObject({ status: "confirmed", endRequest: "reschedule" });
     expect(await world.emails("reschedule_code")).toEqual([]);
@@ -802,9 +802,10 @@ describe("when the processor cannot say whether a link was paid", () => {
     // The client had paid the rest through the link: once the processor says so, the code is worth both payments.
     clientPays();
     expect(await checkBookingPayLink(world.db, owner, made.ref, deps(minutesAfter(NOW, 60)))).toEqual({ ok: true, status: "paid", finished: "reschedule" });
-    expect(await row(made.ref)).toMatchObject({ status: "cancelled", cancelReason: "rescheduled", endRequest: null });
+    // The code, worth both payments; the booking keeps its time until a new one is booked with it (question 175).
+    expect(await row(made.ref)).toMatchObject({ status: "confirmed", endRequest: null });
     const [email] = await world.emails("reschedule_code");
-    expect(email.body).toContain("is now a credit of $176");
+    expect(email.body).toContain("is a credit of $176");
     expect(email.body).toContain(`You asked for this on ${formatInstant(NOW)}.`);
   });
 
@@ -903,7 +904,7 @@ describe("the link of a booking that has ended", () => {
       expectOk(await recordStudioPayment(world.db, owner, made.ref, { amountCents: 7600, method: "cash", note: "" }, NOW));
       expectOk(await sendPayLink(world.db, owner, made.ref, deps()));
       world.failLinks = "Could not reach the payment processor.";
-      expectOk(await requestRescheduleCode(world.db, made.ref, dana, world.manageDeps({ payments: square })));
+      (await world.releaseForCode(made.ref, { deps: { payments: square } }));
       world.failLinks = null;
       return made;
     };

@@ -852,10 +852,12 @@ export function rescheduleCodeEmail(input: {
   /** Said of a release that waited for the card processor: when the client asked, and why it waited (`askedOn` in manage.ts). */
   note?: string | null;
 }): QueuedEmail {
+  // The booking keeps its time until the new one is confirmed (question 175).
+  const stands = `Your booking ${input.ref} keeps its time until you book the new one with this code; once that booking is confirmed, ${input.ref} is released.`;
   const worth =
     (input.discountCents ?? 0) > 0
-      ? `Your booking ${input.ref} has been released. What you paid, plus the ${money(input.discountCents!)} ${savingWords({ discountCents: input.discountCents!, saleCents: input.saleCents })} took off, is now a credit of ${money(input.valueCents)}.`
-      : `Your booking ${input.ref} has been released, and what you paid is now a credit of ${money(input.valueCents)}.`;
+      ? `${stands} What you paid, plus the ${money(input.discountCents!)} ${savingWords({ discountCents: input.discountCents!, saleCents: input.saleCents })} took off, is a credit of ${money(input.valueCents)}.`
+      : `${stands} What you paid is a credit of ${money(input.valueCents)}.`;
   // In the part of the email that the site writes, so that the owners' own wording of the rest says it too.
   const credit = input.weekdaysOnly ? `${worth} ${WEEKDAYS_ONLY_TEXT}` : worth;
   return written(

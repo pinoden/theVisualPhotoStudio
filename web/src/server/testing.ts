@@ -5,11 +5,13 @@
  */
 import { desc, eq, sql } from "drizzle-orm";
 import { createMemoryDb, type Db } from "@/db/client";
-import { bookings, emailOutbox, studios, users } from "@/db/schema";
+import { bookings, emailOutbox, promoCodes, studios, users } from "@/db/schema";
 import { seed } from "@/db/seed";
 import type { Role } from "./auth";
 import { createBooking, type BookingDeps, type BookingInput } from "./bookings";
-import { ownerRefund, type ManageDeps } from "./manage";
+import { ownerRefund, requestRescheduleCode, type ManageDeps } from "./manage";
+import { closePayLinkOf } from "./pay-links";
+import { releaseOriginOf } from "./reschedule-release";
 import {
   MOCK_TOKEN_OK,
   mockProvider,
@@ -115,6 +117,11 @@ export interface TestWorld {
    * suggested amount, or `cents`. Fails the test when there is none.
    */
   makeSuggestedRefund(ref: string, options?: { cents?: number; deps?: Partial<ManageDeps> }): ReturnType<typeof ownerRefund>;
+  /**
+   * What a client's reschedule ends in once their new booking is confirmed (question 175): the booking whose reschedule
+   * code was asked for is released, as `createBooking` does, without a new booking spending the code.
+   */
+  releaseForCode(ref: string, options?: { deps?: Partial<ManageDeps> }): Promise<Extract<Awaited<ReturnType<typeof requestRescheduleCode>>, { ok: true }>>;
 }
 
 export async function createTestWorld(): Promise<TestWorld> {
@@ -299,6 +306,18 @@ export async function createTestWorld(): Promise<TestWorld> {
         .where(kind ? eq(emailOutbox.kind, kind) : undefined)
         .orderBy(desc(emailOutbox.createdAt));
       return rows.reverse();
+    },
+
+    async releaseForCode(ref, options = {}) {
+      const [booking] = await db.select().from(bookings).where(eq(bookings.ref, ref));
+      if (!booking) throw new Error(`No booking ${ref}.`);
+      const deps = world.manageDeps(options.deps);
+      const asked = await requestRescheduleCode(db, ref, { kind: "owner" }, deps);
+      if (!asked.ok) throw new Error(`No reschedule code for ${ref}: ${asked.message}`);
+      const [promo] = await db.select().from(promoCodes).where(eq(promoCodes.code, asked.code));
+      const releasedId = await db.transaction((tx) => releaseOriginOf(tx, promo, { id: "", ref: "VS-NEWONE" }, deps.now));
+      if (releasedId) await closePayLinkOf(db, releasedId, deps);
+      return asked;
     },
 
     async makeSuggestedRefund(ref, options = {}) {
