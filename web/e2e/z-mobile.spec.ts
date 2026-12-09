@@ -610,7 +610,10 @@ test("a tablet's touch screen gets the touch rules: controls a finger can press,
     { width: 1080, height: 810 },
   ]) {
     await page.setViewportSize(size);
-    for (const path of PUBLIC_PAGES) {
+    // Every public page at 768 and 1180; at 1080 the home page alone, for the header, which is drawn smaller there
+    // (`max-width: 1120px`) and is the same on every page. The rest of a public page is drawn at 1080 as at 1180. The
+    // admin, what the front desk's iPad is used for, keeps all three (the test audit of 2026-11-30, item 6).
+    for (const path of size.width === 1080 ? ["/"] : PUBLIC_PAGES) {
       await page.goto(path);
       await expect(page.locator("main h1, main h2").first()).toBeVisible();
       await touchable(`${path} at ${size.width}px`);
