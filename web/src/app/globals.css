@@ -1599,6 +1599,16 @@ button { font-family: inherit; }
 .wizard-actions { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; flex-wrap: wrap; }
 /* FAKE PAYMENT: the payment button and the test button beside it. */
 .wizard-actions-pay { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+/* Apple Pay and Google Pay above the card (question 174): Square draws Google's button, Safari Apple's, each 40px high and
+   as wide as the card form. */
+.wallets { display: grid; gap: .75rem; }
+.wallets #google-pay-button:empty { display: contents; }
+.wallets #google-pay-button:not(:empty) { min-height: 40px; }
+.apple-pay-button {
+  display: block; width: 100%; height: 40px; border: 0; border-radius: 4px; cursor: pointer;
+  -webkit-appearance: -apple-pay-button; -apple-pay-button-type: pay; -apple-pay-button-style: black;
+}
+.wallets-or { margin: 0 0 .75rem; font-size: .8rem; text-align: center; color: var(--color-muted); }
 .fake-payment-note { margin-top: .75rem; font-size: .8rem; text-align: right; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
