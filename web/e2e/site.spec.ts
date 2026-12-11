@@ -1431,7 +1431,7 @@ test("the owners put a studio on sale: its usual price is crossed out on the Rat
   await client.context().close();
 });
 
-test("a sale on weekends only lowers the weekend prices; the holidays are the main ones as the site starts, and days of the owners' own", async ({ page, browser }) => {
+test("a sale on weekends only lowers the weekend prices; the holidays are the main three as the site starts, and days of the owners' own", async ({ page, browser }) => {
   // The owner, 2026-11-29: ""studios on sale" should give an option "weekends only", "weekdays only". Also we need to
   // add holidays calendar, "weekends and holidays" and let the owner decide what's the holiday (offer main by default)".
   await signIn(page, HOLIDAY_OWNER, "/admin/prices");
@@ -1448,11 +1448,12 @@ test("a sale on weekends only lowers the weekend prices; the holidays are the ma
   await expect(byText(page, "Sale added. It begins and ends by itself, on its days.")).toBeVisible();
   const weekendRow = page.locator("#sales").getByRole("row", { name: /Weekend deal/ });
   await expect(weekendRow).toContainText(`10% off Studio Dayglow when you book by ${longDateLabel(todayInStudio())}, for studio time on weekends.`);
-  // The holidays: the main six ticked as the site starts, and a day of the owners' own (the owner: "offer main by default").
+  // The holidays: the main three ticked as the site starts (question 172), and a day of the owners' own (the owner: "offer main by default").
   const holidays = page.locator("#holidays");
   await expect(holidays.getByRole("checkbox", { name: /^Thanksgiving Day/ })).toBeChecked();
   await expect(holidays.getByRole("checkbox", { name: /^Black Friday/ })).not.toBeChecked();
-  await expect(holidays.getByRole("checkbox", { checked: true })).toHaveCount(6);
+  await expect(holidays.getByRole("checkbox", { name: /^Memorial Day/ })).not.toBeChecked();
+  await expect(holidays.getByRole("checkbox", { checked: true })).toHaveCount(3);
   await byLabel(page, "A day of your own").fill(addDays(todayInStudio(), 30));
   await byLabel(page, "Its name").fill("Studio birthday");
   await holidays.getByRole("button", { name: "Add the day" }).click();
@@ -3551,7 +3552,11 @@ test("a client reserves equipment from their booking's page after booking, pays 
   // reserved only once paid, checked free again before the card is charged); the studio's team is told; and the
   // reschedule says the equipment goes with the booking moved.
   const quinn = { name: "Quinn Reed", email: "quinn.e2e@example.com", phone: "407-555-0178" };
-  await bookStudioFirstToPayment(page, { studios: ["Studio Blanche"], date: dateAhead(156), duration: "1 hr", time: "11:00 AM", customer: quinn });
+  const day = dateAhead(156);
+  // The day she moves to: the next weekday after it. dateAhead(157) alone can be the same day (a run that starts on a
+  // Thursday: both land on a Monday), where 11:00 is still hers until the new booking is confirmed (failed 2026-12-10).
+  const movedTo = [157, 158, 159].map((days) => dateAhead(days)).find((other) => other > day)!;
+  await bookStudioFirstToPayment(page, { studios: ["Studio Blanche"], date: day, duration: "1 hr", time: "11:00 AM", customer: quinn });
   const ref = await confirmAndGetRef(page, /^Confirm & pay/);
   const booking = page.url();
 
@@ -3584,7 +3589,7 @@ test("a client reserves equipment from their booking's page after booking, pays 
   await page.getByRole("link", { name: "Book your new time" }).click();
   await expect(page).toHaveURL(/\/book\?studio=blanche&duration=60&addons=.+&code=/);
   await next(page);
-  await byLabel(page, "Date").fill(dateAhead(157));
+  await byLabel(page, "Date").fill(movedTo);
   await page.getByRole("button", { name: "11:00 AM", exact: true }).click();
   await next(page);
   await fillDetails(page, quinn);

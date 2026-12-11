@@ -18,10 +18,11 @@ describe("the holidays (the owner, 2026-11-29: \"offer main by default\")", () =
     expect(on("independence-day", 2027)).toBe("2027-07-04");
   });
 
-  it("are the main six as the site starts, and those ticked and the owners' own", () => {
+  it("are the main three as the site starts, and those ticked and the owners' own", () => {
     expect(MAIN_HOLIDAYS.every((id) => HOLIDAYS.some((holiday) => holiday.id === id))).toBe(true);
     const days = holidayDays(MAIN_HOLIDAYS, [{ day: "2027-03-14", name: "Studio birthday" }, { day: "2031-01-02", name: "Too far" }], 2026, 2027);
-    expect(Object.keys(days)).toHaveLength(13);
+    expect(Object.keys(days)).toHaveLength(7);
+    expect(days["2026-05-25"]).toBeUndefined(); // Memorial Day: listed, not ticked
     expect(days["2026-11-26"]).toBe("Thanksgiving Day");
     expect(days["2027-12-25"]).toBe("Christmas Day");
     expect(days["2027-03-14"]).toBe("Studio birthday");

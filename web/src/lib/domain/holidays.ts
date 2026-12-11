@@ -61,10 +61,11 @@ export const HOLIDAYS: readonly Holiday[] = [
 ];
 
 /**
- * The main holidays, ticked as the site starts: the six most businesses close on (New Year's Day, Memorial Day,
- * Independence Day, Labor Day, Thanksgiving, Christmas). *The builder's reading* of "offer main by default".
+ * The main holidays, ticked as the site starts: New Year's Day, Thanksgiving and Christmas Day (the owner, 2026-12-10,
+ * question 172: "For now let's set only Christmas, January first and Thanksgiving as major, the rest will be adjustable
+ * by owner"). The others stay in the list, unticked, for the owners to tick.
  */
-export const MAIN_HOLIDAYS: readonly string[] = ["new-years-day", "memorial-day", "independence-day", "labor-day", "thanksgiving", "christmas-day"];
+export const MAIN_HOLIDAYS: readonly string[] = ["new-years-day", "thanksgiving", "christmas-day"];
 
 /** The holidays' days from `fromYear` to `toYear`, each with its name: the ticked ones and the owners' own. */
 export function holidayDays(ticked: readonly string[], own: readonly OwnHoliday[], fromYear: number, toYear: number): Record<IsoDate, string> {
