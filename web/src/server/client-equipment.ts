@@ -13,6 +13,7 @@ import { mayAct, type Actor } from "./manage";
 import type { Picture } from "./media";
 import { owedCents } from "./money";
 import { propsFree } from "./props";
+import { pendingRescheduleCodeOf } from "./promos";
 import { RESERVE_HOURS } from "./payments";
 import { takeReserved } from "./reserved";
 import { withdrawClientLink, type PayLinkDeps } from "./pay-links";
@@ -67,8 +68,16 @@ type BookingRow = typeof bookings.$inferSelect;
 const RESERVABLE: ReadonlySet<string> = new Set(["complimentary", "premium"]);
 
 /** Why the client cannot change this booking's equipment now, or null when they can. The edit checks again, in full. */
-function blockedText(booking: BookingRow, now: Date): string | null {
+/**
+ * Why the client cannot change the equipment now, or null. A booking with a reschedule code asked for is being moved:
+ * equipment paid on it would be charged again on the new booking, which the code's link brings it to, and stay paid on
+ * the one released (the tester's pass A of 2026-12-11, F2).
+ */
+async function blockedText(db: DbLike, booking: BookingRow, now: Date): Promise<string | null> {
   if (booking.status !== "confirmed") return "Only a confirmed booking's equipment can be changed.";
+  if (await pendingRescheduleCodeOf(db, booking.id)) {
+    return "You asked to reschedule this booking: choose its equipment when you book your new time, and the equipment reserved here goes with it.";
+  }
   if (now.getTime() >= booking.startAt.getTime()) return "Your appointment has started: the studio's team can change its equipment for you.";
   if (booking.endRequest) return "Your cancellation is being finished, so the equipment cannot be changed.";
   if (booking.membershipMinutes > 0) return "This booking was paid with membership hours: please contact the studio to change its equipment.";
@@ -113,7 +122,7 @@ export async function getClientEquipment(db: DbLike, ref: string, actor: Actor, 
       paidFor: own !== undefined && own.unitCents > 0 && owed < own.unitCents,
     };
   });
-  return { items, blocked: blockedText(booking, now) };
+  return { items, blocked: await blockedText(db, booking, now) };
 }
 
 export type ClientEquipmentResult =
@@ -155,7 +164,7 @@ export async function reserveClientEquipment(
   const notice: OwnerNotice = { ownerEmail: deps.ownerEmail ?? null, baseUrl: deps.baseUrl };
   const booking = await bookingFor(db, ref, actor);
   if (!booking) return { ok: false, message: "Booking not found." };
-  const blocked = blockedText(booking, now);
+  const blocked = await blockedText(db, booking, now);
   if (blocked) return { ok: false, message: blocked };
   const choices = await getClientEquipment(db, ref, actor, now);
   if (!choices) return { ok: false, message: "This booking has no equipment to reserve." };

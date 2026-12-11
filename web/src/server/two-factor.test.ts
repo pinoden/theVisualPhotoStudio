@@ -98,6 +98,8 @@ describe("two-factor sign-in", () => {
       ok: false,
       message: "Too many wrong codes. Please wait 15 minutes, or ask an owner to reset your app.",
     });
+    // Once the wait is over, one wrong code is one of five again, not a new lock (the tester's pass B of 2026-12-11, D4).
+    expect(await passSecondStep(world.db, user, sessionTokenHash(third), "111111", false, minutesAfter(NOW, 16))).toMatchObject({ ok: false, message: expect.stringMatching(/^That code is not right/) });
     expectOk(await passSecondStep(world.db, user, sessionTokenHash(third), recoveryCodes![1], false, minutesAfter(NOW, 16)));
   });
 

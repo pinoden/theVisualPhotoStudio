@@ -83,7 +83,8 @@ export interface Appointment {
   /**
    * Its equipment (the owners' request of 2026-12-03, question 155, item 6): what comes with its studios, and what it
    * reserved, complimentary or premium, with how many and, for a viewer who may see prices, what it cost. `paid` says
-   * whether the booking owes nothing (premium equipment is paid with it), or null for a viewer who may not know.
+   * whether the booking's price is paid (premium equipment is paid with it; extra charges owed apart), or null for a
+   * viewer who may not know.
    */
   equipment: {
     included: string[];
@@ -262,7 +263,9 @@ export async function getAppointment(db: DbLike, viewer: AuthUser, ref: string, 
     customerEmail: may("seeContact") ? booking.customerEmail : null,
     notes: booking.notes,
     internalNotes: await notesOf(db, booking.id),
-    ...(await equipmentOf(db, booking, may("seePrices"), seesPayments ? money.dueCents === 0 : null)),
+    // Paid when what it still owes is no more than its extra charges (a move's fee, a damage charge): those are not the
+    // equipment (the tester's pass B of 2026-12-11, D3: paid equipment read "Not paid yet" once a move added its fee).
+    ...(await equipmentOf(db, booking, may("seePrices"), seesPayments ? money.dueCents <= money.chargesCents : null)),
     addonChange: await addonChangeOf(db, booking, now),
     inPerson: await inPersonSummaries(db, booking.id),
     money: may("seePrices") ? view : null,

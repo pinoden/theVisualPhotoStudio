@@ -53,7 +53,7 @@ describe("cancelling", () => {
 
     const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
     expect(result).toMatchObject({ refundCents: 16720, feeCents: 880, refund: "none" });
-    expect(result.message).toBe("You will be refunded $167.20 to your card. The 5% processing fee ($8.80) is not refundable.");
+    expect(result.message).toBe("A refund of $167.20 to your card is due: the studio sends it, and lets you know when it is on its way. The 5% processing fee ($8.80) is not refundable.");
 
     // Nothing is refunded by itself: the refund waits for an owner, with why.
     expect(world.refundCalls).toEqual([]);
@@ -61,7 +61,7 @@ describe("cancelling", () => {
     const cancelled = await bookingRow(booked.ref);
     expect(cancelled).toMatchObject({ status: "cancelled", cancelReason: "customer", refundSuggestedCents: 16720 });
     expect(cancelled.refundSuggestedNote).toContain(`The client cancelled booking ${booked.ref}`);
-    expect(cancelled.refundSuggestedNote).toContain("the policies give back $167.20 to the card, less the 5% processing fee ($8.80)");
+    expect(cancelled.refundSuggestedNote).toContain("the policies give back $167.20 to the card (the 5% processing fee, $8.80, already taken off)");
     expect((await world.db.select().from(studioHolds)).every((hold) => !hold.active)).toBe(true);
     expect((await world.book({ date: FAR, customer: { name: "Next", email: "next@example.com", phone: "5550100100" } })).ok).toBe(true);
 
@@ -95,6 +95,32 @@ describe("cancelling", () => {
     expect(await declineRefundSuggestion(world.db, second.ref, OWNER_EMAIL, NOW)).toBe(false);
     expect((await bookingRow(second.ref)).refundSuggestedCents).toBe(0);
     expect(await world.db.select().from(refunds)).toHaveLength(1);
+  });
+
+  it("a suggested refund is made once: a second press, or two owners at the same moment, refund nothing more (tester, D1)", async () => {
+    const booked = expectOk(await world.book({ date: FAR }));
+    expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    // Two owners, $20 each, at the same moment: one refund; the other is told it was dealt with.
+    const both = await Promise.all([world.makeSuggestedRefund(booked.ref, { cents: 2000 }), world.makeSuggestedRefund(booked.ref, { cents: 2000 }).catch(() => null)]);
+    expect(both.filter((result) => result?.ok)).toHaveLength(1);
+    expect(await world.db.select().from(refunds)).toHaveLength(1);
+    // A page opened before it: the same.
+    expect(await ownerRefund(world.db, booked.ref, { amountCents: 2000, reason: "", actor: OWNER_EMAIL, suggested: true }, world.manageDeps())).toMatchObject({
+      ok: false,
+      code: "dealt_with",
+      message: "That refund was already dealt with.",
+    });
+    expect(await world.db.select().from(refunds)).toHaveLength(1);
+  });
+
+  it("a staff member's refund leaves the owners' suggestion waiting; an owner's settles it (tester, D2)", async () => {
+    const booked = expectOk(await world.book({ date: FAR }));
+    expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+    expectOk(await ownerRefund(world.db, booked.ref, { amountCents: 1000, reason: "", actor: "attendant@studio.test", byOwner: false }, world.manageDeps()));
+    expect((await bookingRow(booked.ref)).refundSuggestedCents).toBe(16720);
+    expect(await world.emails("refund_sent")).toHaveLength(0);
+    expectOk(await ownerRefund(world.db, booked.ref, { amountCents: 1000, reason: "", actor: OWNER_EMAIL }, world.manageDeps()));
+    expect((await bookingRow(booked.ref)).refundSuggestedCents).toBe(0);
   });
 
   it("inside 7 days: cancels without a refund and says why", async () => {
@@ -142,7 +168,7 @@ describe("cancelling", () => {
     const booked = expectOk(await world.book({ date: NEAR })); // 4 days ahead
     const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
     expect(result).toMatchObject({ refundCents: 17600, feeCents: 0, refund: "none" });
-    expect(result.message).toBe("You will be refunded $176 to your card.");
+    expect(result.message).toBe("A refund of $176 to your card is due: the studio sends it, and lets you know when it is on its way.");
   });
 
   it("only acts for the booking's own customer", async () => {

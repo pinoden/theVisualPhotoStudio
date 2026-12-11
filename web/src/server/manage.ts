@@ -522,6 +522,8 @@ function termsText(outcome: Extract<CancelOutcome, { allowed: true }>, settings:
         return "Nothing is refunded to your card: what it paid was the pet fee, which was already returned to you as studio credit.";
       }
       const fee = `The ${settings.refundFeePercent}% processing fee (${formatCents(outcome.feeCents)}) is not refundable.`;
+      // Every refund is made by a person (question 178): the client is told it is due, not that it is on its way (the
+      // tester's pass A of 2026-12-11, F6), as the cancellation email says.
       const card =
         without.card || (outcome.refundCents <= 0 && outcome.feeCents <= 0)
           ? ""
@@ -529,8 +531,8 @@ function termsText(outcome: Extract<CancelOutcome, { allowed: true }>, settings:
             ? // A fee of 100%: the card keeps nothing to give back.
               `Nothing is refunded to your card. ${fee}`
             : outcome.feeCents > 0
-              ? `You will be refunded ${formatCents(outcome.refundCents)} to your card. ${fee}`
-              : `You will be refunded ${formatCents(outcome.refundCents)} to your card.`;
+              ? `A refund of ${formatCents(outcome.refundCents)} to your card is due: the studio sends it, and lets you know when it is on its way. ${fee}`
+              : `A refund of ${formatCents(outcome.refundCents)} to your card is due: the studio sends it, and lets you know when it is on its way.`;
       // The owner's rule: the pet fee is not refunded; when the pet does not come it becomes studio credit.
       return [card, pet, byHand].filter(Boolean).join(" ");
     }
@@ -953,7 +955,8 @@ function suggestionWhy(
 ): string {
   const hoursAhead = Math.max(0, Math.floor((booking.startAt.getTime() - now.getTime()) / 3_600_000));
   const ahead = hoursAhead >= 48 ? `${Math.floor(hoursAhead / 24)} days` : `${hoursAhead} hours`;
-  const fee = decision.feeCents > 0 ? `, less the ${terms.refundFeePercent}% processing fee (${formatCents(decision.feeCents)})` : "";
+  // The amount already has the fee taken off: said so, not as something to take off again (the tester, F6).
+  const fee = decision.feeCents > 0 ? ` (the ${terms.refundFeePercent}% processing fee, ${formatCents(decision.feeCents)}, already taken off)` : "";
   const beyond = decision.beyondCents ? `; of it, ${formatCents(decision.beyondCents)} was paid beyond the booking's price and comes back in full` : "";
   return `${byStudio ? "The studio cancelled" : "The client cancelled"} booking ${booking.ref} ${ahead} before it starts: the policies give back ${formatCents(decision.refundCents)} to the card${fee}${beyond}.`;
 }
@@ -1599,8 +1602,11 @@ export type OwnerRefundResult =
   | {
       ok: false;
       status: number;
-      /** `link_unconfirmed`: the site does not know whether the booking's payment link was paid (`unconfirmedLinkText`). */
-      code: "not_found" | "bad_amount" | "not_cancellable" | "changed" | "link_unconfirmed";
+      /**
+       * `link_unconfirmed`: the site does not know whether the booking's payment link was paid (`unconfirmedLinkText`).
+       * `dealt_with`: the suggested refund was refunded or declined meanwhile.
+       */
+      code: "not_found" | "bad_amount" | "not_cancellable" | "changed" | "link_unconfirmed" | "dealt_with";
       message: string;
     };
 
@@ -1678,7 +1684,7 @@ export async function ownerCancelBooking(
    * `actor`: the address of who cancelled it, for the history (the test session of 2026-12-05: it said "the studio" for
    * anyone); "the studio" when none is given.
    */
-  input: { refundCents: number; seenCardCents?: number; actor?: string },
+  input: { refundCents: number; seenCardCents?: number; actor?: string; byOwner?: boolean },
   deps: ManageDeps,
 ): Promise<OwnerRefundResult> {
   if (!isBookingRef(ref)) return { ok: false, status: 404, code: "not_found", message: "Booking not found." };
@@ -1707,7 +1713,8 @@ export async function ownerCancelBooking(
     await voidPendingRescheduleCode(tx, booking.id, deps.now);
     await releaseHolds(tx, booking.id);
     const refundIds = await recordRefunds(tx, booking.id, input.refundCents, `Cancelled by the studio: ${booking.ref}`, false);
-    await clearRefundSuggestion(tx, booking.id);
+    // Only an owner's cancel settles what the site suggested (question 178); a staff member's leaves it for the owners.
+    if (input.byOwner !== false) await clearRefundSuggestion(tx, booking.id);
     // Money taken at the studio cannot be sent back from here: the studio gives back by hand what it owes of it, the
     // pet fee aside when it was already returned as studio credit.
     const { cents: atStudio, petReturnedCents: petAside } = await studioRefundableCents(tx, booking.id);
@@ -1792,8 +1799,12 @@ export async function ownerCancelBooking(
 export async function ownerRefund(
   db: Db,
   ref: string,
-  /** `actor`: the address of who sent it, for the history, as for `ownerCancelBooking`. */
-  input: { amountCents: number; reason: string; actor?: string },
+  /**
+   * `actor`: the address of who sent it, for the history, as for `ownerCancelBooking`. `byOwner: false`: a staff member
+   * sent it, and the owners' suggestion stays (the tester's pass B of 2026-12-11, D2). `suggested`: the suggestion's own
+   * "Refund" on the Overview, refused once it was dealt with, so that a second press refunds nothing (D1).
+   */
+  input: { amountCents: number; reason: string; actor?: string; byOwner?: boolean; suggested?: boolean },
   deps: ManageDeps,
 ): Promise<OwnerRefundResult> {
   if (!isBookingRef(ref)) return { ok: false, status: 404, code: "not_found", message: "Booking not found." };
@@ -1804,6 +1815,8 @@ export async function ownerRefund(
   const outcome = await db.transaction(async (tx) => {
     const [booking] = await tx.select().from(bookings).where(eq(bookings.ref, ref)).for("update").limit(1);
     if (!booking) return { kind: "not_found" as const };
+    // The row is locked: a second press, or another owner's at the same moment, waits here and finds it dealt with.
+    if (input.suggested && booking.refundSuggestedCents <= 0) return { kind: "dealt_with" as const };
     const refundable = await ownerRefundable(tx, booking.id, booking.refundSuggestedCents);
     if (input.amountCents > refundable.available) return { kind: "bad_amount" as const, ...refundable };
     // What comes off the code: the money that was on it, and not what was paid after the release.
@@ -1832,8 +1845,9 @@ export async function ownerRefund(
     const refundIds = await recordRefunds(tx, booking.id, input.amountCents, reason || `Refund for ${booking.ref}`, false, creditLeft);
     // A reschedule code asked for while the booking stands is worth what the booking holds: less this refund.
     await takeOffPendingRescheduleCode(tx, booking.id, input.amountCents);
-    // An owner's refund settles what the site suggested for the booking, whatever its amount (question 178).
-    const settled = await clearRefundSuggestion(tx, booking.id);
+    // An owner's refund settles what the site suggested for the booking, whatever its amount (question 178); a staff
+    // member's does not.
+    const settled = input.byOwner === false ? null : await clearRefundSuggestion(tx, booking.id);
     const label = labelOf(booking);
     await recordEvent(tx, {
       bookingId: booking.id,
@@ -1851,6 +1865,7 @@ export async function ownerRefund(
     return { kind: "done" as const, refundIds, told, toldId, client };
   });
   if (outcome.kind === "not_found") return { ok: false, status: 404, code: "not_found", message: "Booking not found." };
+  if (outcome.kind === "dealt_with") return { ok: false, status: 409, code: "dealt_with", message: "That refund was already dealt with." };
   if (outcome.kind === "bad_amount") return { ok: false, status: 400, code: "bad_amount", message: tooMuchText(outcome) };
   const refund = await sendRefunds(db, outcome.refundIds, deps);
   // The client was told the studio would let them know (question 178).
