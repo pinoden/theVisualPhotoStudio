@@ -196,7 +196,7 @@ async function Codes({ searchParams }: Pick<PageProps<"/admin/codes">, "searchPa
               ))}
             </div>
             <label className="admin-check">
-              <input type="checkbox" name="notOnSpecialDates" value="1" /> Not on holidays and special dates (the dates under{" "}
+              <input type="checkbox" name="notOnSpecialDates" value="1" /> Not on holidays (the holidays and special dates under{" "}
               <Link href="/admin/prices">Prices</Link>)
             </label>
           </fieldset>

@@ -115,7 +115,7 @@ function CancellingAndRescheduling({ fields, settings }: { fields: SettingField[
         rescheduled to a weekday
       </label>
       <SwitchHelp
-        on="a reschedule code from a weekday rental works Monday to Friday only, not on holidays (set under Prices → Holidays and special dates)."
+        on="a reschedule code from a weekday rental works Monday to Friday only, not on holidays (the holidays and special dates set under Prices)."
         off="reschedule codes work on any day."
         note="Weekend bookings and photography or content sessions can always be rescheduled to any day."
       />

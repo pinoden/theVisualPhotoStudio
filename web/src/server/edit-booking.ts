@@ -326,6 +326,8 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
       // Its studios, each with its own gap after the booking and its price now. The database refuses two bookings of
       // one studio at the same time, so a time taken meanwhile ends the change here.
       // Changing only its add-ons leaves its studios held as they are.
+      // A booking moved with its reschedule code stays in its group (`hold_group`, bookings.ts).
+      const [held] = await tx.select({ group: studioHolds.holdGroup }).from(studioHolds).where(eq(studioHolds.bookingId, booking.id)).limit(1);
       if (!addonsOnly) await tx.delete(studioHolds).where(eq(studioHolds.bookingId, booking.id));
       for (const line of addonsOnly ? [] : priced.studioLines) {
         const buffer = catalog.studios.find((studio) => studio.id === line.studioId)?.bufferMinutes ?? 0;
@@ -336,6 +338,7 @@ async function applyEdit(db: Db, editor: Editor, ref: string, input: EditInput, 
           priceCents: line.priceCents,
           occupied: sql`tstzrange(${booking.startAt.toISOString()}::timestamptz, ${occupiedEnd.toISOString()}::timestamptz, '[)')`,
           overlapAllowed: overlaps.has(line.studioId),
+          holdGroup: held?.group ?? null,
         });
       }
       await tx.delete(bookingAddons).where(eq(bookingAddons.bookingId, booking.id));

@@ -20,7 +20,9 @@ import {
   retryOpenRefunds,
   type Actor,
 } from "./manage";
-import { findUsablePromo, issuePromo } from "./promos";
+import { bookingMovedBy, findUsablePromo, issuePromo } from "./promos";
+import { loadDayAvailability } from "./availability";
+import { loadCatalog } from "./catalog";
 import { lapseReserved, settleReservedPayments } from "./reserved";
 import { listRefundProblems } from "./admin";
 import { createAdminBooking } from "./appointments";
@@ -646,6 +648,25 @@ describe("the reschedule code", () => {
     expect((await world.emails("reschedule_code")).at(-1)!.body).not.toContain("weekday");
   });
 
+  it("refuses a weekday code on the holidays the owners keep, not only on special dates (question 8 of 2026-12-11)", async () => {
+    // Christmas Day 2026 is a Friday, a main holiday, and not under Holidays and special dates.
+    const CHRISTMAS = "2026-12-25";
+    expect((await loadCatalog(world.db)).specialDates[CHRISTMAS]).toBeUndefined();
+    const first = expectOk(await world.book({ date: FAR }));
+    const released = expectOk(await requestRescheduleCode(world.db, first.ref, byToken(first.manageToken), world.manageDeps()));
+    expect(await world.book({ date: CHRISTMAS, promoCode: released.code, paymentToken: undefined })).toMatchObject({
+      ok: false,
+      code: "invalid_code",
+      message: "That code works only for bookings on weekdays (Monday to Friday), not on holidays. Friday, December 25, 2026 is a holiday. Choose another date, or book without the code.",
+    });
+    // A holiday the owners tick themselves counts too: Black Friday, once ticked.
+    expect(await saveSetting(world.db, "holidays", ["new-years-day", "thanksgiving", "christmas-day", "black-friday"])).toBe(true);
+    expect(await world.book({ date: "2026-11-27", promoCode: released.code, paymentToken: undefined })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Friday, November 27, 2026 is a holiday."),
+    });
+  });
+
   it("keeps the weekday rule a booking was made under, and gives a code for any day once the owners switch it off", async () => {
     const SATURDAY = "2026-12-12";
     const under = expectOk(await world.book({ date: FAR }));
@@ -711,6 +732,38 @@ describe("the reschedule code", () => {
     expect((await world.db.select().from(promoCodes))[0]).toMatchObject({ releasesOrigin: false, value: 0 });
     const notes = (await world.db.select({ note: bookingEvents.note }).from(bookingEvents).where(eq(bookingEvents.bookingId, row.id))).map((event) => event.note);
     expect(notes.at(-1)).toBe(`Rescheduled to ${moved.ref}, booked with its reschedule code ${result.code}: released now that the new booking is confirmed`);
+  });
+
+  it("moves its booking to a time that overlaps it, and to no time another booking holds (question 9 of 2026-12-11)", async () => {
+    // Blanche, 10:00 to 12:00 on FAR; another client holds 14:00 to 16:00.
+    const booked = expectOk(await world.book({ date: FAR }));
+    const row = await bookingRow(booked.ref);
+    const other = expectOk(await world.book({ date: FAR, startMinute: h(14), customer: { name: "Other Client", email: "other@example.com", phone: "407-555-0123" } }));
+    const asked = expectOk(await requestRescheduleCode(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));
+
+    // The booking page leaves the booking it moves out of the taken time, and only for that code.
+    expect(await bookingMovedBy(world.db, asked.code.toLowerCase())).toBe(row.id);
+    expect(await bookingMovedBy(world.db, "NOPE-1234")).toBeNull();
+    const catalog = await loadCatalog(world.db);
+    const takenStarts = (day: Awaited<ReturnType<typeof loadDayAvailability>>) =>
+      day.days.find((studio) => studio.studioId === world.ids.blanche)!.busy.map((busy) => busy.start);
+    expect(takenStarts(await loadDayAvailability(world.db, catalog, FAR, NOW))).toEqual([h(10), h(14)]);
+    expect(takenStarts(await loadDayAvailability(world.db, catalog, FAR, NOW, { excludeBookingId: row.id }))).toEqual([h(14)]);
+
+    // Someone else still cannot take the booking's time while it stands.
+    expect(await world.book({ date: FAR, startMinute: h(10.5), customer: { name: "Third Client", email: "third@example.com", phone: "407-555-0124" } })).toMatchObject({ ok: false, code: "slot_taken" });
+    // With the code, a time that runs into another client's booking is still refused.
+    expect(await world.book({ date: FAR, startMinute: h(13), promoCode: asked.code })).toMatchObject({ ok: false, code: "slot_taken" });
+    // Half an hour later, over its own time: confirmed, and the old booking released.
+    const moved = expectOk(await world.book({ date: FAR, startMinute: h(10.5), promoCode: asked.code }));
+    expect(await bookingRow(moved.ref)).toMatchObject({ status: "confirmed" });
+    expect(await bookingRow(booked.ref)).toMatchObject({ status: "cancelled", cancelReason: "rescheduled" });
+    expect(await bookingRow(other.ref)).toMatchObject({ status: "confirmed" });
+    const movedId = (await bookingRow(moved.ref)).id;
+    const holds = await world.db.select().from(studioHolds).where(eq(studioHolds.active, true));
+    expect(holds.map((hold) => hold.bookingId).sort()).toEqual([movedId, (await bookingRow(other.ref)).id].sort());
+    // Its holds are in the old booking's group, which the database lets overlap that booking and no other.
+    expect(holds.find((hold) => hold.bookingId === movedId)!.holdGroup).toBe(row.id);
   });
 
   it("goes with its booking: refused once the booking was cancelled or has started", async () => {

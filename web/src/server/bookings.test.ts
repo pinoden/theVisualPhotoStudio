@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { createMemoryDb, pgErrorCode, type Db } from "@/db/client";
@@ -298,17 +299,19 @@ describe("double booking is impossible", () => {
     const first = await book();
     expect(first.ok).toBe(true);
     const [existing] = await db.select().from(bookings);
-    let code: string | undefined;
-    try {
-      await db.insert(studioHolds).values({
-        studioId: ids.blanche,
-        bookingId: existing.id,
-        occupied: sql`tstzrange('2026-11-18T16:00:00Z'::timestamptz, '2026-11-18T16:30:00Z'::timestamptz, '[)')`,
-      });
-    } catch (error) {
-      code = pgErrorCode(error);
-    }
-    expect(code).toBe("23P01");
+    const overlap = sql`tstzrange('2026-11-18T16:00:00Z'::timestamptz, '2026-11-18T16:30:00Z'::timestamptz, '[)')`;
+    const refused = async (values: Omit<typeof studioHolds.$inferInsert, "studioId" | "occupied">) => {
+      try {
+        await db.insert(studioHolds).values({ studioId: ids.blanche, occupied: overlap, ...values });
+        return undefined;
+      } catch (error) {
+        return pgErrorCode(error);
+      }
+    };
+    // A hold of another group over its time: refused.
+    expect(await refused({ bookingId: existing.id, holdGroup: randomUUID() })).toBe("23P01");
+    // A hold in its group (a booking moved with its reschedule code, question 9 of 2026-12-11): let overlap it.
+    expect(await refused({ bookingId: existing.id, holdGroup: existing.id })).toBeUndefined();
   });
 });
 

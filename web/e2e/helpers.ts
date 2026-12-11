@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Cookie, type Locator, type Page } from "@playwright/test";
+import { holidayDays, MAIN_HOLIDAYS } from "../src/lib/domain/holidays";
 
 const STUDIO_TZ = "America/New_York";
 // The same folder name as outputDir in playwright.config.ts, so a second run keeps its own pictures.
@@ -27,6 +28,20 @@ export function dateAhead(minDays: number, kind: "weekday" | "saturday" = "weekd
     if (kind === "weekday" ? day.getUTCDay() >= 1 && day.getUTCDay() <= 5 : day.getUTCDay() === 6) return day.toISOString().slice(0, 10);
   }
   throw new Error("no matching date");
+}
+
+/**
+ * The first of these offsets whose weekday (`dateAhead`) is not a main holiday and not one of `taken`: for a test whose
+ * code is for weekdays, which refuses New Year's Day, Thanksgiving and Christmas Day (question 8 of 2026-12-11). Every
+ * other test keeps its plain `dateAhead`, so that no day moves onto another test's.
+ */
+export function plainWeekday(offsets: number[], taken: string[]): string {
+  for (const offset of offsets) {
+    const date = dateAhead(offset);
+    const year = Number(date.slice(0, 4));
+    if (!(date in holidayDays(MAIN_HOLIDAYS, [], year, year)) && !taken.includes(date)) return date;
+  }
+  throw new Error("no plain weekday");
 }
 
 /**

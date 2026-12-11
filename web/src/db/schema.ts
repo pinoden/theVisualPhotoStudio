@@ -866,6 +866,12 @@ export const studioHolds = pgTable(
      * ProjectLibrary.md): the no-overlap constraint leaves it out. Set again each time the booking is moved or changed.
      */
     overlapAllowed: boolean("overlap_allowed").notNull().default(false),
+    /**
+     * The booking this hold may overlap: a booking moved with its reschedule code shares the time of the booking it
+     * replaces until it is confirmed (question 9 of 2026-12-11: "Its own appoitment shouldn't be an issue"). The
+     * no-overlap constraint compares `coalesce(hold_group, booking_id, id)`: holds of one group may overlap, others not.
+     */
+    holdGroup: uuid("hold_group"),
     bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "cascade" }),
     blockId: uuid("block_id").references(() => blocks.id, { onDelete: "cascade" }),
     /** Price of this studio within the booking. */
@@ -892,6 +898,12 @@ export const photographerHolds = pgTable(
     active: boolean("active").notNull().default(true),
     /** An owner saved this session over the person's other time, as on `studio_holds` (question 79). */
     overlapAllowed: boolean("overlap_allowed").notNull().default(false),
+    /**
+     * The booking this hold may overlap: a booking moved with its reschedule code shares the time of the booking it
+     * replaces until it is confirmed (question 9 of 2026-12-11: "Its own appoitment shouldn't be an issue"). The
+     * no-overlap constraint compares `coalesce(hold_group, booking_id, id)`: holds of one group may overlap, others not.
+     */
+    holdGroup: uuid("hold_group"),
     /** The session that holds the photographer. Null for time blocked in the admin. */
     bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "cascade" }),
     /** Why the time is blocked, when it is. */

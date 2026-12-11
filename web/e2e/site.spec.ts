@@ -10,6 +10,7 @@ import {
   menuLink,
   confirmAndGetRef,
   dateAhead,
+  plainWeekday,
   fillDetails,
   followLink,
   heightOf,
@@ -37,7 +38,8 @@ test.describe.configure({ mode: "serial" });
 
 const NEAR = dateAhead(3); // inside the 7-day refund window
 const FAR = dateAhead(15); // refundable: more than 7 days ahead
-const LATER = dateAhead(21);
+// Paid with a weekday reschedule code, so not a main holiday; between its neighbours (15 and 24 days ahead) either way.
+const LATER = plainWeekday([21, 20, 19, 18, 17, 16], [dateAhead(15), dateAhead(24)]);
 const SATURDAY = dateAhead(3, "saturday");
 const DOOR_DAY = dateAhead(24); // a day no other test books
 const WITHDRAWN_DAY = dateAhead(31); // likewise, for the add-on withdrawn during checkout
@@ -2482,7 +2484,7 @@ test("a booking made with a discount code is moved without paying the discount a
   await onScreen(page.locator("#code-text")).fill("WEEKDAYS-E2E");
   await page.getByRole("group", { name: "Days of the week" }).getByRole("checkbox", { name: "Saturday" }).uncheck();
   await page.getByRole("group", { name: "Days of the week" }).getByRole("checkbox", { name: "Sunday" }).uncheck();
-  await page.getByRole("checkbox", { name: /^Not on holidays and special dates/ }).check();
+  await page.getByRole("checkbox", { name: /^Not on holidays \(the holidays and special dates/ }).check();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(byText(page, "Code created: WEEKDAYS-E2E")).toBeVisible();
   await expect(page.getByRole("row", { name: /WEEKDAYS-E2E/ })).toContainText("For bookings on weekdays (Monday to Friday), not on holidays");

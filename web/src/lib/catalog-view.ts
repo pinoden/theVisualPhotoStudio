@@ -311,6 +311,15 @@ export function openingHours(catalog: Pick<Catalog, "studios">): { studios: stri
 }
 
 /** The kind of day a date is priced as: the owners' own (Holidays and special dates), else by its weekday. */
+/**
+ * Whether a code marked "not on holidays" refuses `date`: a date under Holidays and special dates, or a holiday the
+ * owners ticked or added under Prices → Holidays (question 8 of 2026-12-11: "the code should skip all the holidays - the
+ * major ones plus the one selected as holidays by the owner").
+ */
+export function holidayForCodes(catalog: Pick<Catalog, "specialDates" | "holidays">, date: IsoDate): boolean {
+  return date in catalog.specialDates || date in catalog.holidays;
+}
+
 export function dayTypeFor(catalog: Pick<Catalog, "specialDates">, date: IsoDate): DayType {
   return catalog.specialDates[date] ?? defaultDayType(date);
 }
@@ -358,7 +367,7 @@ export function selectionQuote(catalog: PricingCatalog, selection: Selection): {
     addonCatalog: catalog.addons,
     extraGuestsAllowed: extraGuestsFor(catalog, studioIds),
     promo: selection.promo,
-    bookingDay: date ? { date, special: date in catalog.specialDates } : null,
+    bookingDay: date ? { date, special: holidayForCodes(catalog, date) } : null,
     membership: selection.membership,
     photoPackage: session,
     tax: taxRule,
