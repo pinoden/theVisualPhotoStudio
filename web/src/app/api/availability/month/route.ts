@@ -4,12 +4,13 @@ import { getDb } from "@/db/client";
 import { releaseExpiredHolds } from "@/server/availability";
 import { loadCatalog } from "@/server/catalog";
 import { loadMonthFits } from "@/server/month-availability";
+import { bookingMovedBy } from "@/server/promos";
 
 /**
  * GET /api/availability/month?month=YYYY-MM&studios=<id>,<id>&duration=<minutes>[&photography=1]
  * GET /api/availability/month?month=YYYY-MM&any=1&duration=<minutes>: booking by date, any studio.
  * The days of a month on which a booking of these studios and this length fits, for the booking page's month
- * calendar (src/server/month-availability.ts). Read live on every request; never cached.
+ * calendar (src/server/month-availability.ts). With `&code=` a reschedule code, the booking it moves is left out. Read live on every request; never cached.
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
       photography: params.get("photography") === "1",
       anyStudio: params.get("any") === "1",
       service: isService(params.get("service")) ? (params.get("service") as Service) : "photography",
+      excludeBookingId: params.get("code") ? await bookingMovedBy(db, params.get("code")) : null,
     },
     now,
   );

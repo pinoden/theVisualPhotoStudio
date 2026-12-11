@@ -13,7 +13,7 @@ import {
   studiosFreeAt,
   type SlotOptions,
 } from "@/lib/domain/availability";
-import { bundleOffer, dayTypeFor, extraGuestsFor, multiStudioSaving, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
+import { bundleOffer, dayTypeFor, extraGuestsFor, holidayForCodes, multiStudioSaving, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
 import { AddonChoice } from "./booking/AddonChoice";
 import { CardPanel, GOOGLE_PAY_CONTAINER } from "./booking/CardPanel";
 import { CodeField } from "./booking/CodeField";
@@ -290,6 +290,10 @@ function BookingWizard({
   const [propsFreeNow, setPropsFreeNow] = useState<{ key: string; free: Record<string, number>; away: string[] } | null>(null);
   // A reschedule's link fills its code in (question 175).
   const [codeInput, setCodeInput] = useState(kept?.codeInput ?? searchParams.get("code") ?? "");
+  // A reschedule's link (question 175) brings its code: the booking it moves does not stand in the way of its new time,
+  // nor hold its equipment from it (question 9 of 2026-12-11). Sent with what the page reads of times and equipment.
+  const linkCode = searchParams.get("code") ?? "";
+  const movingParam = linkCode ? `&code=${encodeURIComponent(linkCode)}` : "";
   const [applied, setApplied] = useState<AppliedCode | null>(kept?.applied ?? null);
   const [codeError, setCodeError] = useState("");
   const [checkingCode, setCheckingCode] = useState(false);
@@ -581,7 +585,7 @@ function BookingWizard({
     askedDateRef.current = forDate;
     setLoadingSlots(true);
     try {
-      const response = await fetch(`/api/availability?date=${encodeURIComponent(forDate)}${photography ? `&photography=1&service=${service}` : ""}`, {
+      const response = await fetch(`/api/availability?date=${encodeURIComponent(forDate)}${photography ? `&photography=1&service=${service}` : ""}${movingParam}`, {
         cache: "no-store",
       });
       if (!response.ok) throw new Error();
@@ -592,7 +596,7 @@ function BookingWizard({
     } finally {
       if (askedDateRef.current === forDate) setLoadingSlots(false);
     }
-  }, [photography, service]);
+  }, [photography, service, movingParam]);
 
   /** Check the code typed (or brought by a reschedule's link) and use it; answers whether it now counts. */
   async function applyCode(): Promise<boolean> {
@@ -655,8 +659,8 @@ function BookingWizard({
     try {
       const response = await fetch(
         anyStudio
-          ? `/api/availability/month?month=${forMonth}&any=1&duration=${minutes}`
-          : `/api/availability/month?month=${forMonth}&studios=${studioIds.join(",")}&duration=${minutes}${photography ? `&photography=1&service=${service}` : ""}`,
+          ? `/api/availability/month?month=${forMonth}&any=1&duration=${minutes}${movingParam}`
+          : `/api/availability/month?month=${forMonth}&studios=${studioIds.join(",")}&duration=${minutes}${photography ? `&photography=1&service=${service}` : ""}${movingParam}`,
         { cache: "no-store" },
       );
       const data = (await response.json().catch(() => ({}))) as { ok?: boolean; days?: Record<string, boolean> };
@@ -681,7 +685,7 @@ function BookingWizard({
     if (!date || start === null || duration <= 0) return;
     const key = propsKey;
     try {
-      const response = await fetch(`/api/props-free?date=${date}&start=${start}&duration=${duration}`, { cache: "no-store" });
+      const response = await fetch(`/api/props-free?date=${date}&start=${start}&duration=${duration}${movingParam}`, { cache: "no-store" });
       const data = (await response.json().catch(() => ({}))) as { ok?: boolean; free?: Record<string, number>; away?: string[] };
       if (response.ok && data.ok) setPropsFreeNow({ key, free: data.free ?? {}, away: data.away ?? [] });
     } catch {
@@ -1120,7 +1124,7 @@ function BookingWizard({
       member={member}
       memberApplied={memberApplied}
       settings={settings}
-      special={date in catalog.specialDates}
+      special={holidayForCodes(catalog, date)}
     />
   );
 
@@ -1308,15 +1312,6 @@ function BookingWizard({
               : `Bookings open up to ${count(settings.maxAdvanceDays, "day")} ahead.`}{" "}
             Times are Eastern Time.
           </p>
-          {/* A reschedule's link (question 175): the booking being moved keeps its time until the new one is confirmed, so
-              times that overlap it are not offered. Said, so that a missing time is not a mystery (the tester's pass A of
-              2026-12-11, F3). */}
-          {searchParams.get("code") && (
-            <p className="text-muted mb-3">
-              Your current booking keeps its time until the new one is confirmed, so times that overlap it are not shown. To move to one of those, please
-              contact the studio.
-            </p>
-          )}
           {/* The same for both ways of booking (the owners' requests of 2026-12-08, question 185: "Only the order in which
               clients select their studio and date should be different"): the length, the month calendar, the times. */}
           <div className="when-studio">

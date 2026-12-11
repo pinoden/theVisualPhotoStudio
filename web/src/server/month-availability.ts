@@ -30,6 +30,8 @@ export interface MonthFitsInput {
    * studios the times of that flow list (`pricedStudioIds` in BookingFlow.tsx). `studioIds` is then ignored.
    */
   anyStudio?: boolean;
+  /** The booking a reschedule code moves: left out, so the new time may overlap it (question 9 of 2026-12-11). */
+  excludeBookingId?: string | null;
 }
 
 export type MonthFitsResult = { ok: true; month: string; days: Record<IsoDate, boolean> } | { ok: false; message: string };
@@ -61,7 +63,7 @@ export async function loadMonthFits(db: DbLike, catalog: Catalog, input: MonthFi
   // The days the studios are priced for at this length. Their taken time is read together, not day by day; a day
   // outside the booking window comes back with its problem and reads nothing from the database.
   const priced = dates.filter((date) => input.photography || unpriced(ids, dayTypeFor(catalog, date), input.durationMinutes, catalog.rules, catalog.bundlePrices) === null);
-  const loaded = await loadDaysAvailability(db, catalog, priced, now, { withPhotographer: input.photography ? service : false });
+  const loaded = await loadDaysAvailability(db, catalog, priced, now, { withPhotographer: input.photography ? service : false, excludeBookingId: input.excludeBookingId ?? undefined });
   const fits = (day: DayAvailability | undefined): boolean => {
     if (!day || day.problem) return false;
     const all: StudioDay[] = ids.flatMap((id) => day.days.find((studio) => studio.studioId === id) ?? []);
@@ -88,7 +90,7 @@ async function loadAnyStudioFits(db: DbLike, catalog: Catalog, dates: IsoDate[],
   const inBundle = (studioId: string) => catalog.bundlePrices.some((price) => price.durationMinutes === minutes && price.studioIds.includes(studioId));
   const pricedOn = (date: IsoDate) => catalog.studios.filter((studio) => findPrice(studio.id, dayTypeFor(catalog, date), minutes, catalog.rules) !== null || inBundle(studio.id)).map((studio) => studio.id);
   const priced = dates.filter((date) => pricedOn(date).length > 0);
-  const loaded = await loadDaysAvailability(db, catalog, priced, now, { withPhotographer: false });
+  const loaded = await loadDaysAvailability(db, catalog, priced, now, { withPhotographer: false, excludeBookingId: input.excludeBookingId ?? undefined });
   const fits = (date: IsoDate): boolean => {
     const day = loaded.get(date);
     if (!day || day.problem) return false;

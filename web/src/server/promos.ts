@@ -100,6 +100,22 @@ export async function findUsablePromo(
   };
 }
 
+/**
+ * The booking a reschedule code moves and that still stands (question 175), or null: the booking page leaves its time
+ * and equipment out of what is free, as the booking does (question 9 of 2026-12-11). Who may use the code is checked
+ * when the booking is made; this tells only which booking's time is left out.
+ */
+export async function bookingMovedBy(db: DbLike, rawCode: unknown): Promise<string | null> {
+  const code = normalizeCode(rawCode);
+  if (code.length < 4 || code.length > 40) return null;
+  const [row] = await db
+    .select({ originBookingId: promoCodes.originBookingId })
+    .from(promoCodes)
+    .where(and(eq(promoCodes.code, code), eq(promoCodes.source, "reschedule"), eq(promoCodes.releasesOrigin, true), isNull(promoCodes.voidedAt)))
+    .limit(1);
+  return row?.originBookingId ?? null;
+}
+
 /** A refund of a booking that still stands with a reschedule code asked for comes off the code too: the money comes back once. */
 export async function takeOffPendingRescheduleCode(tx: DbLike, bookingId: string, cents: number): Promise<void> {
   await tx

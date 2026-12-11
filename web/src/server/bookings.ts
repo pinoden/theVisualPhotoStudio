@@ -14,7 +14,7 @@ import {
   type DbLike,
 } from "@/db/client";
 import { isBookingRef } from "@/lib/booking-ref";
-import { dayTypeFor, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
+import { dayTypeFor, holidayForCodes, selectionQuote, studioCombinationError } from "@/lib/catalog-view";
 import { businessDaysInWords, isStartFree, noticeHours } from "@/lib/domain/availability";
 import { labelOf, type LabelKey } from "@/lib/domain/labels";
 import { bookableDurations, formatCents, priceRows, PricingError, promoMisfitText, type AddonSelection, type PromoKind, type Quote } from "@/lib/domain/pricing";
@@ -193,6 +193,14 @@ function firstIssue(error: z.ZodError): string {
 class PromoGone extends Error {}
 /** A membership's minutes were spent by another booking between the price and the hold. */
 class MinutesGone extends Error {}
+/** The group a booking's holds are in (`hold_group`): its own id, or the group of the booking it was moved from. */
+async function holdGroupOf(db: DbLike, bookingId: string): Promise<string> {
+  const [studio] = await db.select({ group: studioHolds.holdGroup }).from(studioHolds).where(eq(studioHolds.bookingId, bookingId)).limit(1);
+  if (studio?.group) return studio.group;
+  const [person] = await db.select({ group: photographerHolds.holdGroup }).from(photographerHolds).where(eq(photographerHolds.bookingId, bookingId)).limit(1);
+  return person?.group ?? bookingId;
+}
+
 /** A prop of the booking is held by overlapping bookings as many times as there are (src/server/props.ts). */
 class PropTaken extends Error {}
 
@@ -341,7 +349,7 @@ export async function quoteSelection(db: DbLike, rawInput: unknown, now: Date, p
   try {
     const { price } = priceSelection(catalog, input, { promo, member, session }, now);
     // A code that exists but cannot be used on this selection is refused with the reason.
-    if (price.promoMisfit) return fail(422, "invalid_code", promoMisfitText(price.promoMisfit, promo, { date: input.date, special: input.date in catalog.specialDates }));
+    if (price.promoMisfit) return fail(422, "invalid_code", promoMisfitText(price.promoMisfit, promo, { date: input.date, special: holidayForCodes(catalog, input.date) }));
     return {
       ok: true,
       quote: price,
@@ -455,7 +463,12 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
   const spendsMinutes = member !== null && price.membershipMinutes > 0;
   // The booking screen leaves out a code that does not fit the selection. Anything else that
   // sends one is told why, instead of being charged the full price without a word.
-  if (price.promoMisfit) return fail(422, "invalid_code", promoMisfitText(price.promoMisfit, promo, { date: input.date, special: input.date in catalog.specialDates }));
+  if (price.promoMisfit) return fail(422, "invalid_code", promoMisfitText(price.promoMisfit, promo, { date: input.date, special: holidayForCodes(catalog, input.date) }));
+  // The booking a reschedule code moves (question 175) keeps its time until this one is confirmed, and does not stand in
+  // its way (question 9 of 2026-12-11): its holds and its equipment are left out of what is free, and this booking's
+  // holds join its group, which the database lets overlap it and nothing else.
+  const movesFrom = promo?.releasesOrigin && promo.originBookingId && price.promoDiscountCents > 0 ? promo.originBookingId : null;
+  const holdGroup = movesFrom ? await holdGroupOf(db, movesFrom) : null;
   if (input.expectedTotalCents !== undefined && input.expectedTotalCents !== price.totalCents) {
     return fail(409, "price_changed", `The price is now ${formatCents(price.totalCents)}. Please review and confirm again.`);
   }
@@ -479,7 +492,11 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
     incrementMinutes: catalog.settings.slotIncrementMinutes,
     earliestStartMinute: day.earliestStartMinute,
   };
-  const photographer = session ? (day.photographer ?? null) : null;
+  // The day as it is for this booking: without the one it moves, if it moves one.
+  const free = movesFrom
+    ? await loadDayAvailability(db, catalog, input.date, now, { asAdmin: Boolean(deps.madeBy), withPhotographer: session ? input.service : false, excludeBookingId: movesFrom })
+    : day;
+  const photographer = session ? (free.photographer ?? null) : null;
   if (session && !photographer) {
     return fail(409, "slot_taken", `${words.Session}s cannot be booked online right now. Please contact the studio.`);
   }
@@ -494,7 +511,7 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
     if (refusal) return fail(409, "slot_taken", refusal);
   } else {
     const allFree = input.studioIds.every((id) => {
-      const studioDay = day.days.find((d) => d.studioId === id);
+      const studioDay = free.days.find((d) => d.studioId === id);
       return studioDay !== undefined && isStartFree(studioDay, input.startMinute, slot);
     });
     if (!allFree) return fail(409, "slot_taken", "That time is no longer available. Please choose another.");
@@ -537,7 +554,7 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
     try {
       bookingId = await db.transaction(async (tx) => {
         // Props first, their rows locked until this booking is written: two bookings at once never take the last one.
-        const propProblem = await propsProblem(tx, price.addonLines.map((line) => ({ addonId: line.addonId, quantity: line.quantity })), startAt, endAt);
+        const propProblem = await propsProblem(tx, price.addonLines.map((line) => ({ addonId: line.addonId, quantity: line.quantity })), startAt, endAt, movesFrom);
         if (propProblem) throw new PropTaken(propProblem);
         if (spendsCode && !(await redeemPromo(tx, promo!, price.promoDiscountCents, now))) throw new PromoGone();
 
@@ -611,6 +628,7 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
             priceCents: line.priceCents,
             occupied: sql`tstzrange(${startAt.toISOString()}::timestamptz, ${occupiedEnd.toISOString()}::timestamptz, '[)')`,
             overlapAllowed: overlaps.has(line.studioId),
+            holdGroup,
           });
         }
         if (photographer) {
@@ -622,6 +640,7 @@ export async function createBooking(db: Db, rawInput: unknown, deps: BookingDeps
             bookingId: row.id,
             occupied: sql`tstzrange(${startAt.toISOString()}::timestamptz, ${heldUntil.toISOString()}::timestamptz, '[)')`,
             overlapAllowed: overlaps.has("person"),
+            holdGroup,
           });
         }
         if (price.addonLines.length > 0) {

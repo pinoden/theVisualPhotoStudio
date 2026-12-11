@@ -122,6 +122,8 @@ describe("equipment reserved after booking", () => {
     const charged = (await getAppointment(world.db, owner, booked.ref, during))!;
     expect(charged.money!.dueCents).toBe(2000);
     expect(charged.equipment.paid).toBe(true);
+    // On the client's page too (the owner, 2026-12-11: "fix that as well").
+    expect((await getClientEquipment(world.db, booked.ref, client, during))!.items.find((entry) => entry.id === amaran.id)).toMatchObject({ reserved: 1, paidFor: true });
   });
 
   it("checks again that premium equipment is free before the card is charged", async () => {

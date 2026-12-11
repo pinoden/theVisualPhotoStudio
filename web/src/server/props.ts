@@ -114,13 +114,13 @@ export async function propsProblem(
  * How many of each prop are free for a booking of [startAt, endAt), and which are away on its day: for the booking page.
  * Add-ons with no limit are left out. A prop away counts none free.
  */
-export async function propsFree(db: DbLike, startAt: Date, endAt: Date): Promise<{ free: Record<string, number>; away: string[] }> {
+export async function propsFree(db: DbLike, startAt: Date, endAt: Date, exceptBookingId: string | null = null): Promise<{ free: Record<string, number>; away: string[] }> {
   const rows = await db
     .select({ id: addons.id, stock: addons.stock, awayFrom: addons.awayFrom, awayTo: addons.awayTo })
     .from(addons)
     .where(and(eq(addons.active, true), isNotNull(addons.stock)));
   if (rows.length === 0) return { free: {}, away: [] };
-  const held = await propsReserved(db, rows.map((row) => row.id), startAt, endAt);
+  const held = await propsReserved(db, rows.map((row) => row.id), startAt, endAt, exceptBookingId);
   const away = rows.filter((row) => awayDuring(row, startAt, endAt)).map((row) => row.id);
   return { free: Object.fromEntries(rows.map((row) => [row.id, away.includes(row.id) ? 0 : Math.max(0, row.stock! - (held.get(row.id) ?? 0))])), away };
 }

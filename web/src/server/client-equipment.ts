@@ -11,7 +11,7 @@ import { ownerEquipmentChangedNotice, queueEmail } from "./email";
 import { BY_CUSTOMER } from "./history";
 import { mayAct, type Actor } from "./manage";
 import type { Picture } from "./media";
-import { owedCents } from "./money";
+import { chargesCentsByBooking, owedCents } from "./money";
 import { propsFree } from "./props";
 import { pendingRescheduleCodeOf } from "./promos";
 import { RESERVE_HOURS } from "./payments";
@@ -91,6 +91,18 @@ async function bookingFor(db: DbLike, ref: string, actor: Actor): Promise<Bookin
 }
 
 /** The equipment a booking can reserve, with what it holds and how many more are free: for the client's booking page. */
+/**
+ * What a booking still owes of its price, its extra charges (a move's fee, overtime, damage) left out: what tells
+ * whether its equipment is paid for. Money received pays the price first (question 48), so an extra charge owed leaves
+ * equipment already paid for paid (the tester's pass B of 2026-12-11, D3, on the client's side; the owner, 2026-12-11:
+ * "fix that as well").
+ */
+async function priceOwedCents(db: DbLike, booking: { id: string; totalCents: number; status: string }, now: Date): Promise<number> {
+  const owed = await owedCents(db, booking, now);
+  const charges = (await chargesCentsByBooking(db, [booking.id])).get(booking.id) ?? 0;
+  return Math.max(0, owed - charges);
+}
+
 export async function getClientEquipment(db: DbLike, ref: string, actor: Actor, now: Date): Promise<ClientEquipment | null> {
   const booking = await bookingFor(db, ref, actor);
   if (!booking || booking.status !== "confirmed" || booking.photographerId !== null) return null;
@@ -101,7 +113,7 @@ export async function getClientEquipment(db: DbLike, ref: string, actor: Actor, 
     propsFree(db, booking.startAt, booking.endAt),
   ]);
   const studioIds = held.map((hold) => hold.studioId);
-  const owed = await owedCents(db, booking, now);
+  const owed = await priceOwedCents(db, booking, now);
   const offered = catalog.addons.filter((addon) => addon.category && RESERVABLE.has(addon.category) && (addon.studioId === null || studioIds.includes(addon.studioId)));
   if (offered.length === 0) return null;
   const items = offered.map((addon): ClientEquipmentItem => {
@@ -185,7 +197,7 @@ export async function reserveClientEquipment(
     };
   }
   // What was paid for stays: taking it off would be a refund, which the studio gives.
-  const owed = await owedCents(db, booking, now);
+  const owed = await priceOwedCents(db, booking, now);
   const lessCents = after.reduce((sum, item) => sum + Math.max(0, item.reserved - item.quantity) * item.priceCents, 0);
   const moreCents = after.reduce((sum, item) => sum + Math.max(0, item.quantity - item.reserved) * item.priceCents, 0);
   if (lessCents > owed + moreCents) {

@@ -813,6 +813,13 @@
       "when": 1796795793369,
       "tag": "0115_drop_staff_shifts",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797015593100,
+      "tag": "0116_moved_booking_shares_its_time",
+      "breakpoints": true
     }
   ]
 }
