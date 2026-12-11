@@ -498,7 +498,7 @@ export async function ownerCancelAction(formData: FormData): Promise<void> {
   const result = await ownerCancelBooking(
     await getDb(),
     text(formData, "ref"),
-    { refundCents, actor: viewer.email, ...(Number.isInteger(seen) && text(formData, "seenCard") !== "" ? { seenCardCents: seen } : {}) },
+    { refundCents, actor: viewer.email, byOwner: viewer.role === "owner", ...(Number.isInteger(seen) && text(formData, "seenCard") !== "" ? { seenCardCents: seen } : {}) },
     await manageDeps(),
   );
   flushEmailsSoon();
@@ -525,7 +525,7 @@ export async function ownerRefundAction(formData: FormData): Promise<void> {
   const result = await ownerRefund(
     await getDb(),
     text(formData, "ref"),
-    { amountCents, reason: text(formData, "reason"), actor: viewer.email },
+    { amountCents, reason: text(formData, "reason"), actor: viewer.email, byOwner: viewer.role === "owner" },
     await manageDeps(),
   );
   flushEmailsSoon();
@@ -541,7 +541,7 @@ export async function approveRefundSuggestionAction(formData: FormData): Promise
   const owner = await requireOwner("/admin");
   const amountCents = dollarsToCents(text(formData, "amount"));
   if (amountCents === null || amountCents <= 0) failed("/admin", "Enter the refund as an amount above zero, for example 25 or 25.50.");
-  const result = await ownerRefund(await getDb(), text(formData, "ref"), { amountCents, reason: text(formData, "reason"), actor: owner.email }, await manageDeps());
+  const result = await ownerRefund(await getDb(), text(formData, "ref"), { amountCents, reason: text(formData, "reason"), actor: owner.email, suggested: true }, await manageDeps());
   flushEmailsSoon();
   if (!result.ok) failed("/admin", result.message);
   done("/admin", refundNote(result.refund, result.refundCents));

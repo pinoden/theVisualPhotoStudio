@@ -562,9 +562,11 @@ function BookingWizard({
     } catch {
       return null;
     }
-    // availableAddons, guestsAllowed and mostOf are derived from studioIds and the catalog.
+    // availableAddons, guestsAllowed and mostOf are derived from studioIds, the catalog and what is free at the time
+    // (`propsFreeNow`, for `propsKey`): the price is worked out again once that is read, so that equipment moved with a
+    // booking and not free then leaves the price (the tester's pass A of 2026-12-11, F4; before, only a code did it).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, studioIds, date, duration, addonCounts, promo, member, photography, session, combinationError, today]);
+  }, [catalog, studioIds, date, duration, addonCounts, promo, member, photography, session, combinationError, today, propsFreeNow, propsKey]);
 
   const needsCard = price !== null && price.totalCents > 0;
   // The payment configuration and Square's card form, on the payment step of a booking that costs money.
@@ -592,12 +594,13 @@ function BookingWizard({
     }
   }, [photography, service]);
 
-  async function applyCode() {
+  /** Check the code typed (or brought by a reschedule's link) and use it; answers whether it now counts. */
+  async function applyCode(): Promise<boolean> {
     const code = codeInput.trim();
-    if (!code || !price || checkingCode) return;
+    if (!code || !price || checkingCode) return false;
     if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
       setCodeError("Enter your email address first: codes are tied to the address they were sent to.");
-      return;
+      return false;
     }
     setCodeError("");
     setCheckingCode(true);
@@ -626,14 +629,17 @@ function BookingWizard({
         const { code: memberCode, ...membership } = data.membership;
         setApplied({ code: memberCode, kind: "amount", value: 0, membership, email: normalizedEmail });
         setCodeInput("");
+        return true;
       } else if (response.ok && data.ok && data.promo) {
         setApplied({ ...data.promo, email: normalizedEmail });
         setCodeInput("");
-      } else {
-        setCodeError(data.message || "That code could not be applied.");
+        return true;
       }
+      setCodeError(data.message || "That code could not be applied.");
+      return false;
     } catch {
       setCodeError("Could not check the code. Please try again.");
+      return false;
     } finally {
       setCheckingCode(false);
     }
@@ -963,9 +969,13 @@ function BookingWizard({
     return () => window.removeEventListener("popstate", moved);
   }, [ready]);
 
-  function next() {
+  async function next() {
     const problem = validate(step);
     if (problem) return setError(problem);
+    // A code left in the field is used before going on: a reschedule's link fills one in, and a client who did not press
+    // Apply would otherwise pay the full price and keep the old booking too (the tester's pass A of 2026-12-11, F1). One
+    // that cannot be used keeps them here, with the reason beside it.
+    if (step === "details" && codeInput.trim() && !(await applyCode())) return;
     // Each step is an entry of the browser's history, so that its Back button goes a step back (the owners' decision of
     // 2026-11-27). The first one gets its mark as it is left: `/book` itself stays a booking that has not begun.
     if (stepIndex === 0 && stepOfHash(window.location.hash, steps) !== 0) window.history.replaceState(null, "", stepHash(steps[0]));
@@ -1124,7 +1134,7 @@ function BookingWizard({
         <span />
       )}
       {nextLabel && (
-        <button type="button" className="btn btn-dark" onClick={next}>
+        <button type="button" className="btn btn-dark" onClick={() => void next()} disabled={checkingCode}>
           {nextLabel} →
         </button>
       )}
@@ -1298,6 +1308,15 @@ function BookingWizard({
               : `Bookings open up to ${count(settings.maxAdvanceDays, "day")} ahead.`}{" "}
             Times are Eastern Time.
           </p>
+          {/* A reschedule's link (question 175): the booking being moved keeps its time until the new one is confirmed, so
+              times that overlap it are not offered. Said, so that a missing time is not a mystery (the tester's pass A of
+              2026-12-11, F3). */}
+          {searchParams.get("code") && (
+            <p className="text-muted mb-3">
+              Your current booking keeps its time until the new one is confirmed, so times that overlap it are not shown. To move to one of those, please
+              contact the studio.
+            </p>
+          )}
           {/* The same for both ways of booking (the owners' requests of 2026-12-08, question 185: "Only the order in which
               clients select their studio and date should be different"): the length, the month calendar, the times. */}
           <div className="when-studio">

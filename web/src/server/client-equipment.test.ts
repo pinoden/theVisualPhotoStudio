@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bookingEvents, bookings, payments } from "@/db/schema";
 import { saveAddon } from "./admin";
+import { addCharge } from "./charges";
 import { getAppointment } from "./appointments";
 import { changeAddons } from "./edit-booking";
 import type { AuthUser } from "./auth";
@@ -104,6 +105,7 @@ describe("equipment reserved after booking", () => {
     const events = await world.db.select().from(bookingEvents).where(eq(bookingEvents.bookingId, row.id));
     expect(events.find((event) => event.note?.startsWith("Changed from"))).toMatchObject({ actor: "customer" });
     expect(await clientPayLink(world.db, booked.ref, client, payDeps())).toEqual({ ok: false, message: "Nothing is owed for this booking." });
+    expect((await getAppointment(world.db, owner, booked.ref, NOW))!.equipment.paid).toBe(true);
 
     // What was paid for is not taken off online; complimentary equipment is.
     const after = (await getClientEquipment(world.db, booked.ref, client, NOW))!;
@@ -114,6 +116,12 @@ describe("equipment reserved after booking", () => {
     });
     expectOk(await reserveClientEquipment(world.db, booked.ref, client, [{ addonId: softbox.id, quantity: 0 }], payDeps()));
     expect((await getAppointment(world.db, owner, booked.ref, NOW))!.equipment.reserved.map((entry) => entry.name)).toEqual(["Amaran 150c"]);
+    // An extra charge owed afterwards is not the equipment: it stays paid (the tester's pass B of 2026-12-11, D3).
+    const during = hoursAfter(row.startAt, 0.5);
+    expectOk(await addCharge(world.db, owner, booked.ref, { kind: "cleaning", amountCents: 2000, note: "Glitter on the floor" }, during));
+    const charged = (await getAppointment(world.db, owner, booked.ref, during))!;
+    expect(charged.money!.dueCents).toBe(2000);
+    expect(charged.equipment.paid).toBe(true);
   });
 
   it("checks again that premium equipment is free before the card is charged", async () => {
@@ -170,6 +178,16 @@ describe("equipment reserved after booking", () => {
     expect(choices.reschedule.text).toContain(EQUIPMENT_RELEASED_TEXT);
     // Released as the client was told it, the equipment's sentence with the rest.
     expectOk(await requestRescheduleCode(world.db, booked.ref, client, world.manageDeps(), choices.reschedule.text));
+    // Once the code is asked for, nothing more is reserved or paid here: the new booking would charge it again (tester, F2).
+    const amaran = expectOk(await item("Amaran 150c", "premium", 1500, 1));
+    const moving = "You asked to reschedule this booking: choose its equipment when you book your new time, and the equipment reserved here goes with it.";
+    expect((await getClientEquipment(world.db, booked.ref, client, NOW))!.blocked).toBe(moving);
+    const chargedBefore = world.charges.length;
+    expect(await reserveClientEquipment(world.db, booked.ref, client, [{ addonId: amaran.id, quantity: 1 }], payDeps(), { token: MOCK_TOKEN_OK, expectCents: 1598 })).toEqual({
+      ok: false,
+      message: moving,
+    });
+    expect(world.charges).toHaveLength(chargedBefore);
   });
 });
 

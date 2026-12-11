@@ -39,7 +39,7 @@ interface Booked {
 
 /**
  * What the chosen studios cost for the chosen length, on the date step of the studio-first flow: an estimate, as the
- * add-ons and a code come after it.
+ * add-ons and a code come after it. Those already chosen are listed with it.
  */
 export function PriceEstimate({ price, duration, studioName, session, words, dayType }: Booked & { /** The kind of day, where the price depends on it. */ dayType: DayType | null }) {
   return (
@@ -58,6 +58,29 @@ export function PriceEstimate({ price, duration, studioName, session, words, day
         <div className="price-row price-discount">
           <span>Multi-studio discount ({price.multiStudioPercent}%)</span>
           <span>{formatCents(-price.multiStudioDiscountCents)}</span>
+        </div>
+      )}
+      {/* Add-ons and a code already chosen (Back from a later step, or a reschedule's link) count in the total: shown, so
+          that the lines add up to it (the tester's pass A of 2026-12-11, F5). */}
+      {price.addonLines.map((line) => (
+        <div className="price-row" key={line.addonId}>
+          <span>
+            {line.name}
+            {line.quantity > 1 ? ` × ${line.quantity}` : ""}
+          </span>
+          <span>{line.totalCents === 0 ? "Complimentary" : formatCents(line.totalCents)}</span>
+        </div>
+      ))}
+      {price.membershipCents > 0 && (
+        <div className="price-row price-discount">
+          <span>Membership hours</span>
+          <span>{formatCents(-price.membershipCents)}</span>
+        </div>
+      )}
+      {price.promoDiscountCents > 0 && (
+        <div className="price-row price-discount">
+          <span>Code</span>
+          <span>{formatCents(-price.promoDiscountCents)}</span>
         </div>
       )}
       <TaxLine price={price} />

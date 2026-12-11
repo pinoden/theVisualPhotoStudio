@@ -116,10 +116,13 @@ export async function passSecondStep(
       passed = Boolean(used);
     }
     if (!passed) {
-      const tries = row.totpTries + 1;
+      // A lock that has run out starts the count again: five wrong codes in a row lock it, not one more after the wait
+      // (the tester's pass B of 2026-12-11, D4).
+      const lockOver = row.totpLockedUntil !== null && row.totpLockedUntil <= now;
+      const tries = (lockOver ? 0 : row.totpTries) + 1;
       await tx
         .update(users)
-        .set({ totpTries: tries, totpLockedUntil: tries >= MAX_TRIES ? new Date(now.getTime() + 15 * 60_000) : row.totpLockedUntil })
+        .set({ totpTries: tries, totpLockedUntil: tries >= MAX_TRIES ? new Date(now.getTime() + 15 * 60_000) : lockOver ? null : row.totpLockedUntil })
         .where(eq(users.id, user.id));
       return { ok: false, message: "That code is not right. Type the 6 digits your app shows now, or one of your recovery codes." };
     }

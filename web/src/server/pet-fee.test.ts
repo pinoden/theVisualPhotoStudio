@@ -60,7 +60,7 @@ describe("cancelling a booking that has a pet fee", () => {
     const booked = expectOk(await withPet({ date: FAR }));
     const before = await getManageChoices(world.db, booked.ref, byToken(booked.manageToken), NOW);
     expect(before?.cancel.text).toBe(
-      "You will be refunded $74.10 to your card. The 5% processing fee ($3.90) is not refundable. The pet fee ($40) is not refunded to your card: it is returned as studio credit, and we email you the code.",
+      "A refund of $74.10 to your card is due: the studio sends it, and lets you know when it is on its way. The 5% processing fee ($3.90) is not refundable. The pet fee ($40) is not refunded to your card: it is returned as studio credit, and we email you the code.",
     );
 
     const result = expectOk(await cancelBooking(world.db, booked.ref, byToken(booked.manageToken), world.manageDeps()));

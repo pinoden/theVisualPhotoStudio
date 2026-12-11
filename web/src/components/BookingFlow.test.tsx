@@ -648,6 +648,24 @@ describe("studio-first flow", () => {
     expect(posted[0]).toMatchObject({ addons: [{ addonId: "addon-wings", quantity: 1 }] });
   });
 
+  it("leaves out of the price equipment moved with a booking that is not free at the new time (the tester's pass A of 2026-12-11, F4)", async () => {
+    const amaran = { id: "addon-amaran", slug: "amaran", name: "Amaran 200x S", description: "", priceCents: 2000, studioId: null, maxQuantity: 1, kind: "other" as const, picture: null, ...NOT_EQUIPMENT, category: "premium" as const, stock: 1 };
+    propsFree = { "addon-amaran": 0 };
+    nav.search = "studio=paris&duration=60&addons=addon-amaran:1";
+    render(<BookingFlow catalog={{ ...catalog, addons: [...catalog.addons, amaran] }} navigate={nav.push} />);
+    await next();
+    pickDate(WED);
+    await pickTime("9:00 AM");
+    await next();
+    await waitFor(() => expect(screen.getByText(/not free at this time: Amaran 200x S/)).toBeTruthy());
+    // Not in the price, without a code applied to make it so.
+    await waitFor(() => expect(document.querySelector(".price-row")?.closest(".price-summary")?.textContent ?? "").not.toContain("Amaran"));
+    await fillDetails();
+    await next();
+    await user.click(await screen.findByRole("button", { name: /^Confirm & pay/ }));
+    expect(posted[0].addons).toEqual([]);
+  });
+
   it("shows a prop's picture beside its name, and says when it is away that day", async () => {
     const picture = { id: "media-wings", url: "/media/media-wings/1/wings.jpg", width: 800, height: 600, alt: "A pair of white feathered angel wings", caption: "" };
     const wings = { id: "addon-wings", slug: "angel-wings", name: "Angel wings", description: "One pair.", priceCents: 4000, studioId: null, maxQuantity: 1, kind: "other" as const, picture, ...NOT_EQUIPMENT };

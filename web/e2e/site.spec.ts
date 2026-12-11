@@ -761,11 +761,11 @@ test("cancelling a week or more ahead suggests the refund, which an owner review
 
   await page.getByRole("button", { name: "Cancel booking" }).click();
   await expect(
-    byText(page, "You will be refunded $64.60 to your card. The 5% processing fee ($3.40) is not refundable."),
+    byText(page, "A refund of $64.60 to your card is due: the studio sends it, and lets you know when it is on its way. The 5% processing fee ($3.40) is not refundable."),
   ).toBeVisible();
   await shot(page, "12-cancel-confirm");
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
-  await expect(byText(page, "Your booking is cancelled. You will be refunded $64.60 to your card. The 5% processing fee ($3.40) is not refundable.")).toBeVisible();
+  await expect(byText(page, "Your booking is cancelled. A refund of $64.60 to your card is due: the studio sends it, and lets you know when it is on its way. The 5% processing fee ($3.40) is not refundable.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Booking Cancelled" })).toBeVisible();
 
   // Nothing is refunded by the site (question 178): the client is told what is due, and that the studio sends it.
@@ -807,14 +807,14 @@ test("a pet fee is not refunded to the card: it comes back as studio credit", as
   await expect(
     byText(
       page,
-      "You will be refunded $74.10 to your card. The 5% processing fee ($3.90) is not refundable. The pet fee ($40) is not refunded to your card: it is returned as studio credit, and we email you the code.",
+      "A refund of $74.10 to your card is due: the studio sends it, and lets you know when it is on its way. The 5% processing fee ($3.90) is not refundable. The pet fee ($40) is not refunded to your card: it is returned as studio credit, and we email you the code.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
   await expect(
     byText(
       page,
-      "Your booking is cancelled. You will be refunded $74.10 to your card. The 5% processing fee ($3.90) is not refundable. The pet fee ($40) is not refunded to your card: it is returned as studio credit, and we email you the code.",
+      "Your booking is cancelled. A refund of $74.10 to your card is due: the studio sends it, and lets you know when it is on its way. The 5% processing fee ($3.90) is not refundable. The pet fee ($40) is not refunded to your card: it is returned as studio credit, and we email you the code.",
     ),
   ).toBeVisible();
   const mail = await latestEmail(page, "booking_cancelled", bob.email);
@@ -1339,7 +1339,9 @@ test("the owner sets a weekend price and the booking screen charges it on Saturd
   await bookStudioFirstToPayment(client, { studios: ["Studio Paris"], date: TAX_DAY, duration: "1 hr", time: "2:00 PM", customer: tess });
   await expect(onScreen(client.locator(".price-row.price-tax"))).toHaveText("Sales tax (6.5%)$4.42");
   await shot(client, "17c-checkout-sales-tax");
-  expect(await accessibilityProblems(client), "checkout with a sales tax line").toEqual([]);
+  // Soft: a failure here is reported, but the test goes on to take the tax off again. Stopped here (a WebKit colour
+  // contrast reading, the tester's pass B of 2026-12-11), it left 6.5% on for the 37 tests after it.
+  expect.soft(await accessibilityProblems(client), "checkout with a sales tax line").toEqual([]);
   await confirmAndGetRef(client, "Confirm & pay $72.42");
   await expect(onScreen(client.locator(".price-row.price-tax"))).toHaveText("Sales tax (6.5%)$4.42");
   await expect(totalRow(client)).toContainText("$72.42");
@@ -3595,6 +3597,12 @@ test("a client reserves equipment from their booking's page after booking, pays 
   await fillDetails(page, quinn);
   await expect(onScreen(page.locator(".price-row", { hasText: "Amaran 150c" }))).toBeVisible();
   await expect(byLabel(page, "Have a code?")).toHaveValue(code);
+  // Going on without pressing Apply uses the code: she pays only the difference (the tester's pass A of 2026-12-11, F1:
+  // she was charged in full and kept both bookings).
+  await next(page);
+  await expect(page.getByRole("heading", { name: "Policies & booking form", level: 3 })).toBeVisible();
+  await page.goBack();
+  await expect(onScreen(page.locator(".price-row", { hasText: `Reschedule code ${code}` }))).toBeVisible();
   // Her old booking keeps its time meanwhile.
   await page.goto(booking);
   await expect(page.getByRole("heading", { name: "Booking Cancelled" })).toHaveCount(0);

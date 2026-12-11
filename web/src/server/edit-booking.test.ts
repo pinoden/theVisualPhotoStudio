@@ -171,7 +171,7 @@ describe("a booking paid for more than it costs is cancelled", () => {
     const refundCents = beyondCents + priceCents - feeCents;
     expect(result).toMatchObject({ refundCents, feeCents });
     expect(result.message).toBe(
-      `You will be refunded ${formatCents(refundCents)} to your card. The 5% processing fee (${formatCents(feeCents)}) is not refundable. Of the refund to your card, ${formatCents(beyondCents)} is what you paid beyond the booking's price: that part comes back in full.`,
+      `A refund of ${formatCents(refundCents)} to your card is due: the studio sends it, and lets you know when it is on its way. The 5% processing fee (${formatCents(feeCents)}) is not refundable. Of the refund to your card, ${formatCents(beyondCents)} is what you paid beyond the booking's price: that part comes back in full.`,
     );
     expectOk(await world.makeSuggestedRefund(booked.ref));
     expect(await refundsOf(booked.ref)).toMatchObject([{ amountCents: refundCents }]);

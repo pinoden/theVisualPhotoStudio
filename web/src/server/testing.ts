@@ -323,7 +323,7 @@ export async function createTestWorld(): Promise<TestWorld> {
     async makeSuggestedRefund(ref, options = {}) {
       const [row] = await db.select({ cents: bookings.refundSuggestedCents, note: bookings.refundSuggestedNote }).from(bookings).where(eq(bookings.ref, ref));
       if (!row || row.cents <= 0) throw new Error(`No refund is suggested for ${ref}.`);
-      return ownerRefund(db, ref, { amountCents: options.cents ?? row.cents, reason: row.note, actor: OWNER_EMAIL }, world.manageDeps(options.deps));
+      return ownerRefund(db, ref, { amountCents: options.cents ?? row.cents, reason: row.note, actor: OWNER_EMAIL, suggested: true }, world.manageDeps(options.deps));
     },
 
     async addUser(email, role, name = "") {
