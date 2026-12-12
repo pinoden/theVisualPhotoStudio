@@ -820,6 +820,13 @@
       "when": 1797015593100,
       "tag": "0116_moved_booking_shares_its_time",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797055486528,
+      "tag": "0117_untaxed_extra_guests_switch",
+      "breakpoints": true
     }
   ]
 }

@@ -95,6 +95,12 @@ export interface TaxRule {
    * tax should NOT apply to pet fees." False for a booking made since, true for one made before (`bookings.tax_pets`).
    */
   pets: boolean;
+  /**
+   * Whether an extra guest's fee (an add-on of kind `people`) is taxed with the rest of the add-ons. The owners, 2026-12-12:
+   * sales tax is the same for every sale unless they change it by hand, so it starts on, and they can switch it off
+   * under Prices once the tax rules are confirmed. A booking keeps the rule it was made under (`bookings.tax_guests`).
+   */
+  guests: boolean;
 }
 
 /** The highest rate the owners can set: 20%. */
@@ -102,7 +108,7 @@ export const TAX_BASIS_POINTS_MAX = 2000;
 
 /** The owners' tax settings as they apply to one booking: a rental, or a session (photography, content creation). */
 export function taxRuleFor(
-  settings: { salesTaxBasisPoints: number; taxStudioTime: boolean; taxSessions: boolean; taxAddons: boolean; taxPetFees: boolean },
+  settings: { salesTaxBasisPoints: number; taxStudioTime: boolean; taxSessions: boolean; taxAddons: boolean; taxPetFees: boolean; taxExtraGuests: boolean },
   session: boolean,
 ): TaxRule {
   return {
@@ -110,12 +116,13 @@ export function taxRuleFor(
     studio: session ? settings.taxSessions : settings.taxStudioTime,
     addons: settings.taxAddons,
     pets: settings.taxPetFees,
+    guests: settings.taxExtraGuests,
   };
 }
 
 /** The rule kept with a booking (`bookings.tax_*`): the one it was made under, which a move or a change prices it by again. */
-export function taxRuleOf(booking: { taxBasisPoints: number; taxStudio: boolean; taxAddons: boolean; taxPets: boolean }): TaxRule {
-  return { basisPoints: booking.taxBasisPoints, studio: booking.taxStudio, addons: booking.taxAddons, pets: booking.taxPets };
+export function taxRuleOf(booking: { taxBasisPoints: number; taxStudio: boolean; taxAddons: boolean; taxPets: boolean; taxGuests: boolean }): TaxRule {
+  return { basisPoints: booking.taxBasisPoints, studio: booking.taxStudio, addons: booking.taxAddons, pets: booking.taxPets, guests: booking.taxGuests };
 }
 
 /** "6.5%", "7%", "6.75%". */
@@ -662,7 +669,9 @@ function priceOf(input: QuoteInput): Quote {
   if (tax && !(Number.isInteger(tax.basisPoints) && tax.basisPoints <= TAX_BASIS_POINTS_MAX)) throw new PricingError("BAD_TAX", "The sales tax rate is not valid.");
   // Pet fees untaxed: their share of what is left of the add-ons (a discount that reached the add-ons took its share off them too).
   const petCents = addonLines.reduce((sum, line) => sum + (catalog.find((a) => a.id === line.addonId)?.kind === "pet" ? line.totalCents : 0), 0);
-  const untaxedAddonCents = tax && !tax.pets && addonsCents > 0 ? Math.round((petCents * addonsPartCents) / addonsCents) : 0;
+  const guestCents = addonLines.reduce((sum, line) => sum + (catalog.find((a) => a.id === line.addonId)?.kind === "people" ? line.totalCents : 0), 0);
+  const untaxedFeesCents = (tax && !tax.pets ? petCents : 0) + (tax && !tax.guests ? guestCents : 0);
+  const untaxedAddonCents = untaxedFeesCents > 0 && addonsCents > 0 ? Math.round((untaxedFeesCents * addonsPartCents) / addonsCents) : 0;
   const taxCents = tax
     ? Math.round((((tax.studio ? studioPartCents : 0) + (tax.addons ? addonsPartCents - untaxedAddonCents : 0)) * tax.basisPoints) / 10_000)
     : 0;
