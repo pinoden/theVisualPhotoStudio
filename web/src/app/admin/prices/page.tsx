@@ -150,11 +150,14 @@ async function Prices({ searchParams }: Pick<PageProps<"/admin/prices">, "search
               creation sessions
             </label>
             <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
-              <input type="checkbox" name="taxAddons" defaultChecked={catalog.settings.taxAddons} /> Add-ons, extra guests and
-              booking fees
+              <input type="checkbox" name="taxAddons" defaultChecked={catalog.settings.taxAddons} /> Add-ons and booking fees
             </label>
             <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
               <input type="checkbox" name="taxPetFees" defaultChecked={catalog.settings.taxPetFees} /> Pet fees (with the add-ons)
+            </label>
+            <label style={{ display: "block", marginBottom: ".4rem", fontSize: ".9rem" }}>
+              <input type="checkbox" name="taxExtraGuests" defaultChecked={catalog.settings.taxExtraGuests} /> Extra guests (with
+              the add-ons)
             </label>
           </fieldset>
           <button type="submit" className="btn btn-dark btn-small">

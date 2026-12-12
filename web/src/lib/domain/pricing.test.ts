@@ -503,7 +503,7 @@ describe("the lengths between the listed ones (question 83)", () => {
 });
 
 describe("sales tax (the owner's decision of 2026-11-20; question 84)", () => {
-  const all = { basisPoints: 650, studio: true, addons: true, pets: true };
+  const all = { basisPoints: 650, studio: true, addons: true, pets: true, guests: true };
   const blanche = { ...base, studioIds: [B], dayType: "weekday" as const, durationMinutes: 120 };
 
   it("is added on top of the price, rounded to a cent", () => {
@@ -514,7 +514,7 @@ describe("sales tax (the owner's decision of 2026-11-20; question 84)", () => {
   });
 
   it("is nothing without a rule, or at a rate of 0", () => {
-    for (const tax of [undefined, null, { basisPoints: 0, studio: true, addons: true, pets: true }]) {
+    for (const tax of [undefined, null, { basisPoints: 0, studio: true, addons: true, pets: true, guests: true }]) {
       expect(quote({ ...blanche, tax })).toMatchObject({ taxCents: 0, taxBasisPoints: 0, totalCents: 17600 });
     }
   });
@@ -557,12 +557,27 @@ describe("sales tax (the owner's decision of 2026-11-20; question 84)", () => {
     const catalog: AddonDef[] = [...addons, { id: "dog", name: "Pet fee", priceCents: 4000, studioId: null, maxQuantity: 1, kind: "pet" }];
     const withPet = { ...blanche, addonCatalog: catalog, addons: [{ addonId: "dog", quantity: 1 }, { addonId: "people", quantity: 1 }] };
     // $176 + $30 guest taxed ($13.39); the $40 pet fee not.
-    expect(quote({ ...withPet, tax: { ...all, pets: false } })).toMatchObject({ taxCents: 1339, totalCents: 17600 + 3000 + 4000 + 1339 });
+    expect(quote({ ...withPet, tax: { ...all, pets: false, guests: true } })).toMatchObject({ taxCents: 1339, totalCents: 17600 + 3000 + 4000 + 1339 });
     // Taxed with the add-ons for a booking made before: $246 at 6.5%.
     expect(quote({ ...withPet, tax: all })).toMatchObject({ taxCents: 1599 });
     // A discount that reaches the add-ons takes its share off the pet fee too: $176 + $35 off leaves $35, of which $20 is the pet fee's share.
     const discount: PromoDef = { kind: "amount", value: 21100, beforeTax: true };
-    expect(quote({ ...withPet, promo: discount, tax: { ...all, pets: false } })).toMatchObject({ taxCents: 98, totalCents: 3500 + 98 });
+    expect(quote({ ...withPet, promo: discount, tax: { ...all, pets: false, guests: true } })).toMatchObject({ taxCents: 98, totalCents: 3500 + 98 });
+  });
+
+  it("leaves out an extra guest's fee only when the rule says so (the owners, 2026-12-12: the same tax for every sale unless they change it)", () => {
+    const catalog: AddonDef[] = [
+      ...addons.filter((a) => a.id !== "people"),
+      { id: "people", name: "Extra people", priceCents: 3000, studioId: null, maxQuantity: 1, kind: "people" },
+      { id: "dog", name: "Pet fee", priceCents: 4000, studioId: null, maxQuantity: 1, kind: "pet" },
+    ];
+    const withBoth = { ...blanche, addonCatalog: catalog, addons: [{ addonId: "dog", quantity: 1 }, { addonId: "people", quantity: 1 }] };
+    // Guests off, pets on: $176 + $40 pet fee taxed.
+    expect(quote({ ...withBoth, tax: { ...all, guests: false } })).toMatchObject({ taxCents: 1404 });
+    // Both off: the studio's $176 alone.
+    expect(quote({ ...withBoth, tax: { ...all, guests: false, pets: false } })).toMatchObject({ taxCents: 1144 });
+    // The start: everything taxed.
+    expect(quote({ ...withBoth, tax: all })).toMatchObject({ taxCents: 1599 });
   });
 
   it("leaves out the time membership hours pay for", () => {
@@ -583,10 +598,10 @@ describe("sales tax (the owner's decision of 2026-11-20; question 84)", () => {
   });
 
   it("reads the owners' settings for a rental and for a session, and a booking's own rule", () => {
-    const settings = { salesTaxBasisPoints: 650, taxStudioTime: true, taxSessions: false, taxAddons: true, taxPetFees: false };
-    expect(taxRuleFor(settings, false)).toEqual({ basisPoints: 650, studio: true, addons: true, pets: false });
-    expect(taxRuleFor(settings, true)).toEqual({ basisPoints: 650, studio: false, addons: true, pets: false });
-    expect(taxRuleOf({ taxBasisPoints: 700, taxStudio: false, taxAddons: true, taxPets: true })).toEqual({ basisPoints: 700, studio: false, addons: true, pets: true });
+    const settings = { salesTaxBasisPoints: 650, taxStudioTime: true, taxSessions: false, taxAddons: true, taxPetFees: false, taxExtraGuests: true };
+    expect(taxRuleFor(settings, false)).toEqual({ basisPoints: 650, studio: true, addons: true, pets: false, guests: true });
+    expect(taxRuleFor(settings, true)).toEqual({ basisPoints: 650, studio: false, addons: true, pets: false, guests: true });
+    expect(taxRuleOf({ taxBasisPoints: 700, taxStudio: false, taxAddons: true, taxPets: true, taxGuests: true })).toEqual({ basisPoints: 700, studio: false, addons: true, pets: true, guests: true });
   });
 
   it("writes the rate as the owners typed it", () => {

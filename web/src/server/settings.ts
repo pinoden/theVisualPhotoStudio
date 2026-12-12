@@ -74,6 +74,7 @@ export interface Settings {
   taxAddons: boolean;
   /** Whether pet fees are taxed with the add-ons. Off: "Sales tax should NOT apply to pet fees" (the owners, 2026-12-08). */
   taxPetFees: boolean;
+  taxExtraGuests: boolean;
 
   // ── Cancelling and moving ──
   /** A cancellation at least this many hours before the start is refunded automatically. */
@@ -247,6 +248,7 @@ export const DEFAULT_SETTINGS: Settings = {
   taxSessions: true,
   taxAddons: true,
   taxPetFees: false,
+  taxExtraGuests: true,
 
   refundWindowHours: 168, // 7 days: the owner's answer of 2026-11-17, which changed the 14 days of 2026-11-15
   photoRefundWindowHours: 336, // 14 days, as on the live site and confirmed on 2026-11-17
@@ -411,6 +413,7 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   taxSessions: bool,
   taxAddons: bool,
   taxPetFees: bool,
+  taxExtraGuests: bool,
   refundWindowHours: int(NUMBER_SETTING_RANGES.refundWindowHours),
   photoRefundWindowHours: int(NUMBER_SETTING_RANGES.photoRefundWindowHours),
   refundFeePercent: int(NUMBER_SETTING_RANGES.refundFeePercent),

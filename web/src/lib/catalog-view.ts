@@ -342,7 +342,7 @@ export interface Selection {
 type PricingCatalog = Pick<Catalog, "studios" | "rules" | "bundlePrices" | "addons" | "specialDates" | "sales" | "holidays"> & {
   settings: Pick<
     Catalog["settings"],
-    "multiStudioPercent" | "twoStudioGuestLimit" | "threeStudioGuestLimit" | "salesTaxBasisPoints" | "taxStudioTime" | "taxSessions" | "taxAddons" | "taxPetFees"
+    "multiStudioPercent" | "twoStudioGuestLimit" | "threeStudioGuestLimit" | "salesTaxBasisPoints" | "taxStudioTime" | "taxSessions" | "taxAddons" | "taxPetFees" | "taxExtraGuests"
   >;
 };
 

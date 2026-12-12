@@ -1,0 +1,1 @@
+ALTER TABLE "bookings" ADD COLUMN "tax_guests" boolean DEFAULT true NOT NULL;

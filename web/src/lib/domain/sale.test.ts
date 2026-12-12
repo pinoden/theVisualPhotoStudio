@@ -115,7 +115,7 @@ describe("a price under a sale", () => {
 
   it("comes off first: the discount for several studios, the tax, and a code where the owners let one go with the sale, are worked out on the sale's prices", () => {
     const sale = { percents: { blanche: 25, paris: 25 }, withCodes: true as const };
-    const both = { ...input, studioIds: ["blanche", "paris"], promo: { kind: "percent" as const, value: 10 }, tax: { basisPoints: 650, studio: true, addons: true, pets: true } };
+    const both = { ...input, studioIds: ["blanche", "paris"], promo: { kind: "percent" as const, value: 10 }, tax: { basisPoints: 650, studio: true, addons: true, pets: true, guests: true } };
     const priced = quote({ ...both, sale });
     // $78 less a quarter is $58.50, $59 in whole dollars; two of them, less 20% for two studios.
     expect(priced).toMatchObject({ studiosSubtotalCents: 11800, multiStudioDiscountCents: 2360 });
@@ -162,7 +162,7 @@ describe("a sale and a discount code (the owner, 2026-11-28: \"Either or, not co
   it("counts a free hour as a discount code, and compares what is left to pay with the tax", () => {
     // The hour is free with the code: nothing to pay, where the sale would leave $65.
     expect(quote({ ...input, sale, promo: { kind: "free_hour", value: 60 } })).toMatchObject({ totalCents: 0, promoDiscountCents: 7800, saleSetAside: true });
-    const taxed = quote({ ...input, sale, promo: percent(10), tax: { basisPoints: 650, studio: true, addons: true, pets: true } });
+    const taxed = quote({ ...input, sale, promo: percent(10), tax: { basisPoints: 650, studio: true, addons: true, pets: true, guests: true } });
     // $65 and its tax, against $70.20 and its tax.
     expect(taxed).toMatchObject({ totalCents: 6923, taxCents: 423, promoMisfit: "sale" });
   });

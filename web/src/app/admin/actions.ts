@@ -322,7 +322,7 @@ export async function saveSalesTaxAction(formData: FormData): Promise<void> {
   if (!(await saveSetting(db, "salesTaxBasisPoints", basisPoints))) {
     failed("/admin/prices", `Enter the sales tax as a percentage from 0 to ${TAX_BASIS_POINTS_MAX / 100}, with at most two decimals: for example 6.5. 0 charges none.`);
   }
-  for (const key of ["taxStudioTime", "taxSessions", "taxAddons", "taxPetFees"] as const) await saveSetting(db, key, formData.get(key) === "on");
+  for (const key of ["taxStudioTime", "taxSessions", "taxAddons", "taxPetFees", "taxExtraGuests"] as const) await saveSetting(db, key, formData.get(key) === "on");
   updateTag(CATALOG_TAG);
   done("/admin/prices", basisPoints === 0 ? "No sales tax is added now." : `Sales tax saved: ${taxPercent(basisPoints)}, for bookings made from now on.`);
 }

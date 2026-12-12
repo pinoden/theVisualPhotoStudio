@@ -138,6 +138,7 @@ const SCREEN_SETTINGS = [
   "taxSessions",
   "taxAddons",
   "taxPetFees",
+  "taxExtraGuests",
 ] as const satisfies readonly (keyof Settings)[];
 
 /** The catalog as the booking screen is handed it. */
