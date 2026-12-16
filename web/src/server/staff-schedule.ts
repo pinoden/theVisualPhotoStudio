@@ -2,7 +2,8 @@ import { and, asc, eq, gte, inArray, ne } from "drizzle-orm";
 import { staffScheduleShifts, staffUnavailable, users } from "@/db/schema";
 import type { Db, DbLike } from "@/db/client";
 import { worksInAdmin } from "@/lib/abilities";
-import { isIsoDate, type IsoDate } from "@/lib/domain/time";
+import { isIsoDate, longDateLabel, type IsoDate } from "@/lib/domain/time";
+import { queueEmail, staffShiftEmail } from "./email";
 import type { AuthUser } from "./auth";
 
 /**
@@ -241,6 +242,33 @@ async function shiftCheck(
 
 const memberName = (member: ScheduleMember) => member.name || member.email;
 
+/** "10:00 AM", "2:30 PM". */
+function clock(minute: number): string {
+  const hour = Math.floor(minute / 60) % 24;
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${String(minute % 60).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/** A shift's hours, and its note when it has one: "10:00 AM to 2:00 PM (Open the studio)". */
+function shiftText(shift: { startMinute: number; endMinute: number; note: string }): string {
+  return `${clock(shift.startMinute)} to ${clock(shift.endMinute)}${shift.note ? ` (${shift.note})` : ""}`;
+}
+
+/**
+ * Tell a staff member of a change to their shift (the owners, 2026-12-15: "employees get an email when a shift is
+ * assigned or changed"). Queued in the change's transaction, so it goes only if the change stands. The owners can
+ * switch it off under Emails. A shift of a day already past says nothing.
+ */
+async function tellShift(
+  tx: DbLike,
+  to: { email: string; name: string },
+  day: IsoDate,
+  change: "assigned" | "changed" | "removed",
+  shift: string,
+  scheduleUrl: string,
+): Promise<void> {
+  await queueEmail(tx, staffShiftEmail({ to: to.email, name: to.name || to.email, day: longDateLabel(day), change, shift, scheduleUrl }));
+}
+
 function unavailableWarning(member: ScheduleMember, days: IsoDate[]): string[] {
   return days.length > 0 ? [`${memberName(member)} marked ${days.length === 1 ? "this time" : "these times"} as unavailable: ${days.join(", ")}.`] : [];
 }
@@ -250,7 +278,7 @@ export async function assignShifts(
   db: Db,
   viewer: AuthUser,
   input: { userId: string; days: string[]; startMinute: number | null; endMinute: number | null; note: string },
-  now: { today: IsoDate },
+  now: { today: IsoDate; scheduleUrl: string },
 ): Promise<ScheduleResult> {
   if (!(await managesSchedule(db, viewer))) return { ok: false, message: "You can't assign shifts." };
   const member = await memberFor(db, viewer, input.userId, true);
@@ -263,9 +291,11 @@ export async function assignShifts(
   return db.transaction(async (tx): Promise<ScheduleResult> => {
     const { clash, unavailable } = await shiftCheck(tx, member, days.days, hours, null);
     if (clash.length > 0) return { ok: false, message: `${memberName(member)} already has a shift at that time on ${clash.join(", ")}. Change that shift, or untick the day.` };
+    const note = cleanNote(input.note);
     await tx.insert(staffScheduleShifts).values(
-      days.days.map((day) => ({ userId: member.id, day, startMinute: hours.start, endMinute: hours.end, note: cleanNote(input.note), createdBy: viewer.email })),
+      days.days.map((day) => ({ userId: member.id, day, startMinute: hours.start, endMinute: hours.end, note, createdBy: viewer.email })),
     );
+    for (const day of days.days) await tellShift(tx, member, day, "assigned", shiftText({ startMinute: hours.start, endMinute: hours.end, note }), now.scheduleUrl);
     return { ok: true, count: days.days.length, warnings: unavailableWarning(member, unavailable) };
   });
 }
@@ -275,7 +305,7 @@ export async function updateShift(
   db: Db,
   viewer: AuthUser,
   input: { id: string; userId: string; day: string; startMinute: number | null; endMinute: number | null; note: string },
-  now: { today: IsoDate; at: Date },
+  now: { today: IsoDate; at: Date; scheduleUrl: string },
 ): Promise<ScheduleResult> {
   if (!(await managesSchedule(db, viewer))) return { ok: false, message: "You can't change shifts." };
   if (!/^[0-9a-f-]{36}$/i.test(input.id)) return { ok: false, message: "That shift was not found." };
@@ -291,17 +321,32 @@ export async function updateShift(
     if (!shift) return { ok: false, message: "That shift was not found. Someone may have removed it." };
     const { clash, unavailable } = await shiftCheck(tx, member, days.days, hours, shift.id);
     if (clash.length > 0) return { ok: false, message: `${memberName(member)} already has a shift at that time that day.` };
+    const after = { userId: member.id, day: days.days[0], startMinute: hours.start, endMinute: hours.end, note: cleanNote(input.note) };
     await tx
       .update(staffScheduleShifts)
-      .set({ userId: member.id, day: days.days[0], startMinute: hours.start, endMinute: hours.end, note: cleanNote(input.note), updatedAt: now.at })
+      .set({ ...after, updatedAt: now.at })
       .where(eq(staffScheduleShifts.id, shift.id));
+    if (shift.userId !== member.id) {
+      // Given to someone else: the one who had it is told it was removed, the other that it is theirs.
+      const [was] = await tx.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, shift.userId)).limit(1);
+      if (was && shift.day >= now.today) await tellShift(tx, was, shift.day, "removed", shiftText(shift), now.scheduleUrl);
+      await tellShift(tx, member, after.day, "assigned", shiftText(after), now.scheduleUrl);
+    } else if (shift.day !== after.day || shift.startMinute !== after.startMinute || shift.endMinute !== after.endMinute || shift.note !== after.note) {
+      const moved = shift.day !== after.day ? ` on ${longDateLabel(after.day)}` : "";
+      await tellShift(tx, member, shift.day, "changed", `Now ${shiftText(after)}${moved}. It was ${shiftText(shift)}.`, now.scheduleUrl);
+    }
     return { ok: true, count: 1, warnings: unavailableWarning(member, unavailable) };
   });
 }
 
 /** Remove a shift. Only for those who manage the schedule. */
-export async function removeShift(db: Db, viewer: AuthUser, id: string): Promise<boolean> {
+export async function removeShift(db: Db, viewer: AuthUser, id: string, now: { today: IsoDate; scheduleUrl: string }): Promise<boolean> {
   if (!(await managesSchedule(db, viewer)) || !/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const removed = await db.delete(staffScheduleShifts).where(eq(staffScheduleShifts.id, id)).returning({ id: staffScheduleShifts.id });
-  return removed.length > 0;
+  return db.transaction(async (tx) => {
+    const [removed] = await tx.delete(staffScheduleShifts).where(eq(staffScheduleShifts.id, id)).returning();
+    if (!removed) return false;
+    const [who] = await tx.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, removed.userId)).limit(1);
+    if (who && removed.day >= now.today) await tellShift(tx, who, removed.day, "removed", shiftText(removed), now.scheduleUrl);
+    return true;
+  });
 }

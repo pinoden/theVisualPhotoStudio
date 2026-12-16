@@ -1101,3 +1101,12 @@ export function contactMessageEmail(input: {
     { name: input.name, email: input.email, topic: input.topic, message: input.message },
   );
 }
+
+/** A staff member's shift was assigned, changed or removed (the owners, 2026-12-15; `staff-schedule.ts`). */
+export function staffShiftEmail(input: { to: string; name: string; day: string; change: "assigned" | "changed" | "removed"; shift: string; scheduleUrl: string }): QueuedEmail {
+  return written(
+    "staff_shift",
+    { to: input.to, kind: "staff_shift" },
+    { name: input.name, day: input.day, change: input.change, shift: input.shift, schedule_link: input.scheduleUrl },
+  );
+}

@@ -235,6 +235,7 @@ describe("every email to a client", () => {
       emails.ownerMembershipRefundNotice({ to: "o@x.test", code: "C", customer: "Jane", amountCents: 100, reason: "R" }),
       emails.ownerMembershipProblemNotice({ to: "o@x.test", code: "C", customer: "Jane", planName: "P", problem: "It did not go through." }),
       emails.ownerMembershipUnfinishedNotice({ to: "o@x.test", code: "C", customer: "Jane", planName: "P", amountCents: 100 }),
+      emails.staffShiftEmail({ to: "a@x.test", name: "Amy", day: "D", change: "assigned", shift: "S", scheduleUrl: "U" }),
     ];
     // Several emails share a template since the owners had them combined (2026-12-03).
     expect([...new Set(written.map((message) => message.template?.key))].sort()).toEqual([...TEMPLATE_KEYS].sort());

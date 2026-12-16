@@ -64,6 +64,7 @@ export const TEMPLATE_KEYS = [
   "owner_membership_problem",
   "owner_membership_unfinished",
   "owner_equipment_changed",
+  "staff_shift",
 ] as const;
 
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
@@ -91,6 +92,7 @@ export const SWITCHABLE_EMAILS: ReadonlySet<TemplateKey> = new Set<TemplateKey>(
   "owner_membership_problem",
   "owner_membership_unfinished",
   "owner_equipment_changed",
+  "staff_shift",
 ]);
 
 /**
@@ -131,7 +133,7 @@ export interface EmailTemplateSpec {
   readonly parts: readonly EmailPart[];
 }
 
-export const TEMPLATE_GROUPS = ["Bookings", "Rescheduling and cancellations", "Payments", "Codes and sign-in", "Memberships", "Studio notifications"] as const;
+export const TEMPLATE_GROUPS = ["Bookings", "Rescheduling and cancellations", "Payments", "Codes and sign-in", "Memberships", "Studio notifications", "Staff"] as const;
 
 /** Parts every email has: the studio's name and address as the website publishes them, filled in when it is queued. */
 export const STUDIO_PARTS: readonly EmailPart[] = [
@@ -1086,6 +1088,32 @@ const NOTICES: readonly EmailTemplateSpec[] = [
       "Look in Square for a payment of {{amount}} with the reference {{code}}. If there is one, refund it there: the client was told they would not be charged twice, not that they were not charged.",
     ),
     parts: [CUSTOMER, PLAN, AMOUNT("The monthly price", "$300"), MEMBER_CODE],
+  },
+  {
+    key: "staff_shift",
+    title: "Staff Schedule: a shift assigned or changed",
+    group: "Staff",
+    when: "To an attendant or photographer when a shift is assigned to them, changed or removed on the Staff Schedule (the owners, 2026-12-15).",
+    subject: "Your shift on {{day}}: {{change}}",
+    body: lines(
+      "Hi {{first_name}},",
+      "",
+      "Your shift at {{studio_name}} on {{day}} was {{change}}:",
+      "{{shift}}",
+      "",
+      "See your shifts here:",
+      "{{schedule_link}}",
+      "",
+      ...SIGN_OFF,
+    ),
+    parts: [
+      { key: "name", label: "The staff member's name", sample: "Amy Brown" },
+      { key: "first_name", label: "The staff member's first name", sample: "Amy" },
+      { key: "day", label: "The day of the shift", required: true, sample: "Saturday, December 19, 2026" },
+      { key: "change", label: "What happened: assigned, changed or removed", required: true, sample: "assigned" },
+      { key: "shift", label: "The shift: its hours and note, or before and after for a change", required: true, sample: "10:00 AM to 2:00 PM" },
+      { key: "schedule_link", label: "The link to the Staff Schedule", link: true, sample: "/admin/schedule" },
+    ],
   },
 ];
 
