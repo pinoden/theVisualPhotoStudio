@@ -47,6 +47,12 @@ const nextConfig: NextConfig = {
     // (/media/<id>/<version>/<name>, src/server/media.ts), never with anything after a question mark.
     localPatterns: [{ pathname: "/media/**", search: "" }],
     qualities: [75, 85],
+    // Seven widths, not Next's fifteen: each width of each picture is one resize on Vercel, and its plan counts them
+    // (the free plan's 5,000 a month ran out on the preview on 2026-12-15). 256 and 384 serve the small pictures
+    // (admin thumbnails, the logo) at one and two pixels per dot; 640 to 1,920 cover phones to wide screens; 2,560 is
+    // the widest a library picture is stored at (src/server/media.ts), so nothing wider is ever made.
+    imageSizes: [256, 384],
+    deviceSizes: [640, 828, 1200, 1920, 2560],
   },
 };
 
