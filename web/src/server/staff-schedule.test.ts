@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { staffScheduleShifts, staffUnavailable, users } from "@/db/schema";
+import { emailOutbox, staffScheduleShifts, staffUnavailable, users } from "@/db/schema";
 import { removeStaff, setManagesSchedule } from "./admin";
 import type { AuthUser } from "./auth";
 import { assignShifts, loadSchedule, markUnavailable, removeShift, removeUnavailable, updateShift } from "./staff-schedule";
@@ -12,7 +12,7 @@ let owner: AuthUser;
 let amy: AuthUser;
 let pat: AuthUser;
 
-const TODAY = { today: "2026-12-03" };
+const TODAY = { today: "2026-12-03", scheduleUrl: "https://studio.test/admin/schedule" };
 const AT = { ...TODAY, at: new Date("2026-12-03T15:00:00Z") };
 const SPAN = { from: "2026-12-01", today: "2026-12-03" };
 const allDay = { wholeDay: true, startMinute: null, endMinute: null, note: "" };
@@ -88,7 +88,7 @@ describe("the staff schedule", () => {
       ["2026-12-10", 780, "Close"],
       ["2026-12-12", 600, "Swap"],
     ]);
-    expect(await removeShift(world.db, owner, first.id)).toBe(true);
+    expect(await removeShift(world.db, owner, first.id, TODAY)).toBe(true);
     expect(await world.db.select().from(staffScheduleShifts)).toHaveLength(2);
   });
 
@@ -121,5 +121,44 @@ describe("the staff schedule", () => {
     expect(await world.db.select().from(staffScheduleShifts)).toEqual([]);
     expect((await loadSchedule(world.db, owner, SPAN))!.members.map((member) => member.name)).toEqual(["Amy"]);
     expect(await loadSchedule(world.db, { id: "x", email: "c@example.com", name: "", role: "customer" }, SPAN)).toBeNull();
+  });
+
+  it("emails a staff member when a shift is assigned, changed, given to someone else or removed (the owners, 2026-12-15)", async () => {
+    // Emails of one change are queued at the same moment: read them as a set.
+    const sent = async () => (await world.emails("staff_shift")).map((email) => [email.toEmail, email.subject, email.body] as const);
+    const subjects = async () => (await sent()).map(([to, subject]) => `${to}: ${subject}`).sort();
+
+    await assignShifts(world.db, owner, { userId: pat.id, days: ["2026-12-10", "2026-12-11"], startMinute: 9 * 60, endMinute: 13 * 60, note: "Open" }, TODAY);
+    expect(await subjects()).toEqual([
+      "pat@studio.test: Your shift on Friday, December 11, 2026: assigned",
+      "pat@studio.test: Your shift on Thursday, December 10, 2026: assigned",
+    ]);
+    const [, , body] = (await sent())[0];
+    expect(body).toContain("9:00 AM to 1:00 PM (Open)");
+    expect(body).toContain("https://studio.test/admin/schedule");
+
+    const shifts = await world.db.select().from(staffScheduleShifts);
+    const tenth = shifts.find((shift) => shift.day === "2026-12-10")!;
+    const eleventh = shifts.find((shift) => shift.day === "2026-12-11")!;
+    await world.db.delete(emailOutbox);
+    await updateShift(world.db, owner, { id: tenth.id, userId: pat.id, day: "2026-12-10", startMinute: 10 * 60, endMinute: 13 * 60, note: "Open" }, AT);
+    const changed = await sent();
+    expect(changed.map(([to, subject]) => [to, subject])).toEqual([["pat@studio.test", "Your shift on Thursday, December 10, 2026: changed"]]);
+    expect(changed[0][2]).toContain("Now 10:00 AM to 1:00 PM (Open). It was 9:00 AM to 1:00 PM (Open).");
+    // Saved again unchanged: nothing to tell.
+    await updateShift(world.db, owner, { id: tenth.id, userId: pat.id, day: "2026-12-10", startMinute: 10 * 60, endMinute: 13 * 60, note: "Open" }, AT);
+    expect(await sent()).toHaveLength(1);
+
+    // Given to Amy: Pat hears it was removed, Amy that it is hers.
+    await world.db.delete(emailOutbox);
+    await updateShift(world.db, owner, { id: eleventh.id, userId: amy.id, day: "2026-12-11", startMinute: 9 * 60, endMinute: 13 * 60, note: "Open" }, AT);
+    expect(await subjects()).toEqual([
+      "amy@studio.test: Your shift on Friday, December 11, 2026: assigned",
+      "pat@studio.test: Your shift on Friday, December 11, 2026: removed",
+    ]);
+
+    await world.db.delete(emailOutbox);
+    await removeShift(world.db, owner, tenth.id, TODAY);
+    expect(await subjects()).toEqual(["pat@studio.test: Your shift on Thursday, December 10, 2026: removed"]);
   });
 });

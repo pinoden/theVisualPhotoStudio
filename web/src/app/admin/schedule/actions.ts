@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { formText, hhmmToMinutes } from "@/lib/parse";
 import { count } from "@/lib/words";
+import { flushEmailsSoon, siteUrl } from "@/server/runtime";
 import { requireStaff } from "@/server/session";
 import { assignShifts, markUnavailable, removeShift, removeUnavailable, updateShift, type ScheduleResult } from "@/server/staff-schedule";
 import { localDateOf } from "@/server/tz";
@@ -26,7 +27,10 @@ function back(formData: FormData): string {
   return `/admin/schedule${query ? `?${query}` : ""}`;
 }
 
+const scheduleUrl = async () => `${(await siteUrl()).replace(/\/$/, "")}/admin/schedule`;
+
 function finish(path: string, result: ScheduleResult, said: (count: number) => string): never {
+  if (result.ok) flushEmailsSoon();
   const join = path.includes("?") ? "&" : "?";
   if (!result.ok) redirect(`${path}${join}error=${encodeURIComponent(result.message)}`);
   redirect(`${path}${join}notice=${encodeURIComponent([said(result.count), ...result.warnings].join(" "))}`);
@@ -70,7 +74,7 @@ export async function assignShiftsAction(formData: FormData): Promise<void> {
       endMinute: hhmmToMinutes(formData.get("shiftEnd")),
       note: text(formData, "shiftNote"),
     },
-    { today: localDateOf(now) },
+    { today: localDateOf(now), scheduleUrl: await scheduleUrl() },
   );
   finish(back(formData), result, (added) => `Shifts assigned: ${added}.`);
 }
@@ -89,13 +93,13 @@ export async function updateShiftAction(formData: FormData): Promise<void> {
       endMinute: hhmmToMinutes(formData.get("shiftEnd")),
       note: text(formData, "shiftNote"),
     },
-    { today: localDateOf(now), at: now },
+    { today: localDateOf(now), at: now, scheduleUrl: await scheduleUrl() },
   );
   finish(back(formData), result, () => "Shift changed.");
 }
 
 export async function removeShiftAction(formData: FormData): Promise<void> {
   const viewer = await requireStaff("/admin/schedule");
-  const removed = await removeShift(await getDb(), viewer, text(formData, "id"));
+  const removed = await removeShift(await getDb(), viewer, text(formData, "id"), { today: localDateOf(new Date()), scheduleUrl: await scheduleUrl() });
   finish(back(formData), { ok: true, count: removed ? 1 : 0, warnings: [] }, (done) => (done ? "Shift removed." : "That shift was already removed."));
 }
