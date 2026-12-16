@@ -53,6 +53,11 @@ const nextConfig: NextConfig = {
     // the widest a library picture is stored at (src/server/media.ts), so nothing wider is ever made.
     imageSizes: [256, 384],
     deviceSizes: [640, 828, 1200, 1920, 2560],
+    // On Vercel only, until go-live: the free plan's resizes ran out (2026-12-15), and Vercel refuses every size not
+    // made before, so pictures went blank on the preview. Each picture is sent as stored (at most 2,560 pixels wide)
+    // instead. Locally and in CI pictures are still resized, as the browser tests expect. Remove this line at the move
+    // to Pro (the owner, 2026-12-16: "turn resizing off untill live"; GO-LIVE.md).
+    unoptimized: process.env.VERCEL === "1",
   },
 };
 
