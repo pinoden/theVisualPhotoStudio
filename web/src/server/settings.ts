@@ -168,6 +168,10 @@ export interface Settings {
    * (the owner's answer of 2026-11-17). Null while it has never been switched off and on again.
    */
   loyaltyStartedAt: string | null;
+  /** The stamps the old program's one reward takes. */
+  loyaltyOldProgramVisits: number;
+  /** A client with a stamp before this day ("2027-01-31") is in the old program. Empty: not chosen. */
+  loyaltyOldProgramBefore: string;
 
   // ── Studio Attendants (the role `staff`): what the owners have switched on for them (see src/lib/abilities.ts) ──
   /** Whether staff see customers' phone number and email. */
@@ -274,6 +278,8 @@ export const DEFAULT_SETTINGS: Settings = {
   loyaltyValidDays: 90, // the owner's answer of 2026-11-15 (it was 60)
   loyaltyDelayMinutes: 30, // the owners' Website Fixes of 2026-12-01, item 8 (it was 2 hours)
   loyaltyStartedAt: null,
+  loyaltyOldProgramVisits: 5,
+  loyaltyOldProgramBefore: "",
 
   staffSeesContact: true, // the owner's answer of 2026-11-15: shown by default, the switch stays
   staffSetsLabels: true, // the owner, 2026-11-15: "Staff should be able to change all the labels"
@@ -339,6 +345,7 @@ export const NUMBER_SETTING_RANGES = {
   twoStudioGuestLimit: [1, 200],
   threeStudioGuestLimit: [1, 200],
   loyaltyVisits: [1, 100],
+  loyaltyOldProgramVisits: [1, 100],
   loyaltyValidDays: [1, 730],
   loyaltyDelayMinutes: [0, 60 * 24 * 14],
   retentionYears: [1, 20],
@@ -436,6 +443,8 @@ const VALIDATORS: { [K in Exclude<keyof Settings, "multiStudioPercent">]: (v: un
   loyaltyValidDays: int(NUMBER_SETTING_RANGES.loyaltyValidDays),
   loyaltyDelayMinutes: int(NUMBER_SETTING_RANGES.loyaltyDelayMinutes),
   loyaltyStartedAt: instantOrNull,
+  loyaltyOldProgramVisits: int(NUMBER_SETTING_RANGES.loyaltyOldProgramVisits),
+  loyaltyOldProgramBefore: (v: unknown) => typeof v === "string" && /^(\d{4}-\d{2}-\d{2})?$/.test(v),
   staffSeesContact: bool,
   staffSetsLabels: bool,
   staffSeesAllDays: bool,

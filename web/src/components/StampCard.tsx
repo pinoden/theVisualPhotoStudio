@@ -5,7 +5,9 @@ import { stampsNeededInWords, type LoyaltyStanding } from "@/lib/domain/loyalty"
  * count, and how many are still needed. With more than ten stamps to a
  * reward the circles would not fit a phone, so only the count is shown.
  */
-export function StampCard({ standing, perReward }: { standing: LoyaltyStanding; perReward: number }) {
+export function StampCard({ standing }: { standing: LoyaltyStanding }) {
+  // The stamps the next free hour takes: the old program's first one takes its own number.
+  const perReward = standing.towardsNext + standing.needed;
   const circles = perReward >= 1 && perReward <= 10;
   return (
     <div className="stamp-card">

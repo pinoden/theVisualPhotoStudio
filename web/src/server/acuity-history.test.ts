@@ -157,7 +157,8 @@ describe("bringing in Acuity's past visits", () => {
     // A visit on the site: had the five counted, it would be the sixth day, and a free hour would be sent that evening.
     expectOk(await world.book({ date: "2026-11-18" }));
     expect((await completeVisits(world.db, new Date("2026-11-18T23:00:00-05:00"), BASE_URL)).codes).toBe(0);
-    expect((await loyaltyStandingOf(world.db, JANE, settings)).days).toHaveLength(1);
+    // A client with appointments from before the website is enrolled by the studio (the owners, 2026-12-08), not by the site.
+    expect(await loyaltyStandingOf(world.db, JANE, settings)).toMatchObject({ program: null, days: [] });
     expect(await world.emails("loyalty_code")).toEqual([]);
   });
 

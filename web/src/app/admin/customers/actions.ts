@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { count } from "@/lib/words";
 import { formText, intInRange } from "@/lib/parse";
 import { normalizeEmail } from "@/server/auth";
-import { adjustStamps, cancelReward, MAX_STAMPS_AT_ONCE, restoreReward } from "@/server/rewards";
+import { adjustStamps, cancelReward, enrollClient, MAX_STAMPS_AT_ONCE, restoreReward } from "@/server/rewards";
 import { flushEmailsSoon, siteUrl } from "@/server/runtime";
 import { requireStaff } from "@/server/session";
 
@@ -49,6 +49,21 @@ export async function adjustStampsAction(formData: FormData): Promise<void> {
       `${count(amount, "stamp")} ${direction === "add" ? "added" : "taken away"}. The customer now has ${count(result.standing.stamps, "stamp")}.${sent}`,
     ),
   );
+}
+
+export async function enrollClientAction(formData: FormData): Promise<void> {
+  const page = customerPage(formData);
+  const owner = await requireStaff(page);
+  const result = await enrollClient(
+    await getDb(),
+    owner,
+    { email: formText(formData.get("email")), program: formText(formData.get("program")) },
+    { now: new Date(), baseUrl: await siteUrl() },
+  );
+  if (!result.ok) redirect(withMessage(page, "error", result.message));
+  flushEmailsSoon();
+  const sent = result.sent > 0 ? ` That completed ${count(result.sent, "free hour")}, emailed to the customer just now.` : "";
+  redirect(withMessage(page, "notice", `The customer is in the ${result.program === "old" ? "old" : "new"} loyalty program.${sent}`));
 }
 
 export async function cancelRewardAction(formData: FormData): Promise<void> {

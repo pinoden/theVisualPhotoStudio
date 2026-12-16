@@ -203,6 +203,19 @@ async function SettingsForm({ searchParams }: Pick<PageProps<"/admin/settings">,
                   off="no stamps or free hours. If turned back on, everyone's stamps start over at zero."
                   note={<>Free hours already sent stay valid.{settings.loyaltyStartedAt && <> Stamps count from {formatInstant(new Date(settings.loyaltyStartedAt))}.</>}</>}
                 />
+                <div className="form-group">
+                  <label className="form-label" htmlFor="loyaltyOldProgramBefore">
+                    Old program: clients with a stamp before
+                  </label>
+                  <input
+                    id="loyaltyOldProgramBefore"
+                    name="loyaltyOldProgramBefore"
+                    type="date"
+                    className="form-control"
+                    defaultValue={settings.loyaltyOldProgramBefore}
+                  />
+                  <p style={{ fontSize: ".78rem", margin: ".3rem 0 0" }}>Leave empty until you have chosen the date.</p>
+                </div>
               </>
             )}
             {group.title === "Memberships" && (

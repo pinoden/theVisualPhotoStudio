@@ -1,7 +1,7 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db, DbLike } from "@/db/client";
-import { bookings, customerViews, emailChanges, loyaltyLedger, memberships, promoCodes, users } from "@/db/schema";
+import { bookings, customerViews, emailChanges, loyaltyLedger, loyaltyMembers, memberships, promoCodes, users } from "@/db/schema";
 import { studioToday } from "@/lib/domain/time";
 import { normalizeEmail, type AuthUser } from "./auth";
 import { emailChangeCodeEmail, emailChangedEmail, queueEmail } from "./email";
@@ -52,6 +52,7 @@ async function holdsRecords(db: DbLike, email: string, exceptUserId: string): Pr
     db.select({ id: bookings.id }).from(bookings).where(eq(bookings.customerEmail, email)).limit(1),
     db.select({ id: promoCodes.id }).from(promoCodes).where(eq(promoCodes.email, email)).limit(1),
     db.select({ id: loyaltyLedger.id }).from(loyaltyLedger).where(eq(loyaltyLedger.email, email)).limit(1),
+    db.select({ email: loyaltyMembers.email }).from(loyaltyMembers).where(eq(loyaltyMembers.email, email)).limit(1),
     db.select({ id: memberships.id }).from(memberships).where(eq(memberships.email, email)).limit(1),
     db
       .select({ id: users.id })
@@ -172,6 +173,7 @@ export async function confirmEmailChange(db: Db, user: AuthUser, rawCode: unknow
     await tx.update(bookings).set({ customerEmail: to }).where(eq(bookings.customerEmail, from));
     await tx.update(promoCodes).set({ email: to }).where(eq(promoCodes.email, from));
     await tx.update(loyaltyLedger).set({ email: to }).where(eq(loyaltyLedger.email, from));
+    await tx.update(loyaltyMembers).set({ email: to }).where(eq(loyaltyMembers.email, from));
     await tx.update(memberships).set({ email: to }).where(eq(memberships.email, from));
     await tx.update(customerViews).set({ customerEmail: to }).where(eq(customerViews.customerEmail, from));
     await queueEmail(tx, emailChangedEmail({ to: from, name, newEmail: to }));

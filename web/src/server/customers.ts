@@ -2,11 +2,10 @@ import { desc, eq, sql } from "drizzle-orm";
 import { promoCodes, users } from "@/db/schema";
 import { queryRows, type DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
-import type { LoyaltyStanding } from "@/lib/domain/loyalty";
 import type { PromoKind } from "@/lib/domain/pricing";
 import { loadAppointments, type AccountBooking } from "./account";
 import { normalizeEmail, type AuthUser } from "./auth";
-import { listStampChanges, loyaltyStandingOf, type StampChange } from "./loyalty";
+import { listStampChanges, loyaltyStandingOf, type ClientStanding, type StampChange } from "./loyalty";
 import type { PromoSource } from "./promos";
 import { loadReceipts, type Receipt, type Unpaid } from "./receipts";
 import { listRewardChanges, listRewards, type Reward, type RewardChange } from "./rewards";
@@ -117,9 +116,7 @@ export interface CustomerPage {
   upcoming: AccountBooking[];
   past: AccountBooking[];
   /** Null while loyalty is switched off. */
-  standing: LoyaltyStanding | null;
-  /** Stamps needed for a free hour, as the owners set it. */
-  perReward: number;
+  standing: ClientStanding | null;
   /** When loyalty last started over: stamps are counted from then. Null when every visit counts. */
   stampsCountedFrom: string | null;
   /** Every change made by hand, the ones from before loyalty started over included: they are the record. */
@@ -186,7 +183,6 @@ export async function getCustomer(db: DbLike, viewer: AuthUser, rawEmail: string
     upcoming: seeMoney ? appointments.upcoming : appointments.upcoming.map(withoutMoney),
     past: seeMoney ? appointments.past : appointments.past.map(withoutMoney),
     standing: settings.loyaltyEnabled ? await loyaltyStandingOf(db, email, settings) : null,
-    perReward: settings.loyaltyVisits,
     stampsCountedFrom: settings.loyaltyStartedAt,
     stampChanges,
     rewards,

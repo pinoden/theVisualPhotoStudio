@@ -21,7 +21,7 @@ import { requireStaff } from "@/server/session";
 import { loadSettings } from "@/server/settings";
 import { formatDay, formatInstant, formatRange } from "@/server/tz";
 import { AdminFrame, AdminLoading } from "../../frame";
-import { adjustStampsAction, cancelRewardAction, restoreRewardAction } from "../actions";
+import { adjustStampsAction, cancelRewardAction, enrollClientAction, restoreRewardAction } from "../actions";
 import { RecordView } from "./RecordView";
 
 export const metadata: Metadata = { title: "Customer", robots: { index: false } };
@@ -159,7 +159,7 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
         <h3>Loyalty stamps</h3>
         {customer.standing ? (
           <>
-            <StampCard standing={customer.standing} perReward={customer.perReward} />
+            {customer.standing.program && <StampCard standing={customer.standing} />}
             <dl className="reward-facts stamp-facts">
               <div>
                 <dt>Stamps in all</dt>
@@ -197,7 +197,36 @@ async function Customer({ params, searchParams }: Pick<PageProps<"/admin/custome
           </p>
         )}
 
+        {customer.standing && (
+          <p>
+            {customer.standing.program === "old"
+              ? "In the old program: the next free hour comes at the old program's number of visits, then the new one's."
+              : customer.standing.program === "new"
+                ? "In the new program."
+                : "Not in the loyalty program: this client had appointments before this website, so the studio enrolls them by hand."}
+          </p>
+        )}
         {correctLoyalty && customer.standing && (
+          <form action={enrollClientAction} className="payment-form">
+            <input type="hidden" name="email" value={customer.email} />
+            <div className="admin-form-row">
+              <div className="form-group">
+                <label className="form-label" htmlFor="loyalty-program">
+                  Program
+                </label>
+                <select id="loyalty-program" name="program" className="form-control" defaultValue={customer.standing.program ?? "new"}>
+                  <option value="new">New program</option>
+                  <option value="old">Old program (finish it)</option>
+                </select>
+              </div>
+              <button type="submit" className="btn btn-dark btn-small">
+                {customer.standing.program ? "Change program" : "Enroll"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {correctLoyalty && customer.standing?.program && (
         <form action={adjustStampsAction} className="payment-form">
           <input type="hidden" name="email" value={customer.email} />
           <h4>Fix stamps</h4>

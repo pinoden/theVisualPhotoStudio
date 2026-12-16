@@ -38,6 +38,8 @@ export interface LoyaltyStanding {
   stamps: number;
   /** Free hours earned so far: one for every `visitsPerReward` stamps. */
   earned: number;
+  /** Stamps the first free hour takes, when it is not the same as the ones after it (the old program's). */
+  firstAt: number;
   /** Stamps counted towards the next free hour. */
   towardsNext: number;
   /** Stamps still needed for the next free hour. */
@@ -49,10 +51,14 @@ export interface LoyaltyStanding {
   milestones: (string | null)[];
 }
 
-export function loyaltyStanding(visits: LoyaltyVisit[], visitsPerReward: number, adjustment = 0): LoyaltyStanding {
+/**
+ * With `firstAt`, the first free hour takes that many stamps and each one after it `visitsPerReward`: a client of the
+ * old 5-visit program gets its reward at the fifth visit and then goes on in the new one (the owners, 2026-12-08).
+ */
+export function loyaltyStanding(visits: LoyaltyVisit[], visitsPerReward: number, adjustment = 0, firstAt = visitsPerReward): LoyaltyStanding {
   const extra = Number.isInteger(adjustment) ? adjustment : 0;
-  if (!Number.isInteger(visitsPerReward) || visitsPerReward < 1) {
-    return { days: [], adjustment: extra, stamps: 0, earned: 0, towardsNext: 0, needed: 0, milestones: [] };
+  if (!Number.isInteger(visitsPerReward) || visitsPerReward < 1 || !Number.isInteger(firstAt) || firstAt < 1) {
+    return { days: [], adjustment: extra, stamps: 0, earned: 0, firstAt: 0, towardsNext: 0, needed: 0, milestones: [] };
   }
   const ordered = visits
     .filter((visit) => !visit.usedFreeHour && !visit.photography)
@@ -64,14 +70,38 @@ export function loyaltyStanding(visits: LoyaltyVisit[], visitsPerReward: number,
   }
 
   const stamps = Math.max(0, days.length + extra);
-  const earned = Math.floor(stamps / visitsPerReward);
-  const towardsNext = stamps % visitsPerReward;
+  const earned = stamps >= firstAt ? 1 + Math.floor((stamps - firstAt) / visitsPerReward) : 0;
+  const goal = earned === 0 ? firstAt : visitsPerReward;
+  const towardsNext = earned === 0 ? stamps : (stamps - firstAt) % visitsPerReward;
   const milestones = Array.from({ length: earned }, (_, index) => {
     // An administrator's stamps count as if they had come first, so each free hour still belongs to one day.
-    const dayNumber = (index + 1) * visitsPerReward - extra;
+    const dayNumber = firstAt + index * visitsPerReward - extra;
     return dayNumber >= 1 && dayNumber <= days.length ? days[dayNumber - 1].bookingId : null;
   });
-  return { days, adjustment: extra, stamps, earned, towardsNext, needed: visitsPerReward - towardsNext, milestones };
+  return { days, adjustment: extra, stamps, earned, firstAt, towardsNext, needed: goal - towardsNext, milestones };
+}
+
+export type LoyaltyProgram = "new" | "old";
+
+/**
+ * Who collects stamps, and in which program (the owners' answers 1 and 3 of 2026-12-08). Only enrolled clients do.
+ * A client with no appointment from before this website is enrolled by the site; one with such an appointment is
+ * enrolled by the studio, and counts from that day. The studio's choice of program stands; otherwise a client with a
+ * stamp from before the cutoff date finishes the old program. Null: not enrolled.
+ */
+export function loyaltyMembership(input: {
+  /** What the studio set for this address, if anything. */
+  chosen: { program: LoyaltyProgram; since: Date } | null;
+  /** Whether they had an appointment before this website (one brought in from Acuity). */
+  before: boolean;
+  /** The day of their first stamp, and the owners' cutoff date of the old program (null: not chosen). */
+  firstStampDay: IsoDate | null;
+  cutoff: IsoDate | null;
+}): { program: LoyaltyProgram; countFrom: Date | null } | null {
+  const { chosen, before, firstStampDay, cutoff } = input;
+  if (chosen) return { program: chosen.program, countFrom: before ? chosen.since : null };
+  if (before) return null;
+  return { program: cutoff && firstStampDay && firstStampDay < cutoff ? "old" : "new", countFrom: null };
 }
 
 /** "two more stamps", "one more stamp": the words under the row of circles. */

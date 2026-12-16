@@ -595,6 +595,20 @@ export const promoCodes = pgTable("promo_codes", {
 });
 
 /**
+ * The program the studio set for a client by hand (`loyaltyMembership` in src/lib/domain/loyalty.ts). A client new to
+ * this website has no row: the site enrolls them by itself.
+ */
+export const loyaltyMembers = pgTable("loyalty_members", {
+  /** Lowercase, as `loyalty_ledger.email`. */
+  email: text("email").primaryKey(),
+  program: text("program", { enum: ["new", "old"] }).notNull(),
+  /** From when they were enrolled: what a client with appointments from before this website counts from. */
+  since: ts("since").notNull(),
+  /** The administrator who set it last. */
+  actor: text("actor").notNull(),
+});
+
+/**
  * What an administrator changed by hand in a customer's loyalty: stamps added
  * or taken away, a reward cancelled or given back. One row per change, with
  * who made it, when and why; nothing here is ever edited or removed. Stamps

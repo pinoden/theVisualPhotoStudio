@@ -1,10 +1,10 @@
-import { and, eq, gte, isNull, notLike, or, sql } from "drizzle-orm";
-import { bookings, loyaltyLedger, promoCodes } from "@/db/schema";
+import { and, eq, gte, isNotNull, isNull, notLike, or, sql } from "drizzle-orm";
+import { bookings, loyaltyLedger, loyaltyMembers, promoCodes } from "@/db/schema";
 import { queryRows, type DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
 import { ACUITY_HISTORY_SOURCE } from "@/lib/acuity";
-import { loyaltyStanding, type LoyaltyStanding } from "@/lib/domain/loyalty";
 import type { AuthUser } from "./auth";
+import { standingFrom, type ClientStanding } from "./loyalty";
 import { listAllRewards, type Reward, type RewardStatus } from "./rewards";
 import { loadSettings, loyaltyStart } from "./settings";
 import { localDateOf } from "./tz";
@@ -24,14 +24,15 @@ export interface LoyaltyClient {
   email: string;
   /** The name on their latest booking, or "" for someone who only holds a code. */
   name: string;
-  standing: LoyaltyStanding;
+  standing: ClientStanding;
   /** Their free hours, newest first. */
   rewards: Reward[];
 }
 
 export interface LoyaltyOverview {
-  /** Clients with a stamp or a free hour. */
+  /** Clients with a stamp or a free hour, or enrolled by hand; and how many of them are in the old program. */
   enrolled: number;
+  old: number;
   issued: number;
   redeemed: number;
   /** Available: issued, not used, not expired, not canceled. */
@@ -65,11 +66,12 @@ export async function loadLoyaltyPage(db: DbLike, viewer: AuthUser, now: Date): 
         or(isNull(bookings.importedFrom), notLike(bookings.importedFrom, `${ACUITY_HISTORY_SOURCE}:%`)),
       ),
     );
-  const adjustments = await db
-    .select({ email: loyaltyLedger.email, total: sql<number>`coalesce(sum(${loyaltyLedger.stamps}), 0)::int` })
+  const changes = await db
+    .select({ email: loyaltyLedger.email, stamps: loyaltyLedger.stamps, at: loyaltyLedger.createdAt })
     .from(loyaltyLedger)
-    .where(and(eq(loyaltyLedger.kind, "stamps"), since ? gte(loyaltyLedger.createdAt, since) : undefined))
-    .groupBy(loyaltyLedger.email);
+    .where(and(eq(loyaltyLedger.kind, "stamps"), since ? gte(loyaltyLedger.createdAt, since) : undefined));
+  const members = await db.select().from(loyaltyMembers);
+  const imported = await db.selectDistinct({ email: bookings.customerEmail }).from(bookings).where(isNotNull(bookings.importedFrom));
   const names = await queryRows<{ email: string; name: string }>(
     db,
     sql`select customer_email as email, (array_agg(customer_name order by created_at desc))[1] as name
@@ -80,27 +82,31 @@ export async function loadLoyaltyPage(db: DbLike, viewer: AuthUser, now: Date): 
   const nameOf = new Map(names.map((row) => [row.email, row.name]));
   const visitsOf = new Map<string, typeof visits>();
   for (const visit of visits) visitsOf.set(visit.email, [...(visitsOf.get(visit.email) ?? []), visit]);
-  const adjustmentOf = new Map(adjustments.map((row) => [row.email, row.total]));
+  const changesOf = new Map<string, typeof changes>();
+  for (const change of changes) changesOf.set(change.email, [...(changesOf.get(change.email) ?? []), change]);
+  const chosenOf = new Map(members.map((row) => [row.email, row]));
+  const before = new Set(imported.map((row) => row.email));
   const rewardsOf = new Map<string, Reward[]>();
   for (const reward of allRewards) if (reward.email) rewardsOf.set(reward.email, [...(rewardsOf.get(reward.email) ?? []), reward]);
 
-  const emails = new Set([...visitsOf.keys(), ...adjustmentOf.keys(), ...rewardsOf.keys()]);
+  const emails = new Set([...visitsOf.keys(), ...changesOf.keys(), ...chosenOf.keys(), ...rewardsOf.keys()]);
   const clients: LoyaltyClient[] = [];
   for (const email of emails) {
-    const standing = loyaltyStanding(
-      (visitsOf.get(email) ?? []).map((row) => ({
+    const standing = standingFrom(settings, {
+      visits: (visitsOf.get(email) ?? []).map((row) => ({
         bookingId: row.id,
         day: localDateOf(row.startAt),
         startAt: row.startAt.getTime(),
         usedFreeHour: row.codeKind === "free_hour",
         photography: row.photographerId !== null,
       })),
-      settings.loyaltyVisits,
-      adjustmentOf.get(email) ?? 0,
-    );
+      changes: changesOf.get(email) ?? [],
+      chosen: chosenOf.get(email) ?? null,
+      before: before.has(email),
+    });
     const rewards = rewardsOf.get(email) ?? [];
     // A client whose only visits were photography sessions, or whose stamps were all taken away, holds nothing.
-    if (standing.stamps === 0 && rewards.length === 0) continue;
+    if (standing.stamps === 0 && rewards.length === 0 && !chosenOf.has(email)) continue;
     clients.push({ email, name: nameOf.get(email) ?? "", standing, rewards });
   }
   clients.sort((a, b) => b.standing.stamps - a.standing.stamps || (a.name || a.email).localeCompare(b.name || b.email));
@@ -108,7 +114,8 @@ export async function loadLoyaltyPage(db: DbLike, viewer: AuthUser, now: Date): 
   const count = (status: RewardStatus) => allRewards.filter((reward) => reward.status === status).length;
   return {
     overview: {
-      enrolled: clients.length,
+      enrolled: clients.filter((client) => client.standing.program).length,
+      old: clients.filter((client) => client.standing.program === "old").length,
       issued: allRewards.length,
       redeemed: count("redeemed"),
       unused: count("available"),
