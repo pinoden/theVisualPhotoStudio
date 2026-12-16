@@ -638,6 +638,7 @@ export async function saveSettingsAction(formData: FormData): Promise<void> {
   }
   // Loyalty has a switch of its own: switching it on after it was off starts the stamps over (`switchLoyalty`).
   await switchLoyalty(db, formData.get("loyaltyEnabled") !== null, new Date());
+  if (!(await saveSetting(db, "loyaltyOldProgramBefore", text(formData, "loyaltyOldProgramBefore")))) rejected.push("The old program's date is not a date");
   await saveSetting(db, "memberWeekendDifference", formData.get("memberWeekendDifference") !== null);
   await saveSetting(db, "lateCancelKeepsCode", formData.get("lateCancelKeepsCode") !== null);
   await saveSetting(db, "weekdayCodeOnWeekdays", formData.get("weekdayCodeOnWeekdays") !== null);

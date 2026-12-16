@@ -71,6 +71,10 @@ async function Loyalty({ searchParams }: Pick<PageProps<"/admin/loyalty">, "sear
             <dd>{overview.enrolled}</dd>
           </div>
           <div>
+            <dt>Of them in the old program</dt>
+            <dd>{overview.old}</dd>
+          </div>
+          <div>
             <dt>Rewards issued</dt>
             <dd>{overview.issued}</dd>
           </div>
@@ -231,7 +235,8 @@ async function Loyalty({ searchParams }: Pick<PageProps<"/admin/loyalty">, "sear
                           <strong>{client.name || client.email}</strong>
                           {client.name && <span className="loyalty-email"> · {client.email}</span>}
                           <span className="loyalty-figures">
-                            {count(client.standing.stamps, "stamp")} · {client.standing.towardsNext} of {data.visitsPerReward} toward the next ·{" "}
+                            {count(client.standing.stamps, "stamp")} · {client.standing.program ? `${client.standing.towardsNext} of ${client.standing.towardsNext + client.standing.needed} toward the next` : "not enrolled"}{" "}
+                            {client.standing.program === "old" && "(old program) "}·{" "}
                             {count(client.rewards.length, "reward")} ({available} available, {redeemed} redeemed)
                           </span>
                         </summary>

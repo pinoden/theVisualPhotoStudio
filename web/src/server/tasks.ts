@@ -156,7 +156,7 @@ export async function queueReviewRequests(db: Db, now: Date, baseUrl: string): P
       if (settings.loyaltyEnabled) {
         const standing = await loyaltyStandingOf(tx, booking.email, settings);
         if (standing.towardsNext > 0 && standing.days.some((day) => day.bookingId === booking.id)) {
-          stampsLine = `Your visit earned a stamp: you're at ${standing.towardsNext} of ${settings.loyaltyVisits} stamps toward a free studio hour. Book your next visit at ${baseUrl.replace(/\/$/, "")}/book.`;
+          stampsLine = `Your visit earned a stamp: you're at ${standing.towardsNext} of ${standing.towardsNext + standing.needed} stamps toward a free studio hour. Book your next visit at ${baseUrl.replace(/\/$/, "")}/book.`;
         }
       }
       await queueEmail(tx, reviewRequestEmail({ ...booking, stampsLine }));

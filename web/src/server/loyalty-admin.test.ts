@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
-import { promoCodes, settings } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
+import { bookings, promoCodes, settings } from "@/db/schema";
 import { createManualCode, voidCode } from "./admin";
 import type { AuthUser } from "./auth";
 import { FREE_HOUR_MINUTES } from "./loyalty";
 import { filterClients, filterRewards, loadLoyaltyPage, type LoyaltyFilters } from "./loyalty-admin";
-import { adjustStamps } from "./rewards";
+import { adjustStamps, enrollClient } from "./rewards";
+import { loadSettings, saveSetting } from "./settings";
 import { completeVisits } from "./tasks";
 import { BASE_URL, createTestWorld, expectOk, NOW, type TestWorld } from "./testing";
 
@@ -47,7 +48,7 @@ describe("the Loyalty page", () => {
     await voidCode(world.db, made.id, NOW);
 
     const page = await loadLoyaltyPage(world.db, owner, evening(DAYS[4]));
-    expect(page?.overview).toEqual({ enrolled: 3, issued: 2, redeemed: 0, unused: 1, expired: 0, cancelled: 1 });
+    expect(page?.overview).toEqual({ enrolled: 3, old: 0, issued: 2, redeemed: 0, unused: 1, expired: 0, cancelled: 1 });
     expect(page?.clients.map((client) => [client.email, client.standing.stamps, client.rewards.length])).toEqual([
       [JANE, 5, 1],
       [BOB, 2, 0],
@@ -83,5 +84,35 @@ describe("the Loyalty page", () => {
     expect(filterRewards(page.rewards, { ...NONE, status: "redeemed" })).toHaveLength(0);
     expect(filterRewards(page.rewards, { ...NONE, from: DAYS[4], to: DAYS[4] })).toHaveLength(1);
     expect(filterRewards(page.rewards, { ...NONE, to: DAYS[3] })).toHaveLength(0);
+  });
+
+  it("leaves a client from before the website out until the studio enrolls them, and counts from then", async () => {
+    await visitOn(DAYS.slice(0, 2));
+    await world.db.update(bookings).set({ importedFrom: sql`'acuity:' || ${bookings.id}` }).where(eq(bookings.customerEmail, JANE));
+    expect((await loadLoyaltyPage(world.db, owner, evening(DAYS[1])))?.clients).toEqual([]);
+    const deps = { now: evening(DAYS[1]), baseUrl: BASE_URL };
+    expect(await adjustStamps(world.db, owner, { email: JANE, stamps: 1, reason: "From before" }, deps)).toMatchObject({ ok: false });
+
+    expectOk(await enrollClient(world.db, owner, { email: JANE, program: "old" }, deps));
+    const page = await loadLoyaltyPage(world.db, owner, deps.now);
+    expect(page?.overview).toMatchObject({ enrolled: 1, old: 1 });
+    expect(page?.clients[0].standing).toMatchObject({ program: "old", stamps: 0, needed: 5 });
+
+    // Four stamps from the old program, added by hand: the fifth visit on the new site earns the hour.
+    expect(expectOk(await adjustStamps(world.db, owner, { email: JANE, stamps: 4, reason: "Old program" }, deps)).sent).toBe(0);
+    expect(expectOk(await adjustStamps(world.db, owner, { email: JANE, stamps: 1, reason: "Fifth visit" }, deps)).sent).toBe(1);
+  });
+
+  it("saves the old program's cutoff date, empty included", async () => {
+    expect(await saveSetting(world.db, "loyaltyOldProgramBefore", "")).toBe(true);
+    expect(await saveSetting(world.db, "loyaltyOldProgramBefore", "2027-01-31")).toBe(true);
+    expect((await loadSettings(world.db)).loyaltyOldProgramBefore).toBe("2027-01-31");
+    expect(await saveSetting(world.db, "loyaltyOldProgramBefore", "soon")).toBe(false);
+  });
+
+  it("changes a client's program only for those who may correct loyalty", async () => {
+    const result = await enrollClient(world.db, attendant, { email: BOB, program: "new" }, { now: NOW, baseUrl: BASE_URL });
+    expect(result).toEqual({ ok: false, message: "You cannot change stamps." });
+    expect(await enrollClient(world.db, owner, { email: BOB, program: "gold" }, { now: NOW, baseUrl: BASE_URL })).toMatchObject({ ok: false });
   });
 });

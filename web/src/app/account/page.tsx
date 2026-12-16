@@ -105,10 +105,10 @@ async function Overview() {
           {upcoming.length > 1 && <p className="account-small">{count(upcoming.length, "upcoming appointment")} in all.</p>}
         </div>
 
-        {standing && (
+        {standing?.program && (
           <div className="admin-card account-card">
             <h3>My Loyalty Rewards</h3>
-            <StampCard standing={standing} perReward={settings.loyaltyVisits} />
+            <StampCard standing={standing} />
             <LoyaltyFacts standing={standing} glance={glance} />
             <p className="account-small">
               Every {count(settings.loyaltyVisits, "visit")}, on separate days, earn one free hour in any studio.

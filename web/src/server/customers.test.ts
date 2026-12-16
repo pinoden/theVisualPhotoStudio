@@ -106,7 +106,7 @@ describe("one customer's page", () => {
     expectOk(await adjustStamps(world.db, owner, { email: JANE, stamps: 2, reason: "Two visits before the site" }, { now: AFTER, baseUrl: BASE_URL }));
 
     const page = (await getCustomer(world.db, owner, " Jane@Example.com ", AFTER))!;
-    expect(page).toMatchObject({ email: JANE, name: "Jane Smith", phone: "407-555-0100", hasAccount: true, perReward: 5 });
+    expect(page).toMatchObject({ email: JANE, name: "Jane Smith", phone: "407-555-0100", hasAccount: true });
     expect(page.upcoming.map((booking) => booking.ref)).toEqual([upcoming.ref]);
     expect(page.past.map((booking) => booking.ref)).toEqual([moved.ref, visited.ref]);
     expect(page.standing).toMatchObject({ stamps: 3, adjustment: 2, towardsNext: 3, days: [{ day: NEAR }] });

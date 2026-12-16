@@ -827,6 +827,13 @@
       "when": 1797055486528,
       "tag": "0117_untaxed_extra_guests_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797375845275,
+      "tag": "0118_loyalty_members",
+      "breakpoints": true
     }
   ]
 }

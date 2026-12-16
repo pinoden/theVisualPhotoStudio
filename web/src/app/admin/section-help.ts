@@ -719,7 +719,7 @@ export const SECTION_HELP: Record<string, SectionHelp[]> = {
     {
       match: "Loyalty program",
       help: {
-        what: "The free hour regular clients earn: how many visits it takes, when it expires, and when a visit counts.",
+        what: "The free hour regular clients earn: how many visits it takes, when it expires, and when a visit counts. The site enrolls clients who are new to it; clients with appointments from before it are enrolled on their page.",
         where: "Client emails (stamps and free hours) and their account page (/account/rewards).",
         when: "From the next visit counted.",
         check: "Open a client under Customers to see their stamps.",

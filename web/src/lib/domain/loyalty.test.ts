@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loyaltyStanding, stampsNeededInWords, type LoyaltyVisit } from "./loyalty";
+import { loyaltyMembership, loyaltyStanding, stampsNeededInWords, type LoyaltyVisit } from "./loyalty";
 
 /** A visit at 10:00 on a day, or later that day with `hour`. */
 function visit(day: string, id = day, extra: Partial<LoyaltyVisit> = {}, hour = 10): LoyaltyVisit {
@@ -16,6 +16,7 @@ describe("one free hour for five visits", () => {
       adjustment: 0,
       stamps: 5,
       earned: 1,
+      firstAt: 5,
       towardsNext: 0,
       needed: 5, // the count starts again
       milestones: ["2026-11-16"], // the booking whose day completed the five
@@ -70,9 +71,9 @@ describe("one free hour for five visits", () => {
 
   it("follows the owner's number of visits, and earns nothing for a number that makes no sense", () => {
     expect(loyaltyStanding(FIVE.map((day) => visit(day)), 2)).toMatchObject({ earned: 2, towardsNext: 1 });
-    const nothing = { days: [], adjustment: 0, stamps: 0, earned: 0, towardsNext: 0, milestones: [] };
+    const nothing = { days: [], adjustment: 0, stamps: 0, earned: 0, firstAt: 0, towardsNext: 0, milestones: [] };
     expect(loyaltyStanding(FIVE.map((day) => visit(day)), 0)).toEqual({ ...nothing, needed: 0 });
-    expect(loyaltyStanding([], 5)).toEqual({ ...nothing, needed: 5 });
+    expect(loyaltyStanding([], 5)).toEqual({ ...nothing, firstAt: 5, needed: 5 });
   });
 });
 
@@ -114,6 +115,7 @@ describe("stamps an administrator adds or takes away", () => {
       adjustment: 2,
       stamps: 5,
       earned: 1,
+      firstAt: 5,
       towardsNext: 0,
       needed: 5,
       milestones: ["2026-11-09"], // the third visit completed it: the two added stamps count as if they came first
@@ -151,5 +153,37 @@ describe("the words under the row of circles", () => {
     expect(stampsNeededInWords(1)).toBe("one more stamp");
     expect(stampsNeededInWords(5)).toBe("five more stamps");
     expect(stampsNeededInWords(12)).toBe("12 more stamps");
+  });
+});
+
+describe("the old program and who is enrolled (the owners, 2026-12-08)", () => {
+  it("gives the old program's reward at the fifth visit, then goes on in the new one", () => {
+    const visits = Array.from({ length: 11 }, (_, index) => visit(`2026-11-${String(index + 10).padStart(2, "0")}`));
+    const standing = (count: number) => loyaltyStanding(visits.slice(0, count), 6, 0, 5);
+    expect(standing(4)).toMatchObject({ earned: 0, towardsNext: 4, needed: 1 });
+    expect(standing(5)).toMatchObject({ earned: 1, towardsNext: 0, needed: 6, milestones: ["2026-11-14"] });
+    expect(standing(11)).toMatchObject({ earned: 2, towardsNext: 0, milestones: ["2026-11-14", "2026-11-20"] });
+  });
+
+  const since = new Date("2026-12-01T12:00:00Z");
+
+  it("enrolls a client new to the website, and not one with an appointment from before it", () => {
+    const nobody = { chosen: null, firstStampDay: null, cutoff: null };
+    expect(loyaltyMembership({ ...nobody, before: false })).toEqual({ program: "new", countFrom: null });
+    expect(loyaltyMembership({ ...nobody, before: true })).toBeNull();
+  });
+
+  it("counts a client from before the website from the day the studio enrolled them", () => {
+    const input = { chosen: { program: "new" as const, since }, before: true, firstStampDay: null, cutoff: null };
+    expect(loyaltyMembership(input)).toEqual({ program: "new", countFrom: since });
+    expect(loyaltyMembership({ ...input, before: false })).toEqual({ program: "new", countFrom: null });
+  });
+
+  it("puts a stamp from before the cutoff date in the old program, unless the studio chose", () => {
+    const input = { chosen: null, before: false, firstStampDay: "2026-11-30", cutoff: "2026-12-01" };
+    expect(loyaltyMembership(input)).toMatchObject({ program: "old" });
+    expect(loyaltyMembership({ ...input, firstStampDay: "2026-12-01" })).toMatchObject({ program: "new" });
+    expect(loyaltyMembership({ ...input, cutoff: null })).toMatchObject({ program: "new" });
+    expect(loyaltyMembership({ ...input, chosen: { program: "new", since } })).toMatchObject({ program: "new" });
   });
 });

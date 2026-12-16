@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { bookings, loyaltyLedger, promoCodes } from "@/db/schema";
+import { bookings, loyaltyLedger, loyaltyMembers, promoCodes } from "@/db/schema";
 import type { Db, DbLike } from "@/db/client";
 import { can } from "@/lib/abilities";
 import type { LoyaltyStanding } from "@/lib/domain/loyalty";
@@ -161,6 +161,35 @@ export type AdjustStampsResult =
   | { ok: true; standing: LoyaltyStanding; /** Free hours this change earned, sent to the customer at once. */ sent: number }
   | { ok: false; message: string };
 
+/**
+ * Enroll a client by hand, or set which program they are in (the owners, 2026-12-08: at any time). A free hour they
+ * have earned by it goes out at once.
+ */
+export async function enrollClient(
+  db: Db,
+  viewer: AuthUser,
+  input: { email: string; program: string },
+  deps: { now: Date; baseUrl: string },
+): Promise<{ ok: true; program: "new" | "old"; sent: number } | { ok: false; message: string }> {
+  const settings = await loadSettings(db);
+  if (!can(viewer, "correctLoyalty", settings)) return { ok: false, message: "You cannot change stamps." };
+  if (!settings.loyaltyEnabled) return { ok: false, message: LOYALTY_OFF };
+  const email = normalizeEmail(input.email);
+  if (!email) return { ok: false, message: "That is not a valid email address." };
+  const program = input.program;
+  if (program !== "new" && program !== "old") return { ok: false, message: "Choose the program." };
+  return db.transaction(async (tx) => {
+    // A change of program keeps the day they were enrolled, which their visits count from.
+    await tx
+      .insert(loyaltyMembers)
+      .values({ email, program, since: deps.now, actor: viewer.email })
+      .onConflictDoUpdate({ target: loyaltyMembers.email, set: { program, actor: viewer.email } });
+    const [latest] = await tx.select({ name: bookings.customerName }).from(bookings).where(eq(bookings.customerEmail, email)).orderBy(desc(bookings.createdAt)).limit(1);
+    const sent = await sendEarnedFreeHours(tx, { email, name: latest?.name ?? "there" }, { now: deps.now, baseUrl: deps.baseUrl, settings });
+    return { ok: true as const, program, sent };
+  });
+}
+
 export const LOYALTY_OFF =
   "Loyalty is turned off in Settings, so stamps can't be changed. Turning it on starts everyone's stamps over; change them after that.";
 
@@ -191,6 +220,7 @@ export async function adjustStamps(
 
   return db.transaction(async (tx): Promise<AdjustStampsResult> => {
     const before = await loyaltyStandingOf(tx, email, settings);
+    if (!before.program) return { ok: false, message: "This client is not in the loyalty program. Enroll them first." };
     // Stamps cannot go below nothing: taking away more than there are would leave a hidden debt
     // that silently swallowed the customer's next visits.
     if (before.stamps + input.stamps < 0) {

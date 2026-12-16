@@ -2145,6 +2145,8 @@ test("the owner cancels a booking with a full refund and blocks a morning", asyn
   await page.getByRole("button", { name: "1 hr", exact: true }).click();
   await byLabel(page, "Date").fill(closed[1]);
   await expect(page.getByRole("button", { name: `${longDateLabel(closed[1])}, not available` })).toBeDisabled();
+  // The day after may be in the next month: the calendar is taken there.
+  await byLabel(page, "Date").fill(addDays(closed[2], 1));
   await expect(page.getByRole("button", { name: `${longDateLabel(addDays(closed[2], 1))}` })).toBeEnabled();
   // The closure is removed again: later tests book in those weeks.
   await page.goto("/admin/availability");

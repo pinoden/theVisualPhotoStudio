@@ -65,10 +65,10 @@ async function Rewards() {
 
   return (
     <AccountFrame user={user} active="/account/rewards">
-      {standing && (
+      {standing?.program && (
         <div className="admin-card">
           <h3>My Loyalty Rewards</h3>
-          <StampCard standing={standing} perReward={perReward} />
+          <StampCard standing={standing} />
           <p>
             You collect one stamp for each day you visit, and {count(perReward, "stamp")} earn a free studio hour. We
             email you the code, and it appears below. Two bookings on one day are one stamp. A visit made with a free
