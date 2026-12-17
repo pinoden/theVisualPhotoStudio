@@ -54,11 +54,26 @@ export function withVerifiedSsl(url: string): string {
   return url.replace(mode, "$1sslmode=verify-full");
 }
 
-/** The PostgreSQL server named by `url`, opened as it is: no migrations, no checks. For scripts. */
-export async function openPostgres(url: string): Promise<{ db: Db; close: () => Promise<void> }> {
+/**
+ * The PostgreSQL server named by `url`, opened as it is: no migrations, no checks. For scripts, and for the site's
+ * own requests with `forRequests`.
+ *
+ * The pool's settings (the architecture review of 2026-12-17): a connection that cannot be made in 10 seconds is an
+ * error, where it waited for ever and held every request of that server behind it; an idle one is closed after 5
+ * seconds; and a connection the database drops while idle is logged, not thrown. On Vercel, the site's pool is
+ * attached to the request (`attachDatabasePool`): its host freezes a function between requests, and a connection left
+ * open then can be found dead by the next request. The helper keeps the function alive until its idle connections are
+ * closed, and does nothing anywhere else (it checks Vercel's own variables), nor while the site is built.
+ */
+export async function openPostgres(url: string, options: { forRequests?: boolean } = {}): Promise<{ db: Db; close: () => Promise<void> }> {
   const { Pool } = await import("pg");
   const { drizzle } = await import("drizzle-orm/node-postgres");
-  const pool = new Pool({ connectionString: withVerifiedSsl(url) });
+  const pool = new Pool({ connectionString: withVerifiedSsl(url), max: 10, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 5_000 });
+  pool.on("error", (error) => console.error("A database connection that was not in use failed:", error.message));
+  if (options.forRequests && process.env.NEXT_PHASE !== "phase-production-build") {
+    const { attachDatabasePool } = await import("@vercel/functions");
+    attachDatabasePool(pool);
+  }
   const db = drizzle(pool, { schema });
   return { db: db as unknown as Db, close: () => pool.end() };
 }
@@ -137,7 +152,7 @@ async function openAppDb(): Promise<Db> {
     const [{ assertOneKindOfMoney }, { resolvePayments }] = await Promise.all([import("../server/test-mode"), import("../server/payments")]);
     await assertOneKindOfMoney(db, resolvePayments().provider?.name ?? null);
   };
-  if (url) return readyOrClosed(await openPostgres(url), oneKindOfMoney);
+  if (url) return readyOrClosed(await openPostgres(url, { forRequests: true }), oneKindOfMoney);
   const { seed } = await import("./seed");
   // The pages the website was built with, into a database that never had them (src/server/pages.ts).
   const { ensureBuiltInPages } = await import("../server/pages");

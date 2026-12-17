@@ -27,7 +27,9 @@ export async function GET(request: NextRequest) {
   const db = await getDb();
   const deps = await taskDeps();
   const summary = await runScheduledTasks(db, deps);
-  // Recorded after the work, so that a run that fails part-way is not counted as the scheduler being well.
-  await recordSchedulerRun(db, deps.now);
-  return Response.json({ ok: true, ...summary }, { headers: { "Cache-Control": "no-store" } });
+  // A job that failed lets the others run (`failedJobs`), but the run is not counted as the scheduler being well, and
+  // answers 500 so that the host's log of the scheduled runs shows it.
+  const ok = summary.failedJobs.length === 0;
+  if (ok) await recordSchedulerRun(db, deps.now);
+  return Response.json({ ok, ...summary }, { status: ok ? 200 : 500, headers: { "Cache-Control": "no-store" } });
 }

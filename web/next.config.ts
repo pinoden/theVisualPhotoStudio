@@ -34,6 +34,16 @@ const nextConfig: NextConfig = {
     ];
   },
   cacheComponents: true,
+  cacheLife: {
+    // The public pages' data (src/server/cached.ts): Next's `minutes`, kept 30 days instead of one hour. A save in the
+    // admin expires it at once (`updateTag`); the clock is for what changes by the date (a sale, the announcement's
+    // dates, a collection's days), a change written outside the admin, and a page drawn in the instant of a save
+    // ("Conventions and gotchas" in ProjectLibrary.md). `revalidate`: while people visit, it is worked out again in
+    // the background at most every minute. `expire`: past it, the next visitor waits for the page to be drawn. At one
+    // hour that was the first visitor after any quiet hour, who waited for a cold server and the database: most
+    // visits to a small studio's site. Now such a visitor is served the cached page at once while it is drawn anew.
+    site: { stale: 300, revalidate: 60, expire: 60 * 60 * 24 * 30 },
+  },
   partialPrefetching: true,
   // Database drivers load native/WASM files at runtime and must not be bundled.
   serverExternalPackages: ["@electric-sql/pglite", "pg"],

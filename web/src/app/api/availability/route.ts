@@ -18,11 +18,11 @@ export async function GET(request: NextRequest) {
   const date = request.nextUrl.searchParams.get("date") ?? "";
   const now = new Date();
   const db = await getDb();
-  await releaseExpiredHolds(db, now);
-  const catalog = await loadCatalog(db);
   const service = request.nextUrl.searchParams.get("service");
   const withPhotographer = request.nextUrl.searchParams.get("photography") === "1" ? (isService(service) ? service : "photography") : false;
-  const moved = request.nextUrl.searchParams.get("code") ? await bookingMovedBy(db, request.nextUrl.searchParams.get("code")) : null;
+  const code = request.nextUrl.searchParams.get("code");
+  // At once: only the read of taken time below must wait for the release of unpaid holds.
+  const [catalog, moved] = await Promise.all([loadCatalog(db), code ? bookingMovedBy(db, code) : null, releaseExpiredHolds(db, now)]);
   const day = await loadDayAvailability(db, catalog, date, now, { withPhotographer, excludeBookingId: moved ?? undefined });
   return Response.json(day, { headers: { "Cache-Control": "no-store" } });
 }

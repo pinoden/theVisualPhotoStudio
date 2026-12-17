@@ -21,7 +21,9 @@ export async function GET(_request: Request, context: RouteContext<"/media/[id]/
     headers: {
       "Content-Type": file.contentType,
       "Content-Length": String(file.bytes.byteLength),
-      "Cache-Control": current ? "public, max-age=31536000, immutable" : "public, max-age=60",
+      // `s-maxage` lets the host's network keep it too (Vercel's keeps a function's answer only with it), so a picture
+      // is read from storage once, not once for each visitor. Browsers read `max-age`.
+      "Cache-Control": current ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=60",
       // Only ever shown as a picture: a browser must not guess another kind of file into it.
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",

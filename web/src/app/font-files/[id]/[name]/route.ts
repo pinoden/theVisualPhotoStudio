@@ -14,7 +14,8 @@ export async function GET(_request: Request, context: RouteContext<"/font-files/
     headers: {
       "Content-Type": file.contentType,
       "Content-Length": String(file.bytes.byteLength),
-      "Cache-Control": "public, max-age=31536000, immutable",
+      // `s-maxage`: the host's network keeps it too, as a picture of the library (src/app/media).
+      "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     },
   });

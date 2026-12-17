@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { PageBlocks } from "@/components/site/PageBlocks";
+import { getDb } from "@/db/client";
 import { getRedirect } from "@/server/cached";
+import { publishedSlugs } from "@/server/pages";
 import { shareMetadata, siteFrame, sitePage } from "@/server/site";
 
 /**
@@ -18,13 +20,21 @@ import { shareMetadata, siteFrame, sitePage } from "@/server/site";
  *
  * With Cache Components a dynamic route needs at least one sample address to
  * be checked when the site is built. This one can never be a page (an
- * address has no underscores), so it checks the "not found" path. Other
- * addresses are rendered when first asked for, before any of the page is
- * sent, which is what lets a redirect and "not found" answer with their own
- * status codes.
+ * address has no underscores), so it checks the "not found" path. The pages
+ * published when the site is built are drawn then too, so that the first
+ * visitor of each after a deploy is not the one who waits for it (the review
+ * of 2026-12-17). Other addresses are rendered when first asked for, before
+ * any of the page is sent, which is what lets a redirect and "not found"
+ * answer with their own status codes.
  */
 export async function generateStaticParams() {
-  return [{ slug: ["__sample__"] }];
+  const sample = { slug: ["__sample__"] };
+  // Only while the site is built. The development server asks for these in a process of its own, which cannot open
+  // the embedded database the server itself holds open (the browser tests' run of 2026-12-17): it draws every page
+  // when asked for anyway.
+  if (process.env.NEXT_PHASE !== "phase-production-build") return [sample];
+  const published = (await publishedSlugs(await getDb())).filter((slug) => slug !== "");
+  return [sample, ...published.map((slug) => ({ slug: slug.split("/") }))];
 }
 
 /**

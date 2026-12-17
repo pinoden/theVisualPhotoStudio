@@ -784,6 +784,10 @@ export const bookings = pgTable(
     uniqueIndex("bookings_imported_from").on(t.importedFrom).where(sql`${t.importedFrom} is not null`),
     // The scheduled task's look at the requests that wait (`finishWaitingEnds`).
     index("bookings_end_requested_idx").on(t.endRequestedAt).where(sql`${t.endRequestedAt} is not null`),
+    // Unpaid holds whose time ran out (`releaseExpiredHolds`), looked for before every availability read and booking.
+    index("bookings_pending_hold_idx").on(t.holdExpiresAt).where(sql`${t.status} = 'pending_payment'`),
+    // The bookings that used a code: a client's rewards, a code's uses and its balance.
+    index("bookings_promo_code_idx").on(t.promoCodeId).where(sql`${t.promoCodeId} is not null`),
     check("bookings_tax", sql`${t.taxCents} >= 0 and ${t.taxBasisPoints} >= 0 and ${t.taxBasisPoints} <= 2000`),
     check("bookings_money_kind", sql`${t.moneyKind} in ('test', 'live')`),
     check("bookings_end_request", sql`(${t.endRequest} is null) = (${t.endRequestedAt} is null)`),
@@ -893,7 +897,12 @@ export const studioHolds = pgTable(
     /** Price of this studio within the booking. */
     priceCents: integer("price_cents").notNull().default(0),
   },
-  (t) => [index("studio_holds_booking_idx").on(t.bookingId)],
+  (t) => [
+    index("studio_holds_booking_idx").on(t.bookingId),
+    // The taken time of a span of days (availability, the month calendar, the admin's calendar). The no-overlap
+    // constraint's own index covers only holds that may not overlap, so those reads could not use it.
+    index("studio_holds_active_occupied_idx").using("gist", t.occupied).where(sql`${t.active}`),
+  ],
 );
 
 /**
@@ -925,7 +934,11 @@ export const photographerHolds = pgTable(
     /** Why the time is blocked, when it is. */
     note: text("note").notNull().default(""),
   },
-  (t) => [index("photographer_holds_booking_idx").on(t.bookingId)],
+  (t) => [
+    index("photographer_holds_booking_idx").on(t.bookingId),
+    // A person's taken time over a span of days, as for the studios.
+    index("photographer_holds_active_idx").using("gist", t.photographerId, t.occupied).where(sql`${t.active}`),
+  ],
 );
 
 export const bookingAddons = pgTable(
@@ -1113,7 +1126,12 @@ export const emailOutbox = pgTable(
   /** When the service said it bounced or was marked as spam: `error` says which. */
   failedAt: ts("failed_at"),
   },
-  (t) => [index("email_outbox_booking_ref_idx").on(t.bookingRef), index("email_outbox_provider_id_idx").on(t.providerId)],
+  (t) => [
+    index("email_outbox_booking_ref_idx").on(t.bookingRef),
+    index("email_outbox_provider_id_idx").on(t.providerId),
+    // The mail still to send (`deliverPendingEmails`), after every change that queues one: the table keeps years of it.
+    index("email_outbox_unsent_idx").on(t.createdAt).where(sql`${t.sentAt} is null`),
+  ],
 );
 
 // ── Memberships ──────────────────────────────────────────────────────────────

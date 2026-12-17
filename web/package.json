@@ -27,6 +27,7 @@
     "@cantoo/pdf-lib": "^2.11.1",
     "@electric-sql/pglite": "^0.6.1",
     "@puckeditor/core": "0.24.2",
+    "@vercel/functions": "4.0.3",
     "drizzle-orm": "^0.45.4",
     "luxon": "^3.7.2",
     "next": "16.4.6",

@@ -31,6 +31,11 @@ export interface TaskDeps extends ManageDeps {
 }
 
 export interface TaskSummary {
+  /**
+   * The jobs that failed, by name, each logged with its error. The others still ran: one job's error (an outside
+   * service down, a row it cannot read) no longer keeps every job after it, the emails among them, from running.
+   */
+  failedJobs: string[];
   holdsReleased: number;
   /**
    * Payments whose result was never recorded (the server stopped while a card was being reserved), closed.
@@ -283,26 +288,43 @@ async function flagInterruptedPayments(db: Db): Promise<number> {
 }
 
 export async function runScheduledTasks(db: Db, deps: TaskDeps): Promise<TaskSummary> {
-  const holdsReleased = await releaseExpiredHolds(db, deps.now);
-  const paymentsFlagged = await flagInterruptedPayments(db);
-  const reservations = await settleReservedPayments(db, deps);
-  const visits = await completeVisits(db, deps.now, deps.baseUrl);
-  const reviewRequestsQueued = await queueReviewRequests(db, deps.now, deps.baseUrl);
-  const remindersQueued = await queueReminders(db, deps.now);
-  const refundRuns = await retryOpenRefunds(db, deps);
-  const settling = await checkUnsettledRefunds(db, deps);
-  const links = await checkOpenPayLinks(db, deps);
+  const failedJobs: string[] = [];
+  /** One job, in the order below. An error is logged and named in `failedJobs`, and the jobs after it still run. */
+  const job = async <T>(name: string, run: () => Promise<T>, otherwise: T): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      failedJobs.push(name);
+      console.error(`The scheduled job "${name}" failed:`, error);
+      return otherwise;
+    }
+  };
+  const holdsReleased = await job("release expired holds", () => releaseExpiredHolds(db, deps.now), 0);
+  const paymentsFlagged = await job("flag interrupted payments", () => flagInterruptedPayments(db), 0);
+  const reservations = await job("take reserved payments", () => settleReservedPayments(db, deps), { taken: 0, released: 0 });
+  const visits = await job("complete visits", () => completeVisits(db, deps.now, deps.baseUrl), { completed: 0, codes: 0 });
+  const reviewRequestsQueued = await job("queue review requests", () => queueReviewRequests(db, deps.now, deps.baseUrl), 0);
+  const remindersQueued = await job("queue reminders", () => queueReminders(db, deps.now), 0);
+  const refundRuns = await job("retry refunds", () => retryOpenRefunds(db, deps), { succeeded: 0, failed: 0 });
+  const settling = await job("check pending refunds", () => checkUnsettledRefunds(db, deps), { settled: 0, rejected: 0 });
+  const links = await job("check payment links", () => checkOpenPayLinks(db, deps), { paid: 0, closed: 0 });
   // After the links: one just found paid is counted in what the client asked for.
-  const waitingEndsFinished = await finishWaitingEnds(db, deps);
-  const billing = await runMembershipBilling(db, deps);
+  const waitingEndsFinished = await job("finish waiting cancellations", () => finishWaitingEnds(db, deps), 0);
+  const billing = await job("bill memberships", () => runMembershipBilling(db, deps), { monthsPaid: 0, problems: 0, carriedOn: 0 });
   // Before the emails go out, so that a time freed today reaches the waitlist in this run.
-  const waitlistEmailed = await noticeWaitlist(db, await loadCatalog(db), { now: deps.now, baseUrl: deps.baseUrl });
-  const mail = await deliverPendingEmails(db, deps.email, deps.now);
-  const pagesRemoved = await emptyOldTrash(db, deps.now);
-  await pruneRateLimits(db, deps.now);
-  const old = await deleteOldRecords(db, deps.now, (await loadSettings(db)).retentionYears);
-  const videoUploadsDropped = await dropUnfinishedVideos(db, deps.now);
+  const waitlistEmailed = await job("email the waitlist", async () => noticeWaitlist(db, await loadCatalog(db), { now: deps.now, baseUrl: deps.baseUrl }), 0);
+  const mail = await job("deliver emails", () => deliverPendingEmails(db, deps.email, deps.now), { sent: 0, failed: 0 });
+  const pagesRemoved = await job("empty the pages' trash", () => emptyOldTrash(db, deps.now), 0);
+  await job("prune rate limits", () => pruneRateLimits(db, deps.now), 0);
+  const old = await job("delete old records", async () => deleteOldRecords(db, deps.now, (await loadSettings(db)).retentionYears), {
+    emails: 0,
+    loginCodes: 0,
+    sessions: 0,
+    customerViews: 0,
+  });
+  const videoUploadsDropped = await job("drop unfinished videos", () => dropUnfinishedVideos(db, deps.now), 0);
   return {
+    failedJobs,
     holdsReleased,
     paymentsFlagged,
     reservationsTaken: reservations.taken,
