@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { customerViews, emailOutbox, loginCodes, sessions, users } from "@/db/schema";
 import { deleteOldRecords, retentionCutoff } from "./retention";
 import { saveSetting } from "./settings";
@@ -53,5 +53,24 @@ describe("records kept for the owners' retention period (the owner's answer of 2
     expect((await run()).oldRecordsDeleted).toBe(4);
     expect(await left()).toEqual({ emails: [], codes: [], sessions: [], views: [] });
     expect(await saveSetting(world.db, "retentionYears", 0)).toBe(false);
+  });
+
+  it("is still done when a job before it fails: that job is named, and the run goes on (the review of 2026-12-17)", async () => {
+    await recordsOf("six", yearsBefore(6, -1));
+    // An email waiting to be sent, and an email service that throws when asked: the delivery job fails.
+    await world.db.insert(emailOutbox).values({ toEmail: "waiting@example.test", subject: "Waiting", body: "…", kind: "test" });
+    const broken = {
+      name: "broken",
+      send: async () => {
+        throw new Error("the email service is down");
+      },
+    };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const summary = await runScheduledTasks(world.db, { ...world.manageDeps({ now: NOW }), email: broken });
+    expect(logged).toHaveBeenCalledWith('The scheduled job "deliver emails" failed:', expect.any(Error));
+    logged.mockRestore();
+    expect(summary.failedJobs).toEqual(["deliver emails"]);
+    expect(summary.oldRecordsDeleted).toBe(4);
+    expect((await left()).codes).toEqual([]);
   });
 });

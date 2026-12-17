@@ -21,7 +21,10 @@ import { shareMetadata, siteFrame, sitePage } from "@/server/site";
  * address has no underscores), so it checks the "not found" path. Other
  * addresses are rendered when first asked for, before any of the page is
  * sent, which is what lets a redirect and "not found" answer with their own
- * status codes.
+ * status codes. Do not list the published pages here to draw them at build
+ * time: tried on 2026-12-17, a page drawn so broke in the browser after the
+ * owners changed the menu (React error #412, "Connection closed", in WebKit
+ * against a production build).
  */
 export async function generateStaticParams() {
   return [{ slug: ["__sample__"] }];

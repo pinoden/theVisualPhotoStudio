@@ -116,16 +116,17 @@ export const OTHER_MONEY_LINK: Record<MoneyKind, string> = {
 
 /** Whether the database holds bookings of this kind of money, or card payments, links or memberships of its processors. */
 async function holdsMoney(db: DbLike, kind: MoneyKind): Promise<boolean> {
-  const [booking] = await db.select({ id: bookings.id }).from(bookings).where(eq(bookings.moneyKind, kind)).limit(1);
-  if (booking) return true;
   const processors: string[] = kind === "test" ? [...TEST_PROCESSORS] : [LIVE_PROCESSOR];
-  const [payment] = await db.select({ id: payments.id }).from(payments).where(inArray(payments.provider, processors)).limit(1);
-  if (payment) return true;
-  const [link] = await db.select({ id: paymentLinks.id }).from(paymentLinks).where(inArray(paymentLinks.provider, processors)).limit(1);
-  if (link) return true;
-  // A membership is money too: its months, and the minutes they put on its code (follow-up 3).
-  const [member] = await db.select({ id: memberships.id }).from(memberships).where(inArray(memberships.provider, processors)).limit(1);
-  return member !== undefined;
+  // The four at once: this runs each time a server opens the database, which on a serverless host is each cold start,
+  // and almost always finds nothing, so each of them reads its whole table (the review of 2026-12-17).
+  const found = await together(db, [
+    () => db.select({ id: bookings.id }).from(bookings).where(eq(bookings.moneyKind, kind)).limit(1),
+    () => db.select({ id: payments.id }).from(payments).where(inArray(payments.provider, processors)).limit(1),
+    () => db.select({ id: paymentLinks.id }).from(paymentLinks).where(inArray(paymentLinks.provider, processors)).limit(1),
+    // A membership is money too: its months, and the minutes they put on its code (follow-up 3).
+    () => db.select({ id: memberships.id }).from(memberships).where(inArray(memberships.provider, processors)).limit(1),
+  ]);
+  return found.some((rows) => rows.length > 0);
 }
 
 export const LIVE_ON_TEST =

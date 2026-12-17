@@ -12,6 +12,11 @@ import { loadBookingWelcome } from "./settings";
 import { localDateOf } from "./tz";
 import { DESIGN_DOC, FRAME_DOC, loadPublished } from "./website";
 
+/*
+ * Every cache here lives by the profile `site` (next.config.ts): its data is worked out again in the background at
+ * most every minute while people visit, and a page is served from the cache for up to 30 days without a visit before
+ * a visitor has to wait for it to be drawn. A save in the admin expires its tag at once (`updateTag`).
+ */
 export const CATALOG_TAG = "catalog";
 /** Everything published under Admin, Website. Publishing calls `updateTag(WEBSITE_TAG)`. */
 export const WEBSITE_TAG = "website";
@@ -24,7 +29,7 @@ export const WEBSITE_TAG = "website";
 export async function getCatalog(): Promise<Catalog> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("minutes");
+  cacheLife("site");
   const db = await getDb();
   // Worked out again every few minutes, so a sale begins and ends on the pages by itself.
   return salesAround(await loadCatalog(db), localDateOf(new Date()));
@@ -34,7 +39,7 @@ export async function getCatalog(): Promise<Catalog> {
 export async function getBookingWelcome(): Promise<string> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("minutes");
+  cacheLife("site");
   return loadBookingWelcome(await getDb());
 }
 
@@ -48,7 +53,7 @@ export interface ShownDesign {
 export async function getPublishedDesign(): Promise<ShownDesign> {
   "use cache";
   cacheTag(WEBSITE_TAG);
-  cacheLife("minutes");
+  cacheLife("site");
   const db = await getDb();
   return { design: await loadPublished(db, DESIGN_DOC), fonts: await loadCustomFonts(db) };
 }
@@ -85,7 +90,7 @@ export async function shownFrame(db: DbLike, frame: SiteFrame): Promise<ShownFra
 export async function getPublishedFrame(): Promise<ShownFrame> {
   "use cache";
   cacheTag(WEBSITE_TAG);
-  cacheLife("minutes");
+  cacheLife("site");
   const db = await getDb();
   return shownFrame(db, await loadPublished(db, FRAME_DOC));
 }
@@ -97,7 +102,7 @@ export async function getPublishedFrame(): Promise<ShownFrame> {
 export async function getPublishedPage(slug: string): Promise<ShownPage | null> {
   "use cache";
   cacheTag(WEBSITE_TAG, CATALOG_TAG);
-  cacheLife("minutes");
+  cacheLife("site");
   return loadPublishedPage(await getDb(), slug, new Date());
 }
 
@@ -109,7 +114,7 @@ export async function getPublishedPage(slug: string): Promise<ShownPage | null> 
 export async function getCheckoutPolicies(): Promise<{ page: ShownPage; version: PoliciesVersion } | null> {
   "use cache";
   cacheTag(WEBSITE_TAG, CATALOG_TAG);
-  cacheLife("minutes");
+  cacheLife("site");
   const db = await getDb();
   const version = await currentPolicies(db);
   const page = version ? await loadPublishedPage(db, version.slug, new Date()) : null;
@@ -120,6 +125,6 @@ export async function getCheckoutPolicies(): Promise<{ page: ShownPage; version:
 export async function getRedirect(path: string): Promise<string | null> {
   "use cache";
   cacheTag(WEBSITE_TAG);
-  cacheLife("minutes");
+  cacheLife("site");
   return findRedirect(await getDb(), path);
 }

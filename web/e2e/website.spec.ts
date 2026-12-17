@@ -376,7 +376,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   const stored = await guest.request.get(address);
   expect(stored.status()).toBe(200);
   expect(stored.headers()["content-type"]).toBe("image/jpeg");
-  expect(stored.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  expect(stored.headers()["cache-control"]).toBe("public, max-age=31536000, s-maxage=31536000, immutable");
   expect((await guest.request.get(address.replace("/1/", "/9/"))).headers()["cache-control"]).toBe("public, max-age=60");
   expect((await guest.request.get("/media/00000000-0000-4000-8000-000000000000/1/none.jpg")).status()).toBe(404);
   const uninvited = await guest.request.post("/admin/website/media/upload", { multipart: { file: await pictureFile("x.jpg", 10, 10, "#000000") } });

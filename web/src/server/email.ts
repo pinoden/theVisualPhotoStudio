@@ -146,6 +146,9 @@ export function resendTransport(config: { apiKey: string; from: string }): Email
       try {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
+          // An answer that never comes would hold the request, or the scheduled run, that is delivering: it counts as
+          // a failed attempt, tried again later (the review of 2026-12-17).
+          signal: AbortSignal.timeout(15_000),
           headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             from: config.from,

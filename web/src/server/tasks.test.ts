@@ -164,6 +164,7 @@ describe("the scheduled run", () => {
     const booked = expectOk(await world.book());
     const summary = await runScheduledTasks(world.db, { ...world.manageDeps({ now: hoursAfter(VISIT_END, 2) }), email });
     expect(summary).toEqual({
+      failedJobs: [],
       holdsReleased: 0,
       paymentsFlagged: 0,
       reservationsTaken: 0,

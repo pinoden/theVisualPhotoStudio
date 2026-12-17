@@ -18,6 +18,14 @@ import { clockChangeOn, dayBoundsUtc, localDateOf, localMinuteOn, localMinuteOnF
  * booking attempt, so no scheduler is needed.
  */
 export async function releaseExpiredHolds(db: DbLike, now: Date): Promise<number> {
+  // Almost always nothing is due: one read of an index (`bookings_pending_hold_idx`) says so, and spares every
+  // availability read a write transaction. What is found is released under the transaction below, as before.
+  const due = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(and(eq(bookings.status, "pending_payment"), lt(bookings.holdExpiresAt, now)))
+    .limit(1);
+  if (due.length === 0) return 0;
   return db.transaction(async (tx) => {
     const expired = await tx
       .update(bookings)

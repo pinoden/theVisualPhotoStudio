@@ -16,8 +16,9 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const now = new Date();
   const db = await getDb();
-  await releaseExpiredHolds(db, now);
-  const catalog = await loadCatalog(db);
+  const code = params.get("code");
+  // At once: only the read of taken time in `loadMonthFits` must wait for the release of unpaid holds.
+  const [catalog, moved] = await Promise.all([loadCatalog(db), code ? bookingMovedBy(db, code) : null, releaseExpiredHolds(db, now)]);
   const result = await loadMonthFits(
     db,
     catalog,
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
       photography: params.get("photography") === "1",
       anyStudio: params.get("any") === "1",
       service: isService(params.get("service")) ? (params.get("service") as Service) : "photography",
-      excludeBookingId: params.get("code") ? await bookingMovedBy(db, params.get("code")) : null,
+      excludeBookingId: moved,
     },
     now,
   );

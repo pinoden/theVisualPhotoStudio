@@ -834,6 +834,13 @@
       "when": 1797375845275,
       "tag": "0118_loyalty_members",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797504345407,
+      "tag": "0119_lookup_indexes_for_speed",
+      "breakpoints": true
     }
   ]
 }
