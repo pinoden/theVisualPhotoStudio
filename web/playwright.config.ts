@@ -92,12 +92,12 @@ export default defineConfig({
       // Nineteen owners: sign-in codes are limited to three per address in 15 minutes. The fourth is for
       // z-mobile.spec.ts, the fifth for the customers test of site.spec.ts, the sixth to tenth for website.spec.ts,
       // the eleventh for a11y.spec.ts, the twelfth for z-mobile.spec.ts's iPad, the thirteenth to seventeenth for
-      // tests of site.spec.ts (each names its own). FAKE PAYMENT: the eighteenth is for zz-fake-payment.spec.ts.
+      // tests of site.spec.ts (each names its own).
       // The nineteenth is for the sale's test of site.spec.ts, the twenty-third for its holidays' test, the twenty-fifth
       // for its test of the equipment, an add-on added from the calendar and signing in person, the twenty-sixth for its
       // Staff Schedule's test.
       OWNER_EMAILS:
-        "owner@studio.test,owner2@studio.test,owner3@studio.test,owner4@studio.test,owner5@studio.test,owner6@studio.test,owner7@studio.test,owner8@studio.test,owner9@studio.test,owner10@studio.test,owner11@studio.test,owner12@studio.test,owner13@studio.test,owner14@studio.test,owner15@studio.test,owner16@studio.test,owner17@studio.test,owner18@studio.test,owner19@studio.test,owner20@studio.test,owner21@studio.test,owner22@studio.test,owner23@studio.test,owner24@studio.test,owner25@studio.test,owner26@studio.test,owner27@studio.test,owner@twofactor.test",
+        "owner@studio.test,owner2@studio.test,owner3@studio.test,owner4@studio.test,owner5@studio.test,owner6@studio.test,owner7@studio.test,owner8@studio.test,owner9@studio.test,owner10@studio.test,owner11@studio.test,owner12@studio.test,owner13@studio.test,owner14@studio.test,owner15@studio.test,owner16@studio.test,owner17@studio.test,owner19@studio.test,owner20@studio.test,owner21@studio.test,owner22@studio.test,owner23@studio.test,owner24@studio.test,owner25@studio.test,owner26@studio.test,owner27@studio.test,owner@twofactor.test",
       // The two-factor sign-in of the admin (question 173) is passed through for the tests' addresses, which sign in
       // a hundred times a run; owner@twofactor.test, of another domain, goes through it (site.spec.ts). The live site
       // ignores this (src/server/two-factor.ts).

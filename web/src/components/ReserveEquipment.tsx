@@ -7,7 +7,6 @@ import { CATEGORY_HEADINGS } from "@/lib/equipment";
 import { priceWords, QuantityRow } from "./AddonRows";
 import type { ClientEquipment } from "@/server/client-equipment";
 import { buyerVerification, useCardForm } from "./square-card";
-import { FAKE_PAYMENT_LABEL, FAKE_PAYMENT_NOTE, FAKE_PAYMENT_TOKEN } from "@/lib/fake-payment"; // FAKE PAYMENT
 
 const IDLE: EquipmentState = { status: "idle", message: "" };
 
@@ -132,11 +131,7 @@ function EquipmentForm({
     if (paying) {
       if (sentAt.current && sentAt.current !== state) card.newAttempt();
       sentAt.current = state;
-      // FAKE PAYMENT: which of the two buttons sent it.
-      const fake = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-fake-payment") ?? false;
-      const made = fake
-        ? { ok: true as const, token: FAKE_PAYMENT_TOKEN } // FAKE PAYMENT
-        : await card.token(buyerVerification({ amountCents: state.payCents!, intent: "CHARGE", name: customer.name, email: customer.email }));
+      const made = await card.token(buyerVerification({ amountCents: state.payCents!, intent: "CHARGE", name: customer.name, email: customer.email }));
       if (!made.ok) {
         setCardError(made.message);
         return;
@@ -197,18 +192,11 @@ function EquipmentForm({
               {card.problem || cardError}
             </p>
           )}
-          {/* FAKE PAYMENT: the wrapper holds the test button beside the real one, which stays first: Enter presses it. */}
-          <div className="wizard-actions-pay mt-2">
+          <div className="mt-2" style={{ textAlign: "right" }}>
             <button type="submit" className="btn btn-dark" disabled={saving || card.config?.mode === "disabled" || (card.config?.mode === "square" && !card.ready)}>
               {saving ? "Paying…" : `Pay ${formatCents(state.payCents!)} and reserve`}
             </button>
-            {card.config?.fakePayment && (
-              <button type="submit" className="btn btn-outline" data-fake-payment disabled={saving}>
-                {FAKE_PAYMENT_LABEL}
-              </button>
-            )}
           </div>
-          {card.config?.fakePayment && <p className="fake-payment-note">{FAKE_PAYMENT_NOTE}</p>}
         </div>
       ) : (
         <button type="submit" className="btn btn-dark mt-2" disabled={!changed || saving}>

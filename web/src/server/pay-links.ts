@@ -15,7 +15,6 @@ import type { PaymentProvider } from "./payments";
 import { loadSettings } from "./settings";
 import { OTHER_MONEY_LINK, payLinkPossible } from "./test-mode";
 import { formatInstant } from "./tz";
-import { FAKE_ID_PREFIX } from "@/lib/fake-payment"; // FAKE PAYMENT
 
 /**
  * A payment link: a page of the card processor where a client pays, by card,
@@ -812,8 +811,6 @@ export interface PayPage {
   processorUrl: string | null;
   /** True for the pretend processor of development and test mode: the page then offers a pretend payment. */
   pretend: boolean;
-  /** FAKE PAYMENT: the page offers the test button too. */
-  fakePayment: boolean;
 }
 
 /**
@@ -878,29 +875,11 @@ export async function getPayPage(db: Db, linkId: string, deps: PayLinkDeps): Pro
     when: formatInstant(row.booking.startAt),
     processorUrl: status === "open" && row.link.provider !== "mock" ? row.link.url : null,
     pretend: row.link.provider === "mock" && ours,
-    fakePayment: status === "open" && ours && deps.payments?.offersFakePayment === true, // FAKE PAYMENT
   };
 }
 
 /**
- * FAKE PAYMENT (temporary, src/lib/fake-payment.ts): the "Fake Payment" button of a payment link's page. The link is
- * recorded as paid, as `settle` does for one the processor says was paid, and withdrawn at the processor, so that its
- * page takes no second payment. Only for an open link of the test processor set up now.
- */
-export async function fakePayLink(db: Db, linkId: string, deps: PayLinkDeps): Promise<boolean> {
-  const provider = deps.payments;
-  if (!provider?.offersFakePayment) return false;
-  const link = await linkToPay(db, linkId, provider.name, deps.now);
-  if (!link) return false;
-  const result = await settle(db, link, { paymentId: `${FAKE_ID_PREFIX}link_${link.id}`, amountCents: link.amountCents }, deps.now, deps);
-  if (!result.settled) return false;
-  await giveBackLate(db, result.late, deps);
-  await provider.cancelPayLink(link.providerLinkId);
-  return true;
-}
-
-/**
- * An open link of `provider`, for a payment that the site itself records (test mode's, and the Fake Payment button's).
+ * An open link of `provider`, for a payment that the site itself records (test mode's).
  * Null for anything else, and for a link that asks for more than its booking owes now: these stand in for a card
  * processor, and take no amount that the link's own page would not offer.
  */

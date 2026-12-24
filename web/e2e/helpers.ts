@@ -313,7 +313,7 @@ export async function accessibilityProblems(page: Page, options: { exclude?: str
     await expect(page.locator(".editor-form:disabled, .editor-form[inert], .page-editor-canvas[inert]")).toHaveCount(0);
     // And a button the pointer rests on changes its colours over a fifth of a second, and is read in between as words
     // on a ground of nearly their own colour: after "Next" the pointer lies where the payment step puts its buttons
-    // (`master`'s WebKit run of 2026-11-28, on the "Fake Payment" button). The pointer is taken off the page's controls.
+    // (`master`'s WebKit run of 2026-11-28). The pointer is taken off the page's controls.
     await page.mouse.move(0, 0);
     // And words that are still fading in: a step of the booking screen takes 0.3 s to show. Not for ever: on the menu
     // editor's page the wait once never came back (a production build, 2026-11-28; which animation it was is not

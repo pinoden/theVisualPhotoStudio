@@ -2996,7 +2996,8 @@ test("staff mark the times they can't work, and the owners assign, change and re
   await patCard.getByRole("button", { name: /^Save who manages the Staff Schedule/ }).click();
   await expect(byText(owner, "Saved. They can now manage the Staff Schedule.")).toBeVisible();
   await expect(owner.locator(".admin-card", { hasText: PHOTOGRAPHER }).getByLabel(/Manages the Staff Schedule/)).toBeChecked();
-  await pat.reload();
+  // The day's own month: late in a month it is the next one, which the page does not open on by itself.
+  await pat.goto(`/admin/schedule?month=${month}`);
   await expect(pat.getByRole("button", { name: "Assign shift" })).toBeVisible();
   await expect(cell(pat)).toContainText("Mia");
   // And back: the next tests expect her as she was.
