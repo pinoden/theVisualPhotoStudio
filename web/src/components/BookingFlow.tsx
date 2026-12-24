@@ -53,7 +53,6 @@ import { setupNote, setupsOn } from "@/lib/domain/setups";
 import type { ScreenCatalog } from "@/server/catalog";
 import type { OwnDetails } from "@/server/own-details";
 import { buyerVerification, useCardForm, type WalletKind } from "./square-card";
-import { FAKE_PAYMENT_LABEL, FAKE_PAYMENT_NOTE, FAKE_PAYMENT_TOKEN } from "@/lib/fake-payment"; // FAKE PAYMENT
 
 type Mode = BookingMode;
 type Step = BookingStep;
@@ -988,18 +987,15 @@ function BookingWizard({
     window.history.pushState(null, "", stepHash(steps[stepIndex + 1]));
   }
 
-  /** How the client pays: the card form, Apple Pay or Google Pay (question 174), or the test button. */
-  async function submit(how: "card" | WalletKind | "fake" = "card") {
-    // FAKE PAYMENT: "fake" is the test button, which pays with no card.
+  /** How the client pays: the card form, or Apple Pay or Google Pay (question 174). */
+  async function submit(how: "card" | WalletKind = "card") {
     if (!price || start === null || submitting) return;
     setError("");
     setSubmitting(true);
     let leaving = false;
     try {
       let paymentToken: string | undefined;
-      if (price.totalCents > 0 && how === "fake") {
-        paymentToken = FAKE_PAYMENT_TOKEN; // FAKE PAYMENT
-      } else if (price.totalCents > 0 && (how === "googlePay" || how === "applePay")) {
+      if (price.totalCents > 0 && (how === "googlePay" || how === "applePay")) {
         // The wallet's sheet: the client picks a card of their Google account or Apple's Wallet. Its token is charged
         // as a card's.
         const wallet = await cardForm.walletToken(how);
@@ -1462,37 +1458,28 @@ function BookingWizard({
             onWallet={(how) => submit(how)}
             busy={submitting || !price}
           />
-          <div className="wizard-actions">
+          <div className="wizard-actions is-payment">
             <button type="button" className="btn btn-outline" onClick={() => back(stepIndex - 1)} disabled={submitting}>
               ← Back
             </button>
-            {/* FAKE PAYMENT: the wrapper holds the test button beside the real one. */}
-            <div className="wizard-actions-pay">
-              <button
-                type="button"
-                className="btn btn-dark"
-                onClick={() => submit()}
-                disabled={
-                  submitting ||
-                  !price ||
-                  (needsCard &&
-                    (!cardForm.config || cardForm.config.mode === "disabled" || (cardForm.config.mode === "square" && !cardForm.ready)))
-                }
-              >
-                {submitting
-                  ? "Processing…"
-                  : needsCard && price
-                    ? `Confirm & pay ${formatCents(price.totalCents)}`
-                    : "Confirm booking"}
-              </button>
-              {needsCard && cardForm.config?.fakePayment && (
-                <button type="button" className="btn btn-outline" onClick={() => submit("fake")} disabled={submitting || !price}>
-                  {FAKE_PAYMENT_LABEL}
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              className="btn btn-dark"
+              onClick={() => submit()}
+              disabled={
+                submitting ||
+                !price ||
+                (needsCard &&
+                  (!cardForm.config || cardForm.config.mode === "disabled" || (cardForm.config.mode === "square" && !cardForm.ready)))
+              }
+            >
+              {submitting
+                ? "Processing…"
+                : needsCard && price
+                  ? `Confirm & pay ${formatCents(price.totalCents)}`
+                  : "Confirm booking"}
+            </button>
           </div>
-          {needsCard && cardForm.config?.fakePayment && <p className="fake-payment-note">{FAKE_PAYMENT_NOTE}</p>}
         </div>
       )}
     </div>

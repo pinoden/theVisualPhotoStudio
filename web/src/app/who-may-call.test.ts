@@ -31,7 +31,6 @@ const OPEN_ACTIONS: Record<string, Open> = {
   "src/app/book/membership/actions.ts joinMembershipAction": { calls: "limitRate", why: "A visitor buys a membership: so many tries from one address, at the server's price." },
   "src/app/dev/outbox/actions.ts runTasksNowAction": { calls: "mayUseTestTools", why: "The test tools: not found anywhere but on a test server." },
   "src/app/pay/[id]/actions.ts pretendPayAction": { calls: "pretendToPay", why: "The pretend processor's page: refused for a link of a real processor." },
-  "src/app/pay/[id]/actions.ts fakePayAction": { calls: "fakePayLink", why: "The temporary Fake Payment button: refused unless the processor is a test one." },
   "src/app/sign/[token]/actions.ts signAction": { calls: "recordSigning", why: "Signing on the studio's iPad: the token in the address is the key, and is used up." },
   "src/components/contact-actions.ts sendMessageAction": { calls: "limitRate", why: "The contact form: so many messages from one address." },
 };

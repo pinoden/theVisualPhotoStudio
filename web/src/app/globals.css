@@ -1597,8 +1597,7 @@ button { font-family: inherit; }
 }
 .notice-warning { background: #fdf6ec; color: #7a5920; border-color: #f0dbb0; }
 .wizard-actions { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; flex-wrap: wrap; }
-/* FAKE PAYMENT: the payment button and the test button beside it. */
-.wizard-actions-pay { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.wizard-actions.is-payment > .btn-dark { margin-left: auto; }
 /* Apple Pay and Google Pay above the card (question 174): Square draws Google's button, Safari Apple's, each 40px high and
    as wide as the card form. */
 .wallets { display: grid; gap: .75rem; }
@@ -1609,7 +1608,6 @@ button { font-family: inherit; }
   -webkit-appearance: -apple-pay-button; -apple-pay-button-type: pay; -apple-pay-button-style: black;
 }
 .wallets-or { margin: 0 0 .75rem; font-size: .8rem; text-align: center; color: var(--color-muted); }
-.fake-payment-note { margin-top: .75rem; font-size: .8rem; text-align: right; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; }
@@ -3346,17 +3344,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-dark); }
    next step is never a long scroll away. Not the payment's buttons, which stay where the card form is. The band's
    ground reaches the screen's edges by its shadow, which takes no room (nothing is made wider than the screen). */
 @media (max-width: 760px) {
-  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) {
+  .wizard-container .wizard-actions:not(.is-payment) {
     position: sticky; bottom: 0; z-index: 20;
     margin-top: 1.5rem; padding: .75rem 0 calc(.75rem + env(safe-area-inset-bottom));
     background: var(--color-cream);
     box-shadow: 0 0 0 100vmax var(--color-cream), 0 -1px 0 100vmax var(--color-border);
     clip-path: inset(-1px -100vmax 0);
   }
-  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) { flex-wrap: nowrap; gap: .75rem; }
-  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) .btn { flex: 1 1 auto; text-align: center; padding-left: .9rem; padding-right: .9rem; }
-  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) .btn-outline { flex: 0 0 auto; }
-  .wizard-container .wizard-actions:not(:has(.wizard-actions-pay)) > span:empty { display: none; }
+  .wizard-container .wizard-actions:not(.is-payment) { flex-wrap: nowrap; gap: .75rem; }
+  .wizard-container .wizard-actions:not(.is-payment) .btn { flex: 1 1 auto; text-align: center; padding-left: .9rem; padding-right: .9rem; }
+  .wizard-container .wizard-actions:not(.is-payment) .btn-outline { flex: 0 0 auto; }
+  .wizard-container .wizard-actions:not(.is-payment) > span:empty { display: none; }
 }
 
 /* A booking's page: Add to Calendar and Get Directions, and the buttons below, in even columns. */
