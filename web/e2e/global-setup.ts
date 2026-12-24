@@ -1,5 +1,6 @@
+import { readdirSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import type { FullConfig } from "@playwright/test";
-import { RUN_DAY, todayInStudio } from "./helpers";
 
 /**
  * The dev server compiles each page the first time it is requested, which is
@@ -72,17 +73,31 @@ const PATHS = [
   "/api/bookings",
 ];
 
+/**
+ * Every other page and endpoint of the site, from its own files, so that none is forgotten: one first compiled while a
+ * browser waited for it now and then never answered (three endpoints of the booking screen, 2026-12-24). A made-up id
+ * compiles a page as well as a real one. An endpoint is asked for its OPTIONS, which compiles it and runs nothing.
+ */
+function everyRoute(): { path: string; method: "GET" | "OPTIONS" }[] {
+  const app = join(__dirname, "../src/app");
+  return readdirSync(app, { recursive: true, encoding: "utf8" })
+    .filter((file) => /(^|\/)(page\.tsx|route\.ts)$/.test(file))
+    .map((file) => ({
+      path: `/${relative(app, dirname(join(app, file)))}`.replace(/\/\([^/]+\)/g, "").replace(/\[[^\]]+\]+/g, "00000000-0000-4000-8000-000000000000"),
+      method: file.endsWith("page.tsx") ? ("GET" as const) : ("OPTIONS" as const),
+    }));
+}
+
 export default async function globalSetup(config: FullConfig): Promise<void> {
-  // The day the tests count their days from (`dateAhead`), once for the whole run: the workers inherit it.
-  process.env[RUN_DAY] ??= todayInStudio();
   // A production build (E2E_BUILD=1) has compiled every page already.
   if (process.env.E2E_BUILD === "1") return;
   const baseURL = config.projects[0].use.baseURL;
-  for (const path of PATHS) {
+  for (const { path, method } of [...PATHS.map((path) => ({ path, method: "GET" })), ...everyRoute()]) {
     try {
-      await fetch(`${baseURL}${path}`, { redirect: "manual" });
-    } catch {
+      await fetch(`${baseURL}${path}`, { method, redirect: "manual", signal: AbortSignal.timeout(60_000) });
+    } catch (error) {
       // A page that fails to load will fail its own test with a clearer message.
+      console.log(`Not warmed up: ${method} ${path} (${error instanceof Error ? error.message : error})`);
     }
   }
 }

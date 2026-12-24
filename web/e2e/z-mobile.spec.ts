@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   accessibilityProblems,
   agreeToPolicies,
@@ -18,6 +18,7 @@ import {
   watchBrowser,
   pickLength,
 } from "./helpers";
+import { test } from "./test";
 import {
   brokenWords as brokenWordsIn,
   hardToTouch as hardToTouchIn,

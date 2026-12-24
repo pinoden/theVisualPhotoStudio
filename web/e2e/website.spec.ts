@@ -1,6 +1,7 @@
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { accessibilityProblems, attendants, byLabel, byText, isNotFoundPage, isPermanentRedirect, onScreen, openMenuDropdown, openNotFound, requestsSettled, shot, signIn, watchBrowser } from "./helpers";
+import { accessibilityProblems, attendants, byLabel, byText, isNotFoundPage, isPermanentRedirect, now, onScreen, openMenuDropdown, openNotFound, requestsSettled, shot, signIn, watchBrowser } from "./helpers";
+import { test } from "./test";
 
 /**
  * The website's editor (the owner's requirements 21, 25, 26 and 27, and the
@@ -468,7 +469,7 @@ test("the owner adds pictures, describes them, puts them on a studio, replaces o
   // Another occasion (the owners' brief of 2026-11-20: Christmas, Valentine's Day and others), dated around today on
   // the studio's clock, so it shows now. Then renamed, described and given no dates, so it shows all year; then deleted,
   // and its picture stays in the library.
-  const studioDay = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const studioDay = (days: number) => new Date(now().getTime() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   await page.goto("/admin/website/media/collections");
   await byLabel(page, "Name of a new collection").fill("Valentine's Day");
   await page.getByRole("button", { name: "Make the collection" }).click();

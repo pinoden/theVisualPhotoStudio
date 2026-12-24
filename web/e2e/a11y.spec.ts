@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { accessibilityProblems, byLabel, dateAhead, fillDetails, next, pickStudio, signIn, watchBrowser } from "./helpers";
+import { test } from "./test";
 
 /**
  * Accessibility: what a screen reader, a keyboard and a person who enlarges
