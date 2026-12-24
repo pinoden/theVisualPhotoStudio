@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   accessibilityProblems,
   agreeToPolicies,
@@ -27,6 +27,7 @@ import {
   totalRow,
   watchBrowser,
 } from "./helpers";
+import { test } from "./test";
 import { addDays, longDateLabel } from "../src/lib/domain/time";
 
 /**

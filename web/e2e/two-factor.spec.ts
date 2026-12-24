@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { totpCode } from "../src/server/totp";
-import { accessibilityProblems, byLabel, byText, latestEmail, requestsSettled, watchBrowser } from "./helpers";
+import { accessibilityProblems, byLabel, byText, latestEmail, now, requestsSettled, watchBrowser } from "./helpers";
+import { test } from "./test";
 
 /**
  * Two-factor sign-in for everyone who works in the admin (question 173, the owners' answer of 2026-12-08: "Everyone
@@ -49,7 +50,7 @@ test("an owner sets up two-factor sign-in, signs in with a recovery code, and a 
   await byLabel(page, "Code from the app").fill("000000");
   await page.getByRole("button", { name: "Turn on two-factor sign-in" }).click();
   await expect(byText(page, /^That code is not right\./)).toBeVisible();
-  await byLabel(page, "Code from the app").fill(totpCode(secret, new Date()));
+  await byLabel(page, "Code from the app").fill(totpCode(secret, now()));
   await page.getByRole("button", { name: "Turn on two-factor sign-in" }).click();
   await expect(page.getByRole("heading", { name: "Your recovery codes", level: 1 })).toBeVisible();
   const recovery = await page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem").allInnerTexts();

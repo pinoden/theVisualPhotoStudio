@@ -10,19 +10,25 @@ function isoInStudio(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: STUDIO_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
-/** Today's date where the studio is, now: for what the server compares with its own clock. */
-export const todayInStudio = () => isoInStudio(new Date());
+/** How far the tests' day is from the real one, in milliseconds (playwright.config.ts). */
+export function clockOffset(): number {
+  const offset = Number(process.env.E2E_CLOCK_OFFSET);
+  if (!process.env.E2E_CLOCK_OFFSET || !Number.isFinite(offset)) throw new Error("E2E_CLOCK_OFFSET is not set: playwright.config.ts sets it.");
+  return offset;
+}
 
-/** The env variable that holds the studio's day when the run started (global-setup.ts). */
-export const RUN_DAY = "E2E_RUN_DAY";
+/** The time on the tests' own clock, the server's and the pages' too (e2e/clock.cjs). Never `new Date()` in a test. */
+export const now = () => new Date(Date.now() + clockOffset());
+
+/** Today's date where the studio is, on the tests' clock. */
+export const todayInStudio = () => isoInStudio(now());
 
 /**
- * A studio-local date at least `minDays` after the day the run started that is a weekday, or a Saturday. Counted from
- * that one day, every file picks its days from the same one, also in a run that goes on past midnight: until
- * 2026-12-06 each counted from when it was loaded, and across midnight two tests took the same day (2026-11-28).
+ * A studio-local date at least `minDays` after the day the tests live on that is a weekday, or a Saturday. That day is
+ * the same in every run, so each of these dates is too.
  */
 export function dateAhead(minDays: number, kind: "weekday" | "saturday" = "weekday"): string {
-  const from = new Date(`${process.env[RUN_DAY] ?? todayInStudio()}T12:00:00Z`);
+  const from = new Date(`${isoInStudio(new Date(process.env.E2E_STARTS_AT!))}T12:00:00Z`);
   for (let i = minDays; i < minDays + 14; i++) {
     const day = new Date(from.getTime() + i * 86_400_000);
     if (kind === "weekday" ? day.getUTCDay() >= 1 && day.getUTCDay() <= 5 : day.getUTCDay() === 6) return day.toISOString().slice(0, 10);

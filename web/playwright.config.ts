@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
 
 /**
@@ -26,6 +27,16 @@ const CERTIFICATE =
   `-addext subjectAltName=DNS:localhost -keyout ${TLS}/key.pem -out ${TLS}/cert.pem 2>/dev/null`;
 // The database is made before the build, which prerenders from a copy of it (scripts/e2e-database.ts).
 const SNAPSHOT = `.data/${NAME}.tar.gz`;
+
+/**
+ * The day and hour every run starts at, on a clock of the tests' own (e2e/clock.cjs), so that no run depends on the
+ * day, the weekday, the month or the hour it is started: Wednesday, May 9, 2035, 10:00 in the morning at the studio.
+ * A Wednesday in the middle of a month, early enough that no run reaches midnight, and years ahead, so that a cookie
+ * the server gives an end is not over by the browser's own calendar. `E2E_STARTS_AT=2035-12-20T15:00:00Z` tries
+ * another day. Set once: the workers, which read this file again, inherit it.
+ */
+process.env.E2E_STARTS_AT ??= "2035-05-09T14:00:00Z";
+process.env.E2E_CLOCK_OFFSET ??= String(Date.parse(process.env.E2E_STARTS_AT) - Date.now());
 
 /**
  * Browser tests. They start their own server with a throwaway database
@@ -78,6 +89,9 @@ export default defineConfig({
     // A production build is made first, in a few minutes.
     timeout: BUILD ? 600_000 : 180_000,
     env: {
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ${JSON.stringify(resolve("e2e/clock.cjs"))}`.trim(),
+      E2E_CLOCK_PRELOAD: "1",
+      E2E_CLOCK_OFFSET: process.env.E2E_CLOCK_OFFSET,
       // Never a real database, whatever web/.env.local says (`neon link` writes a staging DATABASE_URL there): Next.js
       // does not override a variable that is already set, so an empty one keeps the embedded database below.
       DATABASE_URL: "",
