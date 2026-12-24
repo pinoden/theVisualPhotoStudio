@@ -12,6 +12,8 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     // Each integration test file starts its own in-memory Postgres, from one migrated copy made once for the run.
     globalSetup: ["./vitest.global-setup.ts"],
+    // And lives on the same day in every run.
+    setupFiles: ["./vitest.setup.ts"],
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },
